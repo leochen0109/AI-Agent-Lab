@@ -60,25 +60,48 @@
 
 ```mermaid
 flowchart LR
-    subgraph Studio["Agent Eval Studio (:8790) · 通用 8 阶段评测平台"]
-        P["8-Stage Pipeline<br/>Req → Taxonomy → Rubric → Exec<br/>→ QA → Dataset → Benchmark → Improve"]
-        DP["Domain Packs<br/>video_agent · coding_agent · cs · data"]
-        P --- DP
+    subgraph Studio["Agent Eval Studio (:8790) · 通用 Agent 评测平台"]
+        direction TB
+        UI["<b>Web UI & Guided Demo</b><br/>Next.js 16 · ECharts · 热力图 · 报告导出"]
+        PIPE["<b>8-Stage Evaluation Pipeline</b><br/>需求 → 分类 → 标准 → 执行 → 质检 → 数据集 → 基准 → 改进"]
+        JUDGE["<b>Independent Judges & Calibration</b><br/>wf-rules-v1 · 分批 Text Judge · 人工校准 · 隐藏集冻结"]
+        DP["<b>Domain Pack 插件层</b><br/>video_agent · coding_agent · cs_agent · data_agent"]
+        UI --> PIPE --> JUDGE --> DP
     end
 
-    subgraph Contract["Shared/INTEGRATION_CONTRACT.md"]
-        C1["HTTP Control Plane (I1–I3)<br/>/api/meta · media_mode=mock · /traces · llm_usage"]
-        C2["Read-Only Fixtures & Reports (I4)<br/>eval/ · reports/V4/eval_*.json · spot_review.md"]
+    subgraph Contract["Shared/INTEGRATION_CONTRACT.md · 集成契约"]
+        direction TB
+        C1["<b>HTTP Control Plane (I1–I3)</b><br/>/api/meta · project media_mode=mock<br/>/traces · llm_usage Token 统计"]
+        C2["<b>Read-Only Artifacts (I4)</b><br/>eval/ 固定用例 · eval_*.json<br/>before/after 编辑快照"]
     end
 
-    subgraph Agents["被测 Agent（SUT）"]
-        VA["Video Agent · 万镜 V4 (:8765)<br/>首个旗舰示范场景"]
-        OA["Coding / CS / Data Agents<br/>多领域扩展场景"]
+    subgraph Agents["被测系统（Systems Under Test）"]
+        direction TB
+        VA["<b>Video Agent · 万镜 V5.2 (:8765)</b><br/>首个旗舰示范 · 制片人 + 8 专家 Agent<br/>状态变体 · 分镜密度 · 确定性自修复"]
+        OA["<b>Multi-Domain Agents</b><br/>Coding · Customer Service · Data<br/>松耦合扩展接入"]
     end
 
-    Studio <--> C1 <--> VA
-    VA --> C2 --> Studio
-    Studio <--> OA
+    DP <-->|"WF-LIVE 实时评测"| C1
+    C1 <-->|"模拟媒体 ¥0"| VA
+    VA -->|"只读导出"| C2
+    C2 -->|"独立重评"| JUDGE
+    DP <-->|"Domain Adapter"| OA
+
+    classDef studioBox fill:#eff6ff,stroke:#3b82f6,stroke-width:1.5px,color:#1e3a8a
+    classDef judgeBox fill:#ecfdf5,stroke:#10b981,stroke-width:1.5px,color:#065f46
+    classDef contractBox fill:#fffbeb,stroke:#f59e0b,stroke-width:1.5px,color:#78350f
+    classDef sutBox fill:#f5f3ff,stroke:#8b5cf6,stroke-width:1.5px,color:#4c1d95
+    classDef extBox fill:#f8fafc,stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray: 4 3,color:#334155
+
+    class UI,PIPE,DP studioBox
+    class JUDGE judgeBox
+    class C1,C2 contractBox
+    class VA sutBox
+    class OA extBox
+
+    style Studio fill:#f8fafc,stroke:#cbd5e1,stroke-width:1.5px,color:#0f172a
+    style Contract fill:#fffdf5,stroke:#fcd34d,stroke-width:1.5px,stroke-dasharray: 5 4,color:#78350f
+    style Agents fill:#faf5ff,stroke:#d8b4fe,stroke-width:1.5px,color:#3b0764
 ```
 
 ```text
