@@ -201,7 +201,8 @@ def test_new_version_of_an_existing_dataset(server, ui):
     panel = ui.get_by_test_id("new-version")
     with session() as s:
         title = s.get(Task, extra).title
-    panel.locator("label", has_text=title).first.locator("input").check()
+    add_col = panel.locator("div.grid > div", has_text="Add tasks")
+    add_col.locator("label", has_text=title).first.locator("input").check()
     panel.get_by_role("button", name="Create draft version").click()
     ui.wait_for_selector("text=ui-new-version · v2")
 
