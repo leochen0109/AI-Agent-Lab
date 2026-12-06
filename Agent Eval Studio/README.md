@@ -7,7 +7,9 @@ requirements into structured, versioned evaluation tasks, run them through agent
 result against a weighted rubric, route uncertain cases to human review, and compare versions on a frozen
 benchmark so you know whether a change actually helped, what broke, and what to fix next.
 
-Version **5.0.0**. Specifications: [`docs/V5.0_Spec.md`](docs/V5.0_Spec.md) (V5.0 executive demo polish: guided
+Version **5.1.0**. Specifications: [`docs/V5.1_Spec.md`](docs/V5.1_Spec.md) (V5.1 frontend polish: heat-tinted
+stage matrices in release order, connected Playground pipeline, Overview hero strip, Workflow page reorder, demo spotlight;
+no scoring, rule, judge or table changes), [`docs/V5.0_Spec.md`](docs/V5.0_Spec.md) (V5.0 executive demo polish: guided
 walkthrough, milestone trend and Workflow Impact strip, human reviews refresh finished benchmarks), on top of
 [`docs/V4_Spec.md`](docs/V4_Spec.md) (V4 integrated release: live WF-LIVE interop,
 release-tier benchmark dataset, deployment portability) and [`docs/V3_Spec.md`](docs/V3_Spec.md) (the complete
@@ -27,7 +29,7 @@ What V5.0 adds (all offline, $0):
 - `POST /api/reviews/{eid}` now refreshes `EvaluationResult` and `BenchmarkRun.metrics` of every finished benchmark that
   scored the execution (the same helper as the text judge) and returns `refreshed_runs` / `skipped_runs`. AI annotations
   are never modified.
-- `GET /api/meta` reports `platform_version: 5.0.0` and `spec: docs/V5.0_Spec.md`; rule, rubric, scoring and split
+- `GET /api/meta` reported `platform_version: 5.0.0` (now `5.1.0`, `spec: docs/V5.1_Spec.md`); rule, rubric, scoring and split
   identifiers are unchanged.
 
 What V4 added (all offline, $0):

@@ -69,8 +69,25 @@ export function GuidedDemoProvider({ children }: { children: React.ReactNode }) 
     <Ctx.Provider value={{ open: () => setShow(true) }}>
       {children}
       {show && <DemoDrawer step={step} setStep={setStep} onClose={() => setShow(false)} />}
+      {show && <Spotlight step={step + 1} />}
     </Ctx.Provider>
   );
+}
+
+/** spec v5.1 UI51-5: while the demo is open, ring the active step's primary card (elements marked data-demo-target="n").
+ *  Pages render after navigation and data loads, so the ring follows DOM changes; closing the demo removes it. */
+function Spotlight({ step }: { step: number }) {
+  useEffect(() => {
+    const apply = () => {
+      document.querySelectorAll(".demo-focus").forEach((el) => { if (el.getAttribute("data-demo-target") !== String(step)) el.classList.remove("demo-focus"); });
+      document.querySelectorAll(`[data-demo-target="${step}"]`).forEach((el) => el.classList.add("demo-focus"));
+    };
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => { mo.disconnect(); document.querySelectorAll(".demo-focus").forEach((el) => el.classList.remove("demo-focus")); };
+  }, [step]);
+  return null;
 }
 
 export function GuidedDemoButton({ className = "btn btn-sm", testId = "demo-open" }: { className?: string; testId?: string }) {

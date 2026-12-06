@@ -100,10 +100,10 @@ export function Score({ v, threshold = 0.7, w = 64 }: { v?: number | null; thres
 }
 
 // ------------------------------------------------------------------ layout bits
-export function Card({ title, sub, right, children, className = "", pad = true }: { title?: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; children?: React.ReactNode; className?: string; pad?: boolean }) {
+export function Card({ title, sub, right, children, className = "", pad = true, attrs }: { title?: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; children?: React.ReactNode; className?: string; pad?: boolean; attrs?: Record<string, string> }) {
   const tr = useT();
   return (
-    <section className={`card ${className}`}>
+    <section className={`card ${className}`} {...attrs}>
       {(title || right) && (
         <div className="card-h">
           <div className="min-w-0">
@@ -116,6 +116,19 @@ export function Card({ title, sub, right, children, className = "", pad = true }
       <div className={pad ? "p-4" : ""}>{children}</div>
     </section>
   );
+}
+
+/** spec v5.1 UI51-1: semantic heat tint for a stage pass rate (100% good, 70 to 99% warn, below 70% bad, N/A muted). */
+export function rateTone(v?: number | null): "good" | "warn" | "bad" | "na" {
+  return v == null ? "na" : v >= 0.9999 ? "good" : v >= 0.7 ? "warn" : "bad";
+}
+export function rateStyle(v?: number | null): React.CSSProperties {
+  const t = rateTone(v);
+  return t === "na" ? { color: "var(--ink-3)" } : { background: `var(--${t}-soft)`, color: `var(--${t})`, fontWeight: 600 };
+}
+/** One heat cell: data-tone lets tests and themes read the band without parsing colours. */
+export function HeatCell({ v, children, className = "" }: { v?: number | null; children?: React.ReactNode; className?: string }) {
+  return <td className={`text-right num heat ${className}`} data-tone={rateTone(v)} style={rateStyle(v)}>{children ?? (v == null ? "–" : `${Math.round(v * 100)}%`)}</td>;
 }
 
 export function PageHead({ title, sub, right }: { title: string; sub?: React.ReactNode; right?: React.ReactNode }) {

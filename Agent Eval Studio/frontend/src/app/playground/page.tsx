@@ -3,7 +3,7 @@ import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { Agent, Card, ErrorBox, Icon, Json, Origin, PageHead, Score, Status, Toast, Verdict, Video } from "@/components/ui";
 import { api, ago, fx, pct, secs, setQuery, useApi, useQuery, usd } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 
 const EXAMPLES: [string, string][] = [
   ["Beach demo", "Generate a 10-second cinematic video of a person running on a beach at sunset, with a 16:9 aspect ratio."],
@@ -22,6 +22,15 @@ const DEFAULTS: Record<string, string[]> = {
   "coding_agent|workflow": ["mock-coding-agent@1.0", "mock-coding-agent@2.0"],
 };
 
+// spec v5.1 UI51-2: the Beach demo in Chinese, the default prompt when the UI is in Chinese
+const BEACH_ZH = "生成一段 10 秒的电影感视频：日落时分，一个人在海滩上奔跑，画面比例 16:9。";
+const exampleText = (label: string, text: string, lang: string) => (lang === "zh" && label === "Beach demo" ? BEACH_ZH : text);
+const STAGE_NAMES = ["Requirement Parsing", "Taxonomy Classification", "Task Decomposition", "Rubric Generation", "Agent Execution",
+  "Artifact Generation", "AI Evaluation", "Final Report"];
+// workflow mode scores what the agent writes and calls, so stages 6 and 7 say so (the film copy is about rendered media)
+const WORKFLOW_HINT: Record<number, string> = { 5: "Script, anchors, storyboard & prompts", 6: "Independent rules + text judge" };
+const hintFor = (i: number, mode: string) => (mode === "workflow" && WORKFLOW_HINT[i]) || STAGE_HINT[i];
+
 const STAGE_HINT = [
   "Structured goal, constraints, missing info", "Taxonomy node, difficulty, capabilities", "Independently checkable subtasks",
   "Weighted acceptance criteria (hard / soft)", "Mock and / or real agents run the task", "Videos, manifests, subtitles",
@@ -34,7 +43,14 @@ export default function Playground() {
   const runId = q.get("run");
   const agents = useApi<any[]>("/agents");
   const runs = useApi<any[]>("/playground/runs");
+  const { lang } = useLang();
   const [text, setText] = useState(EXAMPLES[0][1]);
+  // a fresh page follows the UI language; once the user typed, picked a preset or opened a run, the text is theirs
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    if (touched || runId || domain !== "video_agent") return;
+    setText(exampleText("Beach demo", EXAMPLES[0][1], lang));
+  }, [lang, touched, runId]); // eslint-disable-line
   const [sel, setSel] = useState<string[]>(["mock-video-agent@1.0", "mock-video-agent@2.0"]);
   const [useLlm, setUseLlm] = useState(true);
   const [domain, setDomain] = useState("video_agent");
@@ -43,7 +59,7 @@ export default function Playground() {
   function choose(d: string, m: "film" | "workflow") {
     const mm = d === "video_agent" ? m : "workflow";
     setDomain(d); setMode(mm); setSel(DEFAULTS[`${d}|${mm}`] || []);
-    if (d === "coding_agent") setText(CODE_EXAMPLES[0][1]); else if (domain === "coding_agent") setText(EXAMPLES[0][1]);
+    if (d === "coding_agent") setText(CODE_EXAMPLES[0][1]); else if (domain === "coding_agent") setText(exampleText("Beach demo", EXAMPLES[0][1], lang));
   }
   const shown = (agents.data || []).filter((a) => (a.domain_id || "video_agent") === domain && (a.key === "wanjing-workflow@current"
     ? mode === "workflow" : a.selectable && (mode === "film" || a.kind === "mock")));
@@ -72,7 +88,7 @@ export default function Playground() {
       <PageHead title={tr("Live Evaluation Playground")} sub={tr("Type a requirement and watch the whole pipeline run for real: parse → classify → decompose → rubric → execute → evaluate → report.")} />
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-3">
         <Card>
-          <textarea className="textarea text-[14.5px] leading-relaxed" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr("Describe the video you want…")} />
+          <textarea className="textarea text-[14.5px] leading-relaxed" rows={3} value={text} onChange={(e) => { setTouched(true); setText(e.target.value); }} placeholder={tr("Describe the video you want…")} />
           <div className="flex flex-wrap items-center gap-2 mt-2.5" data-testid="playground-mode">
             <select className="select w-auto" aria-label={tr("Domain")} value={domain} onChange={(e) => choose(e.target.value, mode)}>
               {(doms.data || []).filter((d) => d.id === "video_agent" || d.id === "coding_agent").map((d) => <option key={d.id} value={d.id}>{tr(d.name)}</option>)}
@@ -86,7 +102,7 @@ export default function Playground() {
           </div>
           <div className="flex flex-wrap gap-1.5 mt-2.5">
             {(domain === "coding_agent" ? CODE_EXAMPLES : EXAMPLES).map(([l, t]) => (
-              <button key={l} className="tag hover:border-[var(--line-strong)] cursor-pointer" onClick={() => setText(t)}>{tr(l)}</button>
+              <button key={l} className="tag hover:border-[var(--line-strong)] cursor-pointer" onClick={() => { setTouched(true); setText(exampleText(l, t, lang)); }}>{tr(l)}</button>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 pt-3 border-t hair">
@@ -131,44 +147,36 @@ export default function Playground() {
       </div>
 
       {run.data && <RunView run={run.data} />}
-      {!runId && <Intro />}
+      {!runId && <Pipeline stages={STAGE_NAMES.map((name) => ({ name, status: "pending" }))} mode={mode} />}
     </div>
   );
 }
 
-function Intro() {
+/** spec v5.1 UI51-2: the eight stages as one connected pipeline. Each step shows its state (pending, running with a
+ *  pulse, done, failed) and jumps to that stage's output when clicked. */
+function Pipeline({ stages, mode }: { stages: any[]; mode: string }) {
   const tr = useT();
   return (
-    <div className="card mt-3 p-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {STAGE_HINT.map((h, i) => (
-          <div key={i} className="flex gap-3">
-            <div className="w-6 h-6 rounded-full grid place-items-center text-[11.5px] font-semibold num shrink-0" style={{ background: "var(--panel-2)", border: "1px solid var(--line)" }}>{i + 1}</div>
-            <div><div className="text-[13px] font-medium">{tr(["Requirement Parsing", "Taxonomy Classification", "Task Decomposition", "Rubric Generation", "Agent Execution", "Artifact Generation", "AI Evaluation", "Final Report"][i])}</div><div className="text-[12px] faint">{tr(h)}</div></div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Stepper({ stages }: { stages: any[] }) {
-  const tr = useT();
-  return (
-    <div className="card p-3 mt-3 grid grid-cols-4 lg:grid-cols-8 gap-1.5">
+    <div className="card p-3 mt-3 pipe" data-testid="pipeline" data-demo-target="2" data-mode={mode}>
       {stages.map((s, i) => {
-        const st = s.status;
+        const st = s.status || "pending";
         const c = st === "done" ? "var(--good)" : st === "running" ? "var(--accent)" : st === "failed" ? "var(--bad)" : "var(--ink-3)";
         const dur = s.started && s.ended ? s.ended - s.started : null;
         return (
-          <a key={i} href={`#stage-${i}`} className="rounded-lg px-2.5 py-2 transition-colors" style={{ background: st === "running" ? "var(--accent-soft)" : "transparent" }}>
-            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: c }}>
-              <Icon k={st === "done" ? "ok" : st === "running" ? "run" : st === "failed" ? "bad" : "idle"} size={12} className={st === "running" ? "spin" : ""} />
-              {i + 1}
-              {dur !== null && <span className="faint font-normal ml-auto num">{dur < 1 ? `${Math.round(dur * 1000)}ms` : `${dur.toFixed(1)}s`}</span>}
-            </div>
-            <div className="text-[12px] mt-0.5 leading-tight" style={{ color: st === "pending" ? "var(--ink-3)" : "var(--ink)" }}>{tr(s.name)}</div>
-          </a>
+          <React.Fragment key={i}>
+            {i > 0 && <span className="pipe-arrow" aria-hidden style={{ color: stages[i - 1].status === "done" ? "var(--good)" : undefined }}>→</span>}
+            <a href={`#stage-${i}`} className="pipe-step" data-testid={`pipe-step-${i + 1}`} data-state={st}
+              onClick={(e) => { const el = document.getElementById(`stage-${i}`); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>
+              <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: c }}>
+                {st === "running" ? <span className="pulse-dot" /> : <Icon k={st === "done" ? "ok" : st === "failed" ? "bad" : "idle"} size={12} />}
+                <span className="num">{i + 1}</span>
+                {st === "failed" && <span className="pill text-[10.5px]" style={{ color: "var(--bad)", background: "var(--panel)" }}>{tr("failed")}</span>}
+                {dur !== null && <span className="faint font-normal ml-auto num">{dur < 1 ? `${Math.round(dur * 1000)}ms` : `${dur.toFixed(1)}s`}</span>}
+              </div>
+              <div className="text-[12.5px] mt-0.5 leading-tight font-medium" style={{ color: st === "pending" ? "var(--ink-2)" : "var(--ink)" }}>{tr(s.name)}</div>
+              <div className="text-[11px] faint mt-0.5 leading-snug" data-testid={`pipe-hint-${i + 1}`}>{tr(hintFor(i, mode))}</div>
+            </a>
+          </React.Fragment>
         );
       })}
     </div>
@@ -183,7 +191,7 @@ function RunView({ run }: { run: any }) {
   return (
     <>
       {run.hidden && <div className="card p-3 mt-3 text-[12.5px]" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>{tr("This run's task is now part of the hidden test set, so its content is masked.")}</div>}
-      <Stepper stages={st} />
+      <Pipeline stages={st} mode={run.report?.mode || "film"} />
       {run.status === "failed" && <div className="mt-3"><ErrorBox error={new Error(`Pipeline failed: ${run.error}`)} /></div>}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3">
         {st[0].status !== "pending" && <ParseCard i={0} o={o(0)} />}

@@ -6,6 +6,7 @@ reports/V4/eval_<label>.json. This platform imports both, checks the stage outpu
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -512,6 +513,20 @@ def stage_metrics(s: Session, execution_ids: list[str]) -> dict:
             "shots": shots, "shots_clean": clean, "shots_clean_rate": round(clean / shots, 4) if shots else None,
             "unknown_refs": unknown, "edits": edits, "edits_passed": edits_ok, "text_judge_pending": pending,
             "state_fields_provided": state_provided}
+
+
+def display_dir(path) -> str:
+    """spec v5.1 UI51-4: the agent folder as shown on screen, without the host path (it carries the OS user name):
+    relative to this project when it sits inside it or beside it ("../Video agent"), else just the folder name."""
+    p = Path(path)
+    try:
+        rel = Path(os.path.relpath(p.resolve(), config.ROOT.resolve()))
+    except ValueError:                                   # another drive on Windows
+        return p.name or str(p)
+    ups = [x for x in rel.parts if x == ".."]
+    if len(ups) <= 1 and all(x == ".." for x in rel.parts[:len(ups)]) and len(rel.parts) > len(ups):
+        return rel.as_posix()
+    return p.name or str(p)
 
 
 # ------------------------------------------------------------------ spot review (E9)

@@ -289,7 +289,7 @@ DEMO_ROUTES = ["/", "/playground/", "/executions/", "/workflow/", "/benchmarks/"
 
 
 def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
-    """spec v5.0 S5-1: the guided demo opens from the sidebar and the Overview header, steps 1 to 5 land on their
+    """spec v5.0 S5-1: the guided demo opens from the sidebar, steps 1 to 5 land on their
     routes, it works in English and Chinese, and it sends no request that could cost money (no POST at all)."""
     posts = []
     # Next.js prefetches pages with HEAD requests; what matters is that no API call writes or spends anything
@@ -312,10 +312,10 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
     ui.wait_for_url("**/workflow/")
     ui.get_by_test_id("demo-close").click()
     assert ui.get_by_test_id("demo-drawer").count() == 0
-    # Chinese, opened from the Overview header
+    # Chinese (v5.1: the sidebar button is the single trigger, the Overview header copy was removed)
     ui.evaluate("localStorage.setItem('ldps-lang', 'zh')")
     ui.goto(server + "/", wait_until="networkidle")
-    ui.get_by_test_id("demo-open").click()
+    ui.get_by_test_id("demo-open-sidebar").click()
     ui.get_by_test_id("demo-step-1").click()
     ui.wait_for_url("**/?milestones=1")
     assert "总览" in ui.get_by_test_id("demo-title").inner_text()
@@ -339,3 +339,84 @@ def test_milestone_pin_and_overview_toggle(server, ui):
     ui.wait_for_selector("[data-testid=milestones-only].btn-primary")
     ui.get_by_test_id("milestones-all").click()
     ui.wait_for_selector("[data-testid=milestones-all].btn-primary")
+
+
+# ------------------------------------------------------------------ v5.1
+def test_single_guided_demo_button_and_spotlight(server, ui):
+    """UI51-3: one Guided Demo trigger (sidebar), none in the Overview header. UI51-5: the active step's card is ringed."""
+    ui.goto(server + "/", wait_until="networkidle")
+    assert ui.get_by_test_id("demo-open-sidebar").count() == 1 and ui.get_by_test_id("demo-open").count() == 0
+    assert ui.locator("button", has_text="Guided Demo").count() == 1
+    ui.get_by_test_id("demo-open-sidebar").click()
+    ui.get_by_test_id("demo-step-4").click()
+    ui.wait_for_url("**/workflow/")
+    ui.wait_for_selector("[data-testid=stage-comparison].demo-focus")
+    ui.get_by_test_id("demo-step-2").click()
+    ui.wait_for_url("**/playground/")
+    ui.wait_for_selector("[data-testid=pipeline].demo-focus")
+    assert ui.locator(".demo-focus").count() == 1
+    ui.get_by_test_id("demo-close").click()
+    assert ui.locator(".demo-focus").count() == 0
+
+
+def test_benchmarks_heatmap_is_chronological_without_raw_capability_text(server, ui, tmp_path):
+    """UI51-1: heat-tinted stage matrix, oldest release on the left, stage names on one line, no "provided | provided"."""
+    import shutil
+    from backend.services import workflow
+    root = tmp_path / "agent"
+    shutil.copytree(ROOT / "tests" / "fixtures" / "agent", root)
+    def rep(label, started):
+        r = json.loads((root / "reports/V4/eval_small.json").read_text(encoding="utf-8"))
+        r["label"], r["started"] = label, started
+        (root / f"reports/V4/eval_{label}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        return f"reports/V4/eval_{label}.json"
+    with session() as s:
+        workflow.ensure_agent(s)
+        late = workflow.import_report(s, rep("e2e51b", "2041-01-01 00:00:00"), root).id
+        early = workflow.import_report(s, rep("e2e51a", "2040-01-01 00:00:00"), root).id
+    ui.goto(server + f"/benchmarks/?ids={late},{early}", wait_until="networkidle")
+    m = ui.get_by_test_id("stage-matrix")
+    m.wait_for()
+    heads = [h.strip() for h in m.locator("thead th").all_inner_texts()]
+    assert heads[1].startswith("WF·e2e51a") and heads[2].startswith("WF·e2e51b")
+    tones = m.locator("td.heat").evaluate_all("els => els.map(e => e.dataset.tone)")
+    assert tones and set(tones) <= {"good", "warn", "bad", "na"} and set(tones) - {"na"}
+    cell = m.locator("td.heat[data-tone=good], td.heat[data-tone=warn], td.heat[data-tone=bad]").first
+    assert cell.evaluate("e => getComputedStyle(e).backgroundColor") not in ("rgba(0, 0, 0, 0)", "transparent")
+    assert m.locator("td.stage-col").first.evaluate("e => getComputedStyle(e).whiteSpace") == "nowrap"
+    assert "provided | provided" not in ui.content()
+    # milestones toggle on the runs list, and the runs table is capped so the matrix stays near the top
+    ui.get_by_test_id("bench-milestones-only").click()
+    ui.wait_for_url("**milestones=1**")
+    assert ui.get_by_test_id("runs-table").evaluate("e => e.getBoundingClientRect().height") <= 170
+    ui.get_by_test_id("bench-milestones-all").click()
+
+
+def test_playground_pipeline_uses_workflow_copy_and_locale_prompt(server, ui):
+    """UI51-2: connected 8-step pipeline; workflow mode says what stages 6 and 7 really check; Chinese UI, Chinese prompt."""
+    ui.goto(server + "/playground/", wait_until="networkidle")
+    assert ui.locator("[data-testid=pipeline] .pipe-step").count() == 8 and ui.locator(".pipe-arrow").count() == 7
+    assert ui.get_by_test_id("pipe-hint-6").inner_text() == "Script, anchors, storyboard & prompts"
+    assert ui.get_by_test_id("pipe-hint-7").inner_text() == "Independent rules + text judge"
+    assert "Generate a 10-second" in ui.locator("textarea").input_value()
+    ui.get_by_role("button", name="Film demo").click()
+    assert ui.get_by_test_id("pipe-hint-6").inner_text() == "Videos, manifests, subtitles"
+    ui.evaluate("localStorage.setItem('ldps-lang', 'zh')")
+    ui.goto(server + "/playground/", wait_until="networkidle")
+    ui.wait_for_selector("text=剧本、锚点、分镜与提示词")
+    assert ui.get_by_test_id("pipe-hint-7").inner_text() == "独立规则 + 文本评审"
+    assert "海滩" in ui.locator("textarea").input_value()
+    ui.evaluate("localStorage.setItem('ldps-lang', 'en')")
+
+
+def test_workflow_page_puts_stage_comparison_first_and_hides_the_host_path(server, ui):
+    """UI51-4: Stage Comparison above the reports table; the agent folder is shown without the host path."""
+    ui.goto(server + "/workflow/", wait_until="networkidle")
+    sc, rp = ui.get_by_test_id("stage-comparison"), ui.get_by_test_id("reports-card")
+    sc.wait_for(); rp.wait_for()
+    assert sc.bounding_box()["y"] < rp.bounding_box()["y"]
+    d = ui.get_by_test_id("agent-dir")
+    assert d.inner_text() == "tests/fixtures/agent" and d.get_attribute("title").endswith("agent")
+    body = ui.locator("main").inner_text()
+    assert str(ROOT) not in body and str(Path.home()) not in body
+    assert "Spec v2.1" not in body and "V5 workflow contract" in body

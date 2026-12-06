@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import { Chart, agentHex, base, heatInk } from "@/components/Chart";
-import { Agent, Card, Empty, ErrorBox, Icon, Kpi, Loading, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, HeatCell, Icon, Kpi, Loading, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
 import { agentFamily, api, ago, fx, pct, secs, setQuery, short, usd, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 
@@ -14,7 +14,7 @@ export default function Benchmarks() {
   const runs = useApi<any[]>(q.ready ? `/benchmarks?domain_id=${domain}` : null, (d) => (d?.some((r) => r.status === "running" || r.status === "pending") ? 1500 : 10000));
   if (runs.error) return <ErrorBox error={runs.error} />;
   if (!runs.data || !q.ready) return <Loading />;
-  return id ? <RunDetail id={id} /> : <Compare key={domain} runs={runs.data} ids={q.get("ids")} domain={domain} />;
+  return id ? <RunDetail id={id} /> : <Compare key={domain} runs={runs.data} ids={q.get("ids")} domain={domain} milestones={q.get("milestones") === "1"} />;
 }
 
 function pickDefault(runs: any[]): string[] {
@@ -42,11 +42,14 @@ function useFilteredMetrics(ids: string[], f: { category: string; difficulty: st
   return out;
 }
 
-function Compare({ runs, ids, domain }: { runs: any[]; ids: string | null; domain: string }) {
+function Compare({ runs: allRuns, ids, domain, milestones }: { runs: any[]; ids: string | null; domain: string; milestones: boolean }) {
+  // spec v5.1 UI51-1: Milestones only narrows the list; ticked runs and the comparison below are unaffected
+  const runs = milestones ? allRuns.filter((r) => r.config?.pinned) : allRuns;
+  const [expand, setExpand] = useState(false);
   const doms = useApi<any[]>("/domains");
   const tr = useT();
   const router = useRouter();
-  const sel = ids ? ids.split(",") : pickDefault(runs);
+  const sel = ids ? ids.split(",") : pickDefault(allRuns);
   const cmp = useApi<any>(sel.length ? `/benchmarks/compare?ids=${sel.join(",")}` : null);
   const [only, setOnly] = useState<"all" | "diff" | "regress">("diff");
   const [filters, setFilters] = useState<{ category: string; difficulty: string; origin: string }>({ category: "", difficulty: "", origin: "" });
@@ -83,8 +86,18 @@ function Compare({ runs, ids, domain }: { runs: any[]; ids: string | null; domai
         </select>
         <Link className="btn" href="/datasets/">{tr("Run a new benchmark")}</Link></>} />
 
-      <Card title={tr("Runs")} sub={tr("Tick runs to compare (default: latest run of each version on the newest dataset version)")} pad={false}>
-        <div className="max-h-[220px] overflow-auto scroll-thin mt-2">
+      <Card title={tr("Runs")} sub={tr("Tick runs to compare (default: latest run of each version on the newest dataset version)")} pad={false}
+        right={<div className="flex items-center gap-1">
+          <div className="flex gap-1" data-testid="bench-milestones">
+            {[true, false].map((on) => (
+              <button key={String(on)} className={`btn btn-sm ${milestones === on ? "btn-primary" : ""}`} data-testid={on ? "bench-milestones-only" : "bench-milestones-all"}
+                onClick={() => setQuery({ milestones: on ? "1" : null }, true)}>
+                {tr(on ? "Milestones only" : "All runs")} <span className="faint num">{on ? allRuns.filter((r) => r.config?.pinned).length : allRuns.length}</span></button>
+            ))}
+          </div>
+          <button className="btn btn-sm btn-ghost" data-testid="runs-expand" onClick={() => setExpand(!expand)}>{tr(expand ? "Collapse" : "Expand")}</button>
+        </div>}>
+        <div className={`${expand ? "max-h-[640px]" : "max-h-[168px]"} overflow-auto scroll-thin mt-2`} data-testid="runs-table">
           <table className="tbl">
             <thead><tr><th></th><th>{tr("Run")}</th><th>{tr("Agent")}</th><th>{tr("Dataset")}</th><th>{tr("Status")}</th><th>{tr("Success")}</th><th>{tr("Quality")}</th><th>{tr("Regression")}</th><th>{tr("Versions")}</th><th>{tr("When")}</th></tr></thead>
             <tbody>
@@ -104,7 +117,7 @@ function Compare({ runs, ids, domain }: { runs: any[]; ids: string | null; domai
               ))}
             </tbody>
           </table>
-          {!runs.length && <Empty>{tr("No benchmark runs yet. Seed data or run one from the Dataset Manager.")}</Empty>}
+          {!runs.length && <Empty>{tr(milestones && allRuns.length ? "No milestone yet: pin a run on its page, or show all runs." : "No benchmark runs yet. Seed data or run one from the Dataset Manager.")}</Empty>}
         </div>
       </Card>
 
@@ -113,21 +126,26 @@ function Compare({ runs, ids, domain }: { runs: any[]; ids: string | null; domai
           {c.warnings?.length > 0 && (
             <div className="card p-3 mt-3 text-[12.5px]" data-testid="compare-warnings" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>
               {c.warnings.map((w: any) => (
-                <div key={w.type}><Icon k="warn" size={12} /> {tr(w.message)} <span className="mono">{w.values.map((v: string) => (w.type === "judge_version" ? judge(v) : short(v))).join(" | ")}</span></div>
+                <div key={w.type} data-warning={w.type}><Icon k="warn" size={12} /> {tr(w.message)}{" "}
+                  {w.type === "capability_gap"
+                    ? <span>{tr("provided: {a} · not provided: {b}", { a: (w.provided || []).join(", "), b: (w.not_provided || []).join(", ") })}</span>
+                    : <span className="mono">{w.values.map((v: string) => (w.type === "judge_version" ? judge(v) : short(v))).join(" | ")}</span>}</div>
               ))}
             </div>
           )}
           {c.stage_matrix?.length > 0 && (
-            <Card className="mt-3" pad={false} title={tr("Stage-by-stage comparison")} sub={tr("Hard-rule pass rate per workflow stage · first-failure counts in brackets")}>
+            <Card className="mt-3" pad={false} attrs={{ "data-demo-target": "5" }} title={tr("Stage-by-stage comparison")} sub={tr("Hard-rule pass rate per workflow stage, oldest release on the left · first-failure counts in brackets")}>
+              <div className="overflow-auto scroll-thin">
               <table className="tbl" data-testid="stage-matrix">
-                <thead><tr><th>{tr("Stage")}</th>{c.labels.map((l: string, i: number) => <th key={l} className="text-right"><span className="inline-flex items-center gap-1">{l}{Object.keys(c.runs[i]?.execution_source_summary?.sources || {}).map((s) => <Source key={s} s={s} />)}</span></th>)}</tr></thead>
+                <thead><tr><th className="stage-col">{tr("Stage")}</th>{c.labels.map((l: string, i: number) => <th key={l} className="text-right"><span className="inline-flex items-center gap-1">{l}{Object.keys(c.runs[i]?.execution_source_summary?.sources || {}).map((s) => <Source key={s} s={s} />)}</span></th>)}</tr></thead>
                 <tbody>
                   {c.stage_matrix.map((row: any) => (
-                    <tr key={row.stage}><td>{tr(row.name || row.stage)}</td>
-                      {c.labels.map((l: string) => <td key={l} className="text-right num">{pct(row.rates[l], 0)}<span className="faint text-[11px] ml-1">{row.first_fail[l] ? `(${row.first_fail[l]})` : ""}</span></td>)}</tr>
+                    <tr key={row.stage}><td className="stage-col">{tr(row.name || row.stage)}</td>
+                      {c.labels.map((l: string) => <HeatCell key={l} v={row.rates[l]}>{pct(row.rates[l], 0)}<span className="text-[11px] ml-1" style={{ opacity: .7, fontWeight: 400 }}>{row.first_fail[l] ? `(${row.first_fail[l]})` : ""}</span></HeatCell>)}</tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             </Card>
           )}
           <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, R.length)}, minmax(0, 1fr))` }}>

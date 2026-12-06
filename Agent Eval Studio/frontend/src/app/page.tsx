@@ -1,12 +1,11 @@
 "use client";
-import { useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Chart, base, agentHex } from "@/components/Chart";
 import { Agent, Card, ErrorBox, Kpi, Loading, Origin, PageHead, Score, Source, Verdict } from "@/components/ui";
 import { ago, fx, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
-import { GuidedDemoButton } from "@/components/GuidedDemo";
 
 export default function Overview() {
   const tr = useT();
@@ -31,7 +30,6 @@ export default function Overview() {
           <select className="select w-auto" data-testid="domain-select" value={domain} onChange={(e) => setQuery({ domain: e.target.value || null }, true)}>
             {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}{d.status === "skeleton" ? ` (${tr("skeleton")})` : ""}</option>)}
           </select>
-          <GuidedDemoButton className="btn" />
           <Link className="btn" href="/benchmarks/">{tr("Compare versions")}</Link><Link className="btn btn-primary" href="/playground/">{tr("▶ Run live evaluation")}</Link></>} />
       {data.by_execution_source && Object.keys(data.by_execution_source).length > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-3 text-[12.5px]" data-testid="source-mix">
@@ -125,7 +123,7 @@ function TrendCard({ data, milestones, onOpen }: { data: any; milestones: boolea
   const sets: string[] = [...new Set(pts.map((p) => p.dataset || ""))];
   const label = kind === "workflow" ? tr("Real Workflow: live and imported runs (real LLM, mocked media)") : tr("Mock Demo: deterministic simulator, never evidence about the real agent");
   return (
-    <Card title={tr("Agent version trend")} className="xl:col-span-2"
+    <Card title={tr("Agent version trend")} className="xl:col-span-2" attrs={data.workflow_impact ? undefined : { "data-demo-target": "1" }}
       sub={<span className="flex flex-wrap items-center gap-2"><span>{tr("Benchmark success rate (solid) and average quality (dashed), in release order")}</span>
         <span className="pill" data-testid="trend-active" style={kind === "workflow" ? { color: "var(--good)", background: "var(--good-soft)" } : { color: "var(--ink-2)", background: "var(--panel-2)" }}>{label}</span></span>}
       right={<div className="flex flex-wrap gap-2 justify-end">
@@ -174,35 +172,47 @@ function TrendCard({ data, milestones, onOpen }: { data: any; milestones: boolea
 }
 
 
-/** spec v5.0 S5-2: the headline workflow leap, earliest vs latest real workflow run in release order. */
+/** spec v5.0 S5-2 + v5.1 UI51-3: the headline workflow leap, earliest vs latest real workflow run in release order,
+ *  styled as the page's hero (soft accent surface, left accent bar, bold delta pills). */
 function ImpactStrip({ w, onOpen }: { w: any; onOpen: (runId: string) => void }) {
   const tr = useT();
   const a = w.baseline, b = w.latest;
   const edits = (x: any) => (x.edits ? `${x.edits_passed}/${x.edits}` : "–");
-  const cell = (label: string, from: string, to: string, better: boolean | null, testid: string) => (
-    <div className="flex-1 min-w-[150px] px-4 py-2" data-testid={testid}>
+  const better = (x: number | null, y: number | null, lowerIsBetter = false) =>
+    x == null || y == null || x === y ? null : lowerIsBetter ? y < x : y > x;
+  const pill = (text: string | null, good: boolean | null, testid: string) => text === null ? null : (
+    <span className="delta-pill" data-testid={testid}
+      style={good === null ? { background: "var(--panel-2)", color: "var(--ink-2)" } : good ? { background: "var(--good-soft)", color: "var(--good)" } : { background: "var(--bad-soft)", color: "var(--bad)" }}>{text}</span>);
+  const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+  const dShots = a.shots_clean_rate != null && b.shots_clean_rate != null ? Math.round((b.shots_clean_rate - a.shots_clean_rate) * 100) : null;
+  const dUnknown = a.unknown_refs != null && b.unknown_refs != null ? b.unknown_refs - a.unknown_refs : null;
+  const dEdits = a.edits && b.edits ? b.edits_passed - a.edits_passed : null;
+  const cell = (label: string, from: string, to: string, good: boolean | null, delta: React.ReactNode, testid: string) => (
+    <div className="flex-1 min-w-[170px] px-5 py-3" data-testid={testid}>
       <div className="text-[11.5px] faint">{label}</div>
-      <div className="num text-[17px] font-semibold flex items-baseline gap-1.5">
-        <span className="muted text-[14px] font-normal">{from}</span><span className="faint">→</span>
-        <span style={{ color: better === null ? undefined : better ? "var(--good)" : "var(--bad)" }}>{to}</span>
+      <div className="num text-[20px] font-semibold flex items-baseline gap-1.5 mt-0.5">
+        <span className="muted text-[14px] font-normal">{from}</span><span className="faint text-[13px]">→</span>
+        <span style={{ color: good === null ? undefined : good ? "var(--good)" : "var(--bad)" }}>{to}</span>
+        <span className="ml-1 self-center">{delta}</span>
       </div>
     </div>
   );
-  const up = (x: number | null, y: number | null, lowerIsBetter = false) =>
-    x === null || y === null || x === undefined || y === undefined || x === y ? null : lowerIsBetter ? y < x : y > x;
   return (
-    <div className="card mb-3 flex flex-wrap items-stretch divide-x hair" data-testid="impact-strip">
-      <div className="px-4 py-2 min-w-[200px]">
-        <div className="text-[12.5px] font-semibold">{tr("Workflow impact")}</div>
-        <div className="text-[12px] flex items-center gap-1.5 mt-0.5">
+    <div className="card impact-hero mb-3 flex flex-wrap items-stretch" data-testid="impact-strip" data-demo-target="1">
+      <div className="pl-6 pr-4 py-3 min-w-[220px]">
+        <div className="text-[11px] uppercase tracking-[.06em] font-semibold" style={{ color: "var(--accent)" }}>{tr("Workflow impact")}</div>
+        <div className="text-[12.5px] flex items-center gap-1.5 mt-1">
           <button className="hover:underline" onClick={() => onOpen(a.run_id)}><Agent label={a.label} /></button><span className="faint">→</span>
           <button className="hover:underline" onClick={() => onOpen(b.run_id)}><Agent label={b.label} /></button>
         </div>
-        {!w.same_dataset && <div className="text-[11px] faint mt-0.5">{tr("different datasets: compare with care")}</div>}
+        {!w.same_dataset && <div className="text-[11px] faint mt-1">{tr("different datasets: compare with care")}</div>}
       </div>
-      {cell(tr("Shots clean"), pct(a.shots_clean_rate, 0), pct(b.shots_clean_rate, 0), up(a.shots_clean_rate, b.shots_clean_rate), "impact-shots")}
-      {cell(tr("Unknown refs"), String(a.unknown_refs ?? "–"), String(b.unknown_refs ?? "–"), up(a.unknown_refs, b.unknown_refs, true), "impact-unknown")}
-      {cell(tr("Edit consistency"), edits(a), edits(b), up(a.edit_consistency, b.edit_consistency), "impact-edits")}
+      {cell(tr("Shots clean"), pct(a.shots_clean_rate, 0), pct(b.shots_clean_rate, 0), better(a.shots_clean_rate, b.shots_clean_rate),
+        pill(dShots === null ? null : `${sign(dShots)}%`, dShots === null ? null : better(a.shots_clean_rate, b.shots_clean_rate), "delta-shots"), "impact-shots")}
+      {cell(tr("Unknown refs"), String(a.unknown_refs ?? "–"), String(b.unknown_refs ?? "–"), better(a.unknown_refs, b.unknown_refs, true),
+        pill(dUnknown === null ? null : sign(dUnknown), dUnknown === null ? null : better(a.unknown_refs, b.unknown_refs, true), "delta-unknown"), "impact-unknown")}
+      {cell(tr("Edit consistency"), edits(a), edits(b), better(a.edit_consistency, b.edit_consistency),
+        pill(dEdits === null ? null : `${sign(dEdits)}/${b.edits}`, dEdits === null ? null : better(a.edit_consistency, b.edit_consistency), "delta-edits"), "impact-edits")}
     </div>
   );
 }

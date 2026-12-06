@@ -9,8 +9,8 @@
 - **Project:** Agent Eval Studio / LLM Data Processing Solution (LDPS), FastAPI + Next.js 16 static export on `http://127.0.0.1:8790`.
 - **Positioning:** A **general-purpose LLM Data Processing and Agent Evaluation Platform** designed to evaluate multiple Agent classes (**Video Generation Agents**, **Coding Agents**, **Customer Service Agents**, **Data Analysis Agents**) via pluggable **Domain Packs**.
 - **First Demonstration Scenario:** Video Generation Agent (Wanjing Agent V4 workflow evaluation).
-- **Platform Version:** `5.0.0` (`backend/core/versions.py` `PLATFORM_VERSION`, reported by `GET /api/meta`).
-- **Specifications:** `docs/V5.0_Spec.md` (current release delta: S5-1 guided executive demo, S5-2 milestone trend filter and Workflow Impact strip, S5-3 human reviews refresh finished benchmarks, S5-4 platform 5.0.0) on top of `docs/V4_Spec.md` (V4 delta: R1 WF-LIVE availability under project-level mock media, R2 release-tier benchmark dataset, R3 version alignment and deployment portability) on top of `docs/V3_Spec.md` (complete architecture; reconciles historical `docs/V1.1_Spec.md`, `docs/V2.0_Spec.md`, `docs/V2.1_Spec.md`).
+- **Platform Version:** `5.1.0` (`backend/core/versions.py` `PLATFORM_VERSION`, reported by `GET /api/meta`).
+- **Specifications:** `docs/V5.1_Spec.md` (current release delta: UI51-1 to UI51-5 frontend and demo polish, no scoring changes) on top of `docs/V5.0_Spec.md` (V5.0 delta: S5-1 guided executive demo, S5-2 milestone trend filter and Workflow Impact strip, S5-3 human reviews refresh finished benchmarks, S5-4 platform 5.0.0) on top of `docs/V4_Spec.md` (V4 delta: R1 WF-LIVE availability under project-level mock media, R2 release-tier benchmark dataset, R3 version alignment and deployment portability) on top of `docs/V3_Spec.md` (complete architecture; reconciles historical `docs/V1.1_Spec.md`, `docs/V2.0_Spec.md`, `docs/V2.1_Spec.md`).
 
 ---
 
@@ -90,6 +90,6 @@ docs/                            # V5.0_Spec.md, V4_Spec.md, V3_Spec.md, legacy 
 
 ## 6. AI Working Boundaries
 
-- **Claude (Software Engineer):** Implements `docs/V5.0_Spec.md` (S5-1 to S5-4) after `docs/V4_Spec.md` (R1 to R3) on the V3 architecture (`docs/V3_Spec.md`) without duplicating working capabilities. Keeps all existing tests green and adds unit/integration/E2E coverage for new features.
+- **Claude (Software Engineer):** Implements `docs/V5.1_Spec.md` (UI51-1 to UI51-5) and `docs/V5.0_Spec.md` (S5-1 to S5-4) after `docs/V4_Spec.md` (R1 to R3) on the V3 architecture (`docs/V3_Spec.md`) without duplicating working capabilities. Keeps all existing tests green and adds unit/integration/E2E coverage for new features.
 - **Gemini (Product Architect & Independent QA):** Owns `docs/V5.0_Spec.md`, `docs/V4_Spec.md` and `docs/V3_Spec.md`, Domain Pack design, Acceptance Criteria, and independent QA review of Claude's PRs and evidence. Does not directly modify business source code.
 - **Language Policy:** Code, identifiers, comments, docstrings, Specs, and technical docs in **English**; `README.zh-CN.md` / user guides and communication with Leo in **Chinese**.

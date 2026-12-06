@@ -1,8 +1,9 @@
 "use client";
-/* Workflow evaluation (spec v2.1): fixtures and reports from the video agent, stage comparison, shot spot review. */
+/* Workflow evaluation (spec v2.1, layout v5.1 UI51-4): stage comparison first, then fixtures and reports from the video
+   agent, then shot spot review. */
 import Link from "next/link";
 import React, { useMemo, useState } from "react";
-import { Card, Empty, ErrorBox, Icon, KV, Loading, PageHead } from "@/components/ui";
+import { Card, Empty, ErrorBox, HeatCell, Icon, KV, Loading, PageHead } from "@/components/ui";
 import { ShotReviewButtons, ShotText, STAGE_LABEL, STAGE_ORDER } from "@/components/Workflow";
 import { API, api, pct, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -17,6 +18,12 @@ export default function WorkflowPage() {
   const [picked, setPicked] = useState<string[] | null>(null);
   const chosen = picked ?? wfRuns.slice(0, 4).map((r) => r.id);
   const [spotRun, setSpotRun] = useState<string>("");
+  const [allReports, setAllReports] = useState(false);
+  // newest first by the report's own start time; the top 5 by default (spec v5.1 UI51-4)
+  const reports: any[] = useMemo(() => [...(st.data?.reports || [])].sort((a, b) => String(b.started || "").localeCompare(String(a.started || ""))), [st.data]);
+  const shownReports = allReports ? reports : reports.slice(0, 5);
+  // columns in release order, oldest on the left (same rule as the Benchmarks stage matrix)
+  const byRelease = (rs: any[]) => [...rs].sort((a, b) => (a.released_at || 0) - (b.released_at || 0) || a.created_at - b.created_at);
 
   async function act(key: string, fn: () => Promise<string>) {
     setBusy(key); setMsg(undefined);
@@ -25,7 +32,7 @@ export default function WorkflowPage() {
   const s = st.data;
   return (
     <div className="fade-in space-y-3">
-      <PageHead title={tr("Workflow")} sub={tr("Evaluates what the video agent writes and calls (script, anchors, storyboard, prompts, tool calls), not how the video model draws. Spec v2.1.")} />
+      <PageHead title={tr("Workflow")} sub={tr("Evaluates what the video agent writes and calls (script, anchors, storyboard, prompts, tool calls), not how the video model draws. V5 workflow contract.")} />
       <ErrorBox error={st.error} />
       {msg && <div className="card p-3 text-[13px]">{tr(msg)}</div>}
       {!s ? <Loading /> : (
@@ -34,7 +41,7 @@ export default function WorkflowPage() {
             right={<button className="btn btn-sm" disabled={!s.fixtures_found || !!busy} data-action="import-fixtures"
               onClick={() => act("fx", async () => { const r = await api("/workflow/fixtures/import", { body: {} }); return tr("Fixtures: {n} tasks, dataset version v{v} ({c} new).", { n: r.tasks, v: r.version, c: r.created }); })}>
               {tr("Import / update fixtures")}</button>}>
-            <KV rows={[["Agent folder", <span key="a" className="mono text-[12px] break-all">{s.agent_dir}</span>],
+            <KV rows={[["Agent folder", <span key="a" className="mono text-[12px]" data-testid="agent-dir" title={s.agent_dir}>{s.agent_dir_display || s.agent_dir}</span>],
               ["Fixtures found", s.fixtures_found ? tr("yes") : tr("no: set LDPS_VIDEO_AGENT_DIR")],
               ["Dataset", s.dataset ? <Link key="d" className="hover:underline" href="/datasets/">{`v${s.dataset.version} · ${s.dataset.samples} ${tr("samples")} · ${tr(s.dataset.status)}`}</Link> : tr("not imported yet")]]} />
           </Card>
@@ -51,26 +58,8 @@ export default function WorkflowPage() {
         </div>
       )}
 
-      <Card title={tr("Agent evaluation reports")} sub={tr("reports/*/eval_<label>.json written by the agent's runner (real LLM, mocked media). Importing re-checks them with this platform's own rules; it calls no model.")} pad={false}>
-        {!s ? <Loading /> : !s.reports.length ? <Empty>{tr("No reports found in the agent folder.")}</Empty> : (
-          <table className="tbl">
-            <thead><tr><th>{tr("Label")}</th><th>{tr("Started")}</th><th className="text-right">{tr("Requests")}</th><th className="text-right">{tr("Edits")}</th><th className="text-right">{tr("LLM calls")}</th><th>{tr("Agent's own summary")}</th><th></th></tr></thead>
-            <tbody>
-              {s.reports.map((r: any) => (
-                <tr key={r.file}>
-                  <td className="mono">{r.label}</td><td className="faint text-[12px]">{r.started}</td>
-                  <td className="text-right num">{r.requests}</td><td className="text-right num">{r.edits}</td><td className="text-right num">{r.usage?.calls ?? "–"}</td>
-                  <td className="faint text-[12px]">{r.summary?.shots_passing_rules != null ? tr("{a}/{b} shots pass its rules · edits {e}/{f}", { a: r.summary.shots_passing_rules, b: r.summary.shots, e: r.summary.edits_passed, f: r.summary.edits_run }) : ""}</td>
-                  <td className="text-right">{r.imported_run_id ? <Link className="btn btn-sm" href={`/benchmarks/?id=${r.imported_run_id}`}>{tr("Open run")}</Link>
-                    : <button className="btn btn-sm" disabled={!!busy} data-import={r.label} onClick={() => act(r.file, async () => { const x = await api("/workflow/reports/import", { body: { file: r.file } }); return tr("Imported {l}: {n} runs.", { l: r.label, n: x.metrics?.tasks ?? 0 }); })}>{busy === r.file ? tr("Importing…") : tr("Import")}</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
-
-      <Card title={tr("Stage comparison")} sub={tr("Share of runs where each stage passes its hard rules. N/A stages are left out. Semantic results need the text judge.")} pad={false}>
+      <Card title={tr("Stage comparison")} sub={tr("Share of runs where each stage passes its hard rules. N/A stages are left out. Semantic results need the text judge.")} pad={false}
+        attrs={{ "data-testid": "stage-comparison", "data-demo-target": "4" }}>
         {!wfRuns.length ? <Empty>{tr("Import a report or run a benchmark on the fixtures to compare.")}</Empty> : (
           <div className="overflow-auto scroll-thin">
             <div className="flex flex-wrap gap-2 px-4 py-2">
@@ -81,8 +70,28 @@ export default function WorkflowPage() {
                 </label>
               ))}
             </div>
-            <StageTable runs={wfRuns.filter((r) => chosen.includes(r.id))} />
+            <StageTable runs={byRelease(wfRuns.filter((r) => chosen.includes(r.id)))} />
           </div>
+        )}
+      </Card>
+
+      <Card attrs={{ "data-testid": "reports-card" }} right={reports.length > 5 ? <button className="btn btn-sm" data-testid="reports-toggle" onClick={() => setAllReports(!allReports)}>
+          {allReports ? tr("Show latest 5") : tr("Show all ({n})", { n: reports.length })}</button> : undefined} title={tr("Agent evaluation reports")} sub={tr("reports/*/eval_<label>.json written by the agent's runner (real LLM, mocked media). Importing re-checks them with this platform's own rules; it calls no model.")} pad={false}>
+        {!s ? <Loading /> : !reports.length ? <Empty>{tr("No reports found in the agent folder.")}</Empty> : (
+          <table className="tbl">
+            <thead><tr><th>{tr("Label")}</th><th>{tr("Started")}</th><th className="text-right">{tr("Requests")}</th><th className="text-right">{tr("Edits")}</th><th className="text-right">{tr("LLM calls")}</th><th>{tr("Agent's own summary")}</th><th></th></tr></thead>
+            <tbody>
+              {shownReports.map((r: any) => (
+                <tr key={r.file}>
+                  <td className="mono">{r.label}</td><td className="faint text-[12px]">{r.started}</td>
+                  <td className="text-right num">{r.requests}</td><td className="text-right num">{r.edits}</td><td className="text-right num">{r.usage?.calls ?? "–"}</td>
+                  <td className="faint text-[12px]">{r.summary?.shots_passing_rules != null ? tr("{a}/{b} shots pass its rules · edits {e}/{f}", { a: r.summary.shots_passing_rules, b: r.summary.shots, e: r.summary.edits_passed, f: r.summary.edits_run }) : ""}</td>
+                  <td className="text-right">{r.imported_run_id ? <Link className="btn btn-sm" href={`/benchmarks/?id=${r.imported_run_id}`}>{tr("Open run")}</Link>
+                    : <button className="btn btn-sm" disabled={!!busy} data-import={r.label} onClick={() => act(r.file, async () => { const x = await api("/workflow/reports/import", { body: { file: r.file } }); return tr("Imported {l}: {n} runs.", { l: r.label, n: x.metrics?.tasks ?? 0 }); })}>{busy === r.file ? tr("Importing…") : tr("Import")}</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </Card>
 
@@ -97,12 +106,12 @@ export default function WorkflowPage() {
 
 function StageTable({ runs }: { runs: any[] }) {
   const tr = useT();
-  const cell = (v: number | undefined | null, good = 1) => <td className="text-right num" style={{ color: v == null ? undefined : v >= good ? "var(--good)" : v >= 0.7 ? "var(--warn)" : "var(--bad)" }}>{v == null ? "–" : pct(v, 0)}</td>;
+  const cell = (v: number | undefined | null) => <HeatCell v={v}>{v == null ? "–" : pct(v, 0)}</HeatCell>;
   return (
     <table className="tbl" data-testid="stage-table">
-      <thead><tr><th>{tr("Metric")}</th>{runs.map((r) => <th key={r.id} className="text-right">{r.label}</th>)}</tr></thead>
+      <thead><tr><th className="stage-col">{tr("Metric")}</th>{runs.map((r) => <th key={r.id} className="text-right">{r.label}</th>)}</tr></thead>
       <tbody>
-        {STAGE_ORDER.map((k) => <tr key={k}><td>{tr(STAGE_LABEL[k])}</td>{runs.map((r) => <React.Fragment key={r.id}>{cell(r.metrics.workflow.stage_pass_rate?.[k])}</React.Fragment>)}</tr>)}
+        {STAGE_ORDER.map((k) => <tr key={k}><td className="stage-col">{tr(STAGE_LABEL[k])}</td>{runs.map((r) => <React.Fragment key={r.id}>{cell(r.metrics.workflow.stage_pass_rate?.[k])}</React.Fragment>)}</tr>)}
         <tr><td>{tr("Shots passing all hard rules")}</td>{runs.map((r) => <td key={r.id} className="text-right num">{r.metrics.workflow.shots_clean}/{r.metrics.workflow.shots}</td>)}</tr>
         <tr><td>{tr("Unknown references")}</td>{runs.map((r) => <td key={r.id} className="text-right num" style={{ color: r.metrics.workflow.unknown_refs ? "var(--bad)" : "var(--good)" }}>{r.metrics.workflow.unknown_refs}</td>)}</tr>
         <tr><td>{tr("Edit conversations passed")}</td>{runs.map((r) => <td key={r.id} className="text-right num">{r.metrics.workflow.edits_passed}/{r.metrics.workflow.edits}</td>)}</tr>

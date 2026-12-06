@@ -45,7 +45,7 @@ function List({ q }: { q: URLSearchParams }) {
       </div>
       {importing && <ImportProject />}
       <ErrorBox error={error} />
-      <div className="card overflow-auto scroll-thin max-h-[calc(100vh-190px)]">
+      <div className="card overflow-auto scroll-thin max-h-[calc(100vh-190px)]" data-demo-target="3">
         {!data ? <Loading /> : !data.length ? <Empty>{tr("No executions match.")}</Empty> : (
           <table className="tbl">
             <thead><tr><th>{tr("Execution")}</th><th>{tr("Task")}</th><th>{tr("Agent")}</th><th>{tr("Data")}</th><th>{tr("Context")}</th><th>{tr("Status")}</th><th>{tr("Verdict")}</th><th>{tr("Score")}</th><th>{tr("Failure")}</th><th className="text-right">{tr("Latency")}</th><th>{tr("When")}</th></tr></thead>

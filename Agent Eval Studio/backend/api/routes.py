@@ -49,7 +49,7 @@ def _visible(s, task_id: str) -> None:
 @api.get("/meta")
 def meta():
     with session() as s:
-        return {"platform_version": versions.PLATFORM_VERSION, "spec": "docs/V5.0_Spec.md",
+        return {"platform_version": versions.PLATFORM_VERSION, "spec": "docs/V5.1_Spec.md",
                 "versions": {k: v for k, v in vars(versions).items() if k.isupper()},
                 "domains": [{"id": p.id, "name": p.name, "version": p.version, "status": p.status} for p in domains.all_packs()],
                 "provenance": domains.EXECUTION_SOURCES,
@@ -748,7 +748,8 @@ def bench_create(body: dict = Body(...)):
 def bench_list(domain_id: str | None = None):
     with session() as s:
         avs = {a.id: a for a in s.scalars(select(AgentVersion))}
-        return [{**r.to_dict(), "label": avs[r.agent_version_id].label, "agent_key": avs[r.agent_version_id].key}
+        return [{**r.to_dict(), "label": avs[r.agent_version_id].label, "agent_key": avs[r.agent_version_id].key,
+                 "released_at": avs[r.agent_version_id].released_at}
                 for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()))
                 if not domain_id or (r.domain_id or domains.DEFAULT_DOMAIN) == domain_id]
 
@@ -862,7 +863,8 @@ def wf_status():
         ds = s.scalar(select(Dataset).where(Dataset.name == workflow.DATASET_NAME))
         v = dssvc.latest_version(s, ds.id) if ds else None
         h = wanjing.health()
-        return {"agent_dir": str(config.VIDEO_AGENT_DIR), "fixtures_found": (config.VIDEO_AGENT_DIR / "eval" / "requests.json").exists(),
+        return {"agent_dir": str(config.VIDEO_AGENT_DIR), "agent_dir_display": workflow.display_dir(config.VIDEO_AGENT_DIR),
+                "fixtures_found": (config.VIDEO_AGENT_DIR / "eval" / "requests.json").exists(),
                 "dataset": {"id": ds.id, "version_id": v.id if v else None, "version": v.version if v else None,
                             "samples": v.sample_count if v else 0, "status": v.status if v else None} if ds else None,
                 "reports": workflow.list_reports(s),

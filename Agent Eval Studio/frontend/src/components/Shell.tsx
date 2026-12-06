@@ -66,7 +66,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
             <div className="text-[11px] faint">LLM Data Processing Solution</div>
           </div>
         </div>
-        <div className="px-2.5 pt-3"><GuidedDemoButton className="btn btn-sm w-full justify-center" testId="demo-open-sidebar" /></div>
+        <div className="px-2.5 pt-3"><GuidedDemoButton className="btn btn-sm w-full justify-center demo-trigger" testId="demo-open-sidebar" /></div>
         <nav className="flex-1 overflow-y-auto scroll-thin px-2.5 py-3 space-y-4">
           {NAV.map((g) => (
             <div key={g.group}>

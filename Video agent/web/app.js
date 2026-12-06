@@ -69,9 +69,46 @@ async function boot() {
   window.addEventListener('hashchange', route);
   route();
 }
+// V5.1 (VA51-1): media mode as a cost-safety pill; project-level mock override wins inside a project
+function modePill(mode, override) {
+  if (mode === 'real') return `<span class="mpill real" title="会调用付费的图像 / 视频 / 配音模型">● 真实模型</span>`;
+  if (override === 'mock') return `<span class="mpill pmock" title="本项目单独设为模拟媒体，不产生媒体费用">● 项目模拟 · ¥0</span>`;
+  return `<span class="mpill mock" title="全局模拟媒体：画面为占位图，不产生媒体费用">● 模拟媒体 · ¥0</span>`;
+}
+const fmtK = n => (n || 0) < 1000 ? String(n || 0) : ((n || 0) / 1000).toFixed(1) + 'k';
+function usagePill(p) {
+  const u = p && p.llm_usage;
+  if (!u || !(u.calls > 0)) return '';
+  const tok = (u.input_tokens || 0) + (u.output_tokens || 0);
+  return `<span class="upill" title="大模型累计：输入 ${u.input_tokens || 0} · 输出 ${u.output_tokens || 0} tokens">${u.calls} 次调用 · ${fmtK(tok)} tokens</span>`;
+}
+// V5.1 (VA51-4): hard rule findings only; reviewer opinions (review_*) never block
+const CHECK_TAB = { script: 'script', anchors: 'anchors', storyboard: 'storyboard', prompts: 'storyboard' };
+function hardChecks(p) {
+  if (!p || !p.checks || typeof p.checks !== 'object') return null;
+  return Object.entries(p.checks).flatMap(([k, v]) => (Array.isArray(v) ? v : []).map(i => ({ ...i, stage: k })))
+    .filter(i => i && i.code && !String(i.code).startsWith('review_'));
+}
+function checksPill(p) {
+  const hard = hardChecks(p);
+  if (hard === null) return '';
+  if (!hard.length) return `<span class="cpill ok" title="规则校验（剧本 / 主体 / 分镜 / 提示词）没有未解决的硬性问题">✓ 工作流校验通过</span>`;
+  const tip = hard.slice(0, 6).map(i => `${i.where}：${i.message}`).join('\n') + (hard.length > 6 ? `\n另有 ${hard.length - 6} 条` : '');
+  return `<button class="cpill warn" id="checksJump" title="${esc(tip)}">⚠ ${hard.length} 项校验提示</button>`;
+}
+function jumpToChecks() {
+  const p = S.proj; const hard = hardChecks(p) || [];
+  const first = hard[0];
+  S.tab = p.shots && p.shots.length ? 'storyboard' : (CHECK_TAB[first && first.stage] || 'storyboard');
+  S.userTab = true; S.panelSig = ''; renderTabs(); renderPanel();
+  const box = document.querySelector('#pbody .warnbox');
+  if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 1400); }
+}
 function renderFoot() {
   const st = S.meta.settings;
-  $('#foot').innerHTML = `生成模式<br><span class="mode">${st._media_effective === 'real' ? '🟢 真实模型（百炼）' : '🟡 模拟模式'}</span>
+  const p = S.pid && S.proj && S.proj.id === S.pid ? S.proj : null;
+  $('#foot').innerHTML = `生成模式<br>${modePill(st._media_effective)}
+    ${p && (p.media_mode_override === 'mock' || p.media_mode !== st._media_effective) ? `<br><span class="fsub">当前项目</span><br>${modePill(p.media_mode, p.media_mode_override)}` : ''}
     <br><span style="display:inline-block;margin-top:6px">${st._llm_ready ? '大模型已配置' : '<a href="#/settings" style="color:var(--warn)">⚠ 未配置大模型 Key</a>'}</span>`;
 }
 function route() {
@@ -79,7 +116,7 @@ function route() {
   const [r, arg] = h.split('/');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
   clearInterval(S.poll); S.poll = null;
-  if (r !== 'agent') { S.pid = null; }
+  if (r !== 'agent') { S.pid = null; renderFoot(); }
   if (r === 'home') return renderHome();
   if (r === 'agent') {
     const pid = arg || S.lastPid;
@@ -242,7 +279,7 @@ async function openWorkspace(pid) {
   S.rev = S.proj.rev;
   $('#main').innerHTML = `<div class="ws">
     <section class="chatcol">
-      <div class="chathead"><input id="ptitle" value="${esc(S.proj.title)}"><span class="tag" id="mmode"></span></div>
+      <div class="chathead"><input id="ptitle" value="${esc(S.proj.title)}"><span class="hpills" id="hpills"></span></div>
       <div class="msgs" id="msgs"></div>
       <div class="quick" id="quick"></div>
       <div id="compWrap"></div>
@@ -277,10 +314,19 @@ function autoTab() {
   if (p.quick && p.quick.length) return 'film';
   return 'script';
 }
+function renderHeaderPills() {
+  const p = S.proj; const box = $('#hpills');
+  if (!box) return;
+  const html = checksPill(p) + usagePill(p) + modePill(p.media_mode, p.media_mode_override);
+  if (box.dataset.sig !== html) {
+    box.innerHTML = html; box.dataset.sig = html;
+    const j = $('#checksJump'); if (j) j.onclick = jumpToChecks;
+    renderFoot();
+  }
+}
 function renderAll(composerToo) {
   const p = S.proj;
-  $('#mmode').textContent = p.media_mode === 'real' ? '真实模型' : '模拟模式';
-  $('#mmode').className = 'tag ' + (p.media_mode === 'real' ? 'ok' : 'warn');
+  renderHeaderPills();
   if (!S.userTab || !S.tab) S.tab = autoTab();
   renderChat();
   renderTabs();
@@ -469,7 +515,7 @@ function anchorsHTML() {
     const list = p.anchors.filter(a => a.type === t); if (!list.length) return '';
     return `<div class="agrp"><h4>${TYPE_NAME[t]} · ${list.length}</h4><div class="agrid">${list.map(a => `<div class="acard">
       <div class="img" ${a.image ? `style="background-image:url('${F(a.image)}')" data-zoom="${F(a.image)}"` : ''}>${!a.image ? `<div class="ov">${a.status && a.status.image === 'running' ? '生成中…' : '尚未生成设定图'}</div>` : ''}</div>
-      <div class="bd"><div class="nm"><input data-af="name" data-aid="${a.id}" value="${esc(a.name)}">${a.locked ? '<span class="tag ok">🔒 锁定</span>' : ''}${stTag(a.status, 'image', a.errors)}</div>
+      <div class="bd"><div class="nm"><input data-af="name" data-aid="${a.id}" value="${esc(a.name)}">${a.variant_of ? `<span class="vbadge" title="状态变体：由「${esc(a.variant_of)}」的设定图派生">状态变体 · ${esc(a.variant_of)}</span>` : ''}${a.locked ? '<span class="tag ok">🔒 锁定</span>' : ''}${stTag(a.status, 'image', a.errors)}</div>
         <textarea data-af="visual_prompt" data-aid="${a.id}" placeholder="外观描述（会用于生成设定图）">${esc(a.visual_prompt || a.description)}</textarea>
         ${t === 'character' ? `<select data-af="voice" data-aid="${a.id}">${voices.map(v => `<option value="${esc(v.id)}" ${a.voice === v.id ? 'selected' : ''}>🎙 ${esc(v.name)}</option>`).join('')}</select>` : ''}
         ${(a.history || []).length > 1 ? `<div class="hist">${a.history.map(h => `<img src="${F(h)}" class="${h === a.image ? 'on' : ''}" data-ahist="${esc(h)}" data-aid="${a.id}">`).join('')}</div>` : ''}
@@ -493,6 +539,16 @@ function promptTag(st) {
   return st.prompts === 'stale' ? '<span class="tag warn">提示词待更新</span>' : st.prompts === 'failed' ? '<span class="tag err">提示词缺失</span>' : '';
 }
 function sel(opts, v, attrs) { const o = opts.includes(v) || !v ? opts : [v, ...opts]; return `<select ${attrs}>${o.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; }
+// V5.1 (VA51-2): what the first and last frame should show, and what the video request could not carry
+function stateStrip(s) {
+  const a = (s.start_state || '').trim(), b = (s.end_state || '').trim();
+  if (!a && !b) return '';
+  return `<div class="sstate" title="首帧画 start_state，视频把画面带到 end_state"><span class="k">起止状态</span><span class="v">${esc(a || '—')}</span><span class="arr">→</span><span class="v">${esc(b || '—')}</span>${s.state_change ? '<span class="chg">状态变化</span>' : ''}</div>`;
+}
+function notesHTML(s) {
+  const notes = (Array.isArray(s.notes) ? s.notes : []).filter(n => n && String(n).trim());
+  return notes.length ? `<div class="snotes">${notes.map(n => `<span class="ninfo">ℹ ${esc(n)}</span>`).join('')}</div>` : '';
+}
 function boardHTML() {
   const p = S.proj; const sh = p.shots;
   const total = sh.reduce((a, s) => a + (+s.duration || 0), 0);
@@ -522,6 +578,7 @@ function boardHTML() {
         <div class="r">${sel(SHOT_SIZES, s.shot_size, `data-sf="shot_size" data-sid="${s.id}"`)}${sel(ANGLES, s.angle, `data-sf="angle" data-sid="${s.id}"`)}${sel(MOVES, s.movement, `data-sf="movement" data-sid="${s.id}"`)}
           <input type="number" min="2" max="15" value="${s.duration}" data-sf="duration" data-sid="${s.id}" title="时长(秒)">s</div>
         <label>画面</label><textarea data-sf="action" data-sid="${s.id}">${esc(s.action)}</textarea>
+        ${stateStrip(s)}
         <div class="r"><select data-sf="speaker" data-sid="${s.id}" style="width:96px"><option value="">无台词</option>${chars.map(c => `<option ${c.name === s.speaker ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
           <input data-sf="dialogue" data-sid="${s.id}" value="${esc(s.dialogue)}" placeholder="台词" style="flex:1"></div>
         <input data-sf="narration" data-sid="${s.id}" value="${esc(s.narration)}" placeholder="旁白（画外音）">
@@ -533,7 +590,7 @@ function boardHTML() {
           <div class="r"><label>转场</label>${sel(TRANS, s.transition || '切', `data-sf="transition" data-sid="${s.id}"`)}</div></details>
         ${(s.history || []).length > 1 ? `<div class="hist">${s.history.map(h => `<img src="${F(h)}" class="${h === s.keyframe ? 'on' : ''}" data-shist="${esc(h)}" data-sid="${s.id}">`).join('')}</div>` : ''}
         ${s.qa ? `<div class="qa">质检 ${s.qa.total_score != null ? Math.round(s.qa.total_score) + '/100' : s.qa.score != null ? s.qa.score + '/10' : '流程检查'} ${esc([...(s.qa.l1_failures || []), ...((s.qa.flags || []).map(f => f.message))].join('；') || (s.qa.issues || []).slice(0, 2).join('；'))}</div>` : ''}
-        ${(s.notes || []).length ? `<div class="qa">${s.notes.map(esc).join('<br>')}</div>` : ''}
+        ${notesHTML(s)}
         ${candidatesHTML(s)}
         ${s.errors && Object.values(s.errors).length ? `<div class="err-t">${esc(Object.values(s.errors).join(' | '))}</div>` : ''}
       </div>

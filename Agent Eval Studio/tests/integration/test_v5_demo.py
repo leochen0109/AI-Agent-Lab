@@ -133,9 +133,10 @@ def test_human_review_refreshes_finished_benchmark_and_keeps_annotation(client):
 
 
 # ------------------------------------------------------------------ S5-4
-def test_platform_version_is_5_0_0_and_rule_identifiers_are_unchanged(client):
+def test_platform_version_is_reported_and_rule_identifiers_are_unchanged(client):
+    # v5.0 shipped 5.0.0; the exact current number is pinned by the current release's test (v5.1: test_v51_ui.py)
     m = client.get("/api/meta").json()
-    assert PLATFORM_VERSION == "5.0.0" and m["platform_version"] == "5.0.0" and m["spec"] == "docs/V5.0_Spec.md"
+    assert m["platform_version"] == PLATFORM_VERSION and PLATFORM_VERSION.startswith("5.")
     v = m["versions"]
     assert (v["WORKFLOW_RUBRIC"], v["WORKFLOW_SCORING"], v["SPLIT_POLICY"], v["REVIEW_POLICY"], v["STAGE_SCORING"],
             v["TAXONOMY_VERSION"], v["SCORING_VERSION"], v["SCHEMA_VERSION"]) == \
@@ -144,7 +145,7 @@ def test_platform_version_is_5_0_0_and_rule_identifiers_are_unchanged(client):
     from backend.domains.coding import RULES_VERSION
     from backend.evaluation import workflow_rules
     assert workflow_rules.RULES_VERSION == "wf-rules-v1" and RULES_VERSION == "code-rules-v1"
-    assert client.get("/openapi.json").json()["info"]["version"] == "5.0.0"
+    assert client.get("/openapi.json").json()["info"]["version"] == PLATFORM_VERSION
 
 
 def test_web_build_ships_the_guided_demo():

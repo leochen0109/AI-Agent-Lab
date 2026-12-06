@@ -10,7 +10,7 @@
 | Item | Current Verified State |
 |---|---|
 | **Git Repository** | Single monorepo `AI-Agent-Lab` (`https://github.com/leochen0109/AI-Agent-Lab.git`) rooted at `AI Agent Lab/`, branch `main` tracking `origin/main` |
-| **Release Tag** | `v5.0.1` (Batched Text Judge + `"无冲突"` fix; `WF·v5_0` strictly surpasses `WF·v4_release` on BOTH success `77.8%` and quality `96.5%`; 333 offline + 15 E2E = 348 tests passing) |
+| **Release Tag** | `v5.1.0` (Frontend Visual & Demo Polish across both apps; Stage Comparison heatmap, connected 8-stage Playground stepper, hero Impact strip, Video Agent workflow visibility badges; 340 offline + 19 E2E = 359 tests passing) |
 | **Directory Topology** | Parallel sibling folders under `AI Agent Lab/`: `Video agent/`, `Agent Eval Studio/`, and `Shared/`, all tracked by the one monorepo. |
 | **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded as the working repo by the monorepo. Agent Eval Studio V3 work is **uncommitted** in the working tree. `LDPS_VIDEO_AGENT_DIR` now defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
 
@@ -55,18 +55,17 @@
 - **V5.0.1 (Released `v5.0.1` — 333 offline + 15 E2E = 348 passing + Live `v5_0` Strictly Surpasses V4):**
   - **Video Agent (`Video agent/docs/V5.0_Spec.md`):** **166 passed**, 0 secret findings. **Live `eval_v5_0` result:** `111/112 (99.1%)` shots clean, **`88.9% (16/18)`** hard-rule pass, **`8/8 (100%)`** independent I4 edit consistency, `0` unknown refs, `0` tool failures, **`77.8% (14/18)`** Text Judge success rate & **`96.5%`** avg quality (monotonically rising from `WF·baseline 11.1% / 52.3%` → `WF·v4_release 72.2% / 92.6%` → `WF·v5_0 77.8% / 96.5%`).
   - **Agent Eval Studio (`Agent Eval Studio/docs/V5.0_Spec.md`):** **167 offline + 15 Playwright E2E = 182 passed**. Fixed `"无冲突"` false-conflict bug & added 6-shot batching + `max_tokens=4096` + `text_judge_incomplete` guard in `text_judge.py` / `llm.py`.
-- **V5.1 (Planned):** 54-requirement Release Benchmark Dataset large-sample evaluation, frozen hidden-set governance, and calibrated AI-vs-Human agreement (`n ≥ 30`).
-- **V5.2 (Planned):** Second **real** external Agent integration (real Coding or Customer Service Agent) + PostgreSQL/Docker production verification.
+- **V5.1.0 (Released `v5.1.0` — Frontend Visual & Demo Polish — 340 offline + 19 E2E = 359 passing):**
+  - **Agent Eval Studio (`Agent Eval Studio/docs/V5.1_Spec.md`):** **174 offline + 19 Playwright E2E = 193 passed** (`PLATFORM_VERSION = "5.1.0"`). Implemented UI51-1 through UI51-5: green/amber/red Stage Comparison heatmap with chronological columns & Milestones toggle, fixed `capability_gap` banner naming versions on both sides, connected 8-stage Playground pipeline stepper with workflow-mode stage 6/7 copy & Chinese default prompt, hero Workflow Impact Strip, single sidebar Guided Demo trigger with `.demo-focus` card spotlight, fixed duplicate `工具调用` chart label (`Tool Usage` → `工具执行`), Workflow Stage Comparison promoted above collapsible top-5 reports with privacy-safe `../Video agent` path. Visually verified across all 4 pages at 1440×900.
+  - **Video Agent (`Video agent/docs/V5.1_Spec.md`):** **166 passed**, 0 secret findings (zero backend Python changes). Implemented VA51-1 through VA51-4 in `web/app.js` & `web/style.css`: 3-color media-mode pills + live `llm_usage` badge, `start_state → end_state` & `shot.notes` badge on storyboard cards, `状态变体 · <parent>` badge on anchor cards, and `project.checks` validation summary pill.
+- **V5.2 (Planned):** 54-requirement Release Benchmark Dataset large-sample evaluation, frozen hidden-set governance, and calibrated AI-vs-Human agreement (`n ≥ 30`).
+- **V5.3 (Planned):** Second **real** external Agent integration (real Coding or Customer Service Agent) + PostgreSQL/Docker production verification.
 
 ## 5. Open Decisions & Next Actions
 
 1. **Product Owner (Leo):**
-   - Confirm `V3_Spec.md` & V2.1 §8 / V4 §7 open defaults (especially `LDPS_TEXT_JUDGE_MODEL`, currently defaulting to `qwen-max`).
-   - Complete the 30-shot text spot review (`Video agent/reports/V4/spot_review.md` or via Eval Studio Workflow page) and decide whether to authorize paid Text Judge / `WF-LIVE` verification runs.
+   - Review the V5.1 live UI at `http://127.0.0.1:8790` (including the 5-step Guided Demo spotlight and Stage Comparison heatmap) and decide whether V5.2 should prioritize the 54-requirement Release Benchmark run or a second real external Agent integration.
 2. **Software Engineer (Claude):**
-   - Run the first live end-to-end `WF-LIVE` verification against the real Video Agent build once Leo authorizes paid LLM calls, confirming `I1`–`I4` live interop.
-   - Build the Release Benchmark Dataset (≥ 50–60 requirements) and execute PostgreSQL / Docker migration verification when prioritized.
+   - Implement V5.2 scope once Leo approves the next spec.
 3. **Product Architect & Independent QA (Gemini):**
-   - Independently review Claude's `v4` wrap-up and future V3 PRs against `Video agent/docs/V4_Spec.md`, `Agent Eval Studio/docs/V3_Spec.md`, and `Shared/INTEGRATION_CONTRACT.md`.
-   - Maintain shared context documents and `PROJECT_STATUS.md` as milestones close.
-   - Review the Agent Eval Studio consumer of `I1`–`I4` (`V3_Implementation_Notes.md` §6) against contract §5, including how `storyboard_review` traces and zero-token `llm_usage` are treated.
+   - Author V5.2 Spec upon Leo's go-ahead, conduct independent QA verification, and maintain shared documentation & releases.

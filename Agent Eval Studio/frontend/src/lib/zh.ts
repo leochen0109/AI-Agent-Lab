@@ -409,7 +409,7 @@ export const ZH: Record<string, string> = {
   "Timeline operations": "时间线操作",
   "Title": "标题",
   "Toggle theme": "切换深浅色",
-  "Tool Usage": "工具调用",
+  "Tool Usage": "工具执行",          // legacy film runs (render / export tool failed); "Tool Calls" is the workflow stage
   "Tool call · {n}": "工具调用 · {n}",
   "Total executions": "执行总数",
   "Total tasks": "任务总数",
@@ -938,8 +938,8 @@ Object.assign(ZH, {
   "Storyboard": "分镜", "Prompts": "提示词", "Tool Calls": "工具调用", "Assembly": "成片装配", "Edit Consistency": "修改一致性",
   "Shot state (V4)": "镜头状态（V4）", "Semantic (text)": "语义（文本）", "Needs review": "待复核",
   "Real language model, mocked images and video: real evidence for the text stages only": "真实大模型，模拟图像和视频：只作为文本环节的真实证据",
-  "Evaluates what the video agent writes and calls (script, anchors, storyboard, prompts, tool calls), not how the video model draws. Spec v2.1.":
-    "评测视频 Agent 写出和调用的内容（剧本、锚点、分镜、提示词、工具调用），不评视频模型画得好不好。规格 v2.1。",
+  "Evaluates what the video agent writes and calls (script, anchors, storyboard, prompts, tool calls), not how the video model draws. V5 workflow contract.":
+    "评测视频 Agent 写出和调用的内容（剧本、锚点、分镜、提示词、工具调用），不评视频模型画得好不好。V5 工作流契约。",
   "Fixtures": "固定用例", "The agent's own test cases: eval/requests.json and eval/edits.json": "Agent 自己的测试用例：eval/requests.json 与 eval/edits.json",
   "Import / update fixtures": "导入 / 更新固定用例", "Fixtures: {n} tasks, dataset version v{v} ({c} new).": "固定用例：{n} 个任务，数据集版本 v{v}（新增 {c} 个）。",
   "Agent folder": "Agent 目录", "Fixtures found": "找到固定用例", "yes": "是", "no: set LDPS_VIDEO_AGENT_DIR": "否：请设置 LDPS_VIDEO_AGENT_DIR",
@@ -1020,4 +1020,14 @@ Object.assign(ZH, {
   "Milestone": "里程碑",
   "Pin as milestone": "标为里程碑",
   "{n} finished benchmark(s) updated.": "已更新 {n} 个已完成的基准。",
+  // spec v5.1
+  "Collapse": "收起",
+  "Expand": "展开",
+  "No milestone yet: pin a run on its page, or show all runs.": "还没有里程碑：请在运行详情页标记，或显示全部运行。",
+  "provided: {a} · not provided: {b}": "提供：{a} · 未提供：{b}",
+  "Hard-rule pass rate per workflow stage, oldest release on the left · first-failure counts in brackets": "各工作流阶段硬规则通过率，最早的版本在左 · 括号内为最早失败次数",
+  "Script, anchors, storyboard & prompts": "剧本、锚点、分镜与提示词",
+  "Independent rules + text judge": "独立规则 + 文本评审",
+  "Show latest 5": "只看最新 5 条",
+  "Show all ({n})": "展开全部（{n}）",
 });

@@ -422,18 +422,30 @@ def comparability(runs: list[BenchmarkRun], s: Session | None = None) -> list[di
                         "message": "These runs come from different execution sources (mock, live workflow, imported report "
                                    "or full live): compare them only with that in mind.",
                         "values": sorted({"+".join(x) or "none" for x in srcs})})
-        gaps = sorted({"state fields provided" if (r.metrics or {}).get("workflow", {}).get("state_fields_provided")
-                       else "state fields not provided" for r in runs if (r.metrics or {}).get("workflow")})
-        if len(gaps) > 1:
+        # spec v5.1 UI51-1: a gap only when the runs really differ. Runs whose metrics predate the field say nothing,
+        # and the values name the agent versions on each side instead of repeating "provided".
+        side: dict[bool, list[str]] = {}
+        for r in runs:
+            wf = (r.metrics or {}).get("workflow") or {}
+            if "state_fields_provided" in wf:
+                lab = s.get(AgentVersion, r.agent_version_id).label
+                names = side.setdefault(bool(wf["state_fields_provided"]), [])
+                if lab not in names:
+                    names.append(lab)
+        if len(side) > 1:
             out.append({"type": "capability_gap", "message": "Some agent versions do not provide start/end state fields; "
                                                              "those checks are not_provided and excluded from deltas.",
-                        "values": gaps})
+                        "values": [f"provided: {', '.join(side[True])}", f"not provided: {', '.join(side[False])}"],
+                        "provided": side[True], "not_provided": side[False]})
     return out
 
 
 def compare(s: Session, ids: list[str]) -> dict:
     runs = [s.get(BenchmarkRun, i) for i in ids]
     runs = [r for r in runs if r]
+    # spec v5.1 UI51-1: columns read left to right in release order (baseline first), whatever order they were ticked in
+    rel = {r.id: (s.get(AgentVersion, r.agent_version_id).released_at or 0, r.created_at) for r in runs}
+    runs.sort(key=lambda r: rel[r.id])
     labels: list[str] = []
     for r in runs:
         base = label = s.get(AgentVersion, r.agent_version_id).label
