@@ -1,0 +1,122 @@
+{
+ "started": "2026-12-06 12:07:54",
+ "data_dir": "m4_1206_120754",
+ "brief": "做一个20秒的暖心短片：雨后的老街，一位老爷爷把一把破伞修好，递给路过的小女孩。旁白讲述，不需要对白。",
+ "video_resolution": "720P",
+ "video_workers": 5,
+ "clip_wait_cap_s": 360,
+ "events": [
+  "[     0s] project 20261206-120754-cadb, start",
+  "[     6s] tool write_script: running",
+  "[    15s] tool write_script: done",
+  "[    15s] tool design_anchors: running",
+  "[    27s] tool design_anchors: done",
+  "[    27s] tool run_production: running",
+  "[   376s] tool run_production: done",
+  "[   378s] run_turn returned"
+ ],
+ "elapsed_s": 378,
+ "finished": true,
+ "cost": {
+  "spent_cny": 9.01,
+  "limit_cny": 40.0,
+  "calls": 23,
+  "runs": [
+   {
+    "label": "一键成片",
+    "cap_cny": 35.0,
+    "start_spent": 0.0,
+    "started_at": 1796530101.3290951,
+    "ended_at": 1796530447.4419646,
+    "end_spent": 9.01,
+    "used_cny": 9.01,
+    "status": "finished"
+   }
+  ]
+ },
+ "shots": [
+  {
+   "id": "S01",
+   "duration": 4,
+   "status": {
+    "prompts": "done",
+    "keyframe": "done",
+    "audio": "done",
+    "video": "done"
+   },
+   "end_frame": false,
+   "notes": [],
+   "attempts": 0
+  },
+  {
+   "id": "S02",
+   "duration": 3,
+   "status": {
+    "prompts": "done",
+    "keyframe": "done",
+    "video": "done"
+   },
+   "end_frame": false,
+   "notes": [],
+   "attempts": 0
+  },
+  {
+   "id": "S03",
+   "duration": 5,
+   "status": {
+    "prompts": "done",
+    "keyframe": "done",
+    "audio": "done",
+    "video": "done"
+   },
+   "end_frame": false,
+   "notes": [],
+   "attempts": 0
+  },
+  {
+   "id": "S04",
+   "duration": 3,
+   "status": {
+    "prompts": "done",
+    "keyframe": "done",
+    "video": "done"
+   },
+   "end_frame": false,
+   "notes": [],
+   "attempts": 0
+  },
+  {
+   "id": "S05",
+   "duration": 5,
+   "status": {
+    "prompts": "done",
+    "keyframe": "done",
+    "video": "done"
+   },
+   "end_frame": false,
+   "notes": [],
+   "attempts": 0
+  }
+ ],
+ "tools": [
+  {
+   "name": "write_script",
+   "status": "done"
+  },
+  {
+   "name": "design_anchors",
+   "status": "done"
+  },
+  {
+   "name": "run_production",
+   "status": "done"
+  }
+ ],
+ "tool_errors": [],
+ "output": {
+  "video": "render/final_121402.mp4",
+  "duration": 19.2,
+  "stale": false
+ },
+ "last_message": "🎬 **成片已就绪！**\n\n短片《伞下温情》已完成，时长19.2秒，包含5个镜头。\n\n**质检员提示**（仅供参考）：\n- S03和S04镜头动作较多，可考虑拆分以获得更流畅的叙事节奏\n- S05中旧油纸伞撑开的物理逻辑略有风险，但整体效果可接受\n\n**您可以继续优化：**\n1. 如果想让叙事更细腻，可以将S03拆分为\"老爷爷抬头\"和\"递出伞\"两个镜头\n2. 可以调整旁白文案或更换背景音乐来增强情感氛围\n\n成片文件：`render/final_121402.mp4`"
+}

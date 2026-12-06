@@ -1,0 +1,17 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+/data/
+.env
+*.part
+
+# local secrets & test-run scratch
+APIKEY.txt
+*.key
+_run/
+
+# raw media evidence stays local
+reports/**/*.mp4
+reports/**/*.wav

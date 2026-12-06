@@ -1,0 +1,109 @@
+# V4 Execution Report
+
+Branch `v4`, based on the V3 release (`4682d05`), local only (not pushed, `main` untouched). Status: M0 to M4 done. Automated results are in sections 2 and 4. Nobody has judged the visual quality of any output yet: Leo's spot review (section 7) is still open, so V4 is not signed off.
+
+## 1. What was built
+
+| ID | Result |
+| :--- | :--- |
+| W1 Stage traces | Every text stage (script, anchors, storyboard, reviewer, prompts) and every tool call is saved under `data/projects/<id>/traces/` with model, prompt version, input, raw replies, validation result and repair attempt. Keys are scrubbed. Paid video requests are traced as `video_call` |
+| W2 Validators | `app/validate.py` checks script, anchors, storyboard and prompts. Failures go back to the same agent once with the error list. What is still wrong is stored in `project.checks`, shown in the storyboard panel and returned to the producer, which stops before paid steps until the user accepts the problems in a later turn (`accept_issues`). Reviewer opinions (`review_*`) are shown but never block |
+| W3 Shot feasibility | Shots carry `beats` (at most 2) and `state_changes` (at most 1). An independent text reviewer counts actions and state changes per shot; crowded shots are sent back to the director |
+| W4 Shot state | Shots carry `start_state` and `end_state`. A shot with a state change gets an end frame right after its first frame, also for wide dialogue shots with overlay voice. Close dialogue shots that need lip-sync driving audio skip it and say why. `qa.shot_has_state_transition` uses the planned state changes instead of the keyword list |
+| W5 Reference selection | Director and prompt engineer receive anchor looks. Anchors support state variants (`基础名(状态)`, `variant_of`) drawn from the base picture. Prompt rules flag references outside the shot, missing characters and unknown names; the prompt engineer reports reference conflicts |
+| W6 Edit consistency | `app/consistency.py`: any edit (agent or UI) marks prompts, first frame, end frame, voice, clip and film stale. Stale prompts are rewritten by the prompt engineer before use. Assembly refuses a clip that speaks an old line or old voice. Script, duration and narrative-mode changes mark the storyboard for re-planning |
+| W7 Tool invocation | Tool arguments are validated against the schema (bad JSON, unknown or missing parameters, wrong types, enum values). Unknown shot, anchor, style, voice and file references return errors. The 18-step limit and result truncation are reported. Video requests are checked before the paid call: probed-unavailable models are replaced by the fallback or refused, inputs must exist, mode needs its inputs, and anything dropped (audio with an end frame, refs beyond 9, duration with kf2v) is recorded in the shot's notes |
+| W8 Spend default | One video attempt per shot (`video_max_attempts` = 1, separate from image retries). The default check is `qa.check_video_workflow`: missing or broken file, lip-sync failure marker, silent voiced track, wrong voice line. Model review of video is optional (`video_review`, off by default). Both are in the settings page |
+| W9 Skipped output | A shot missing from the prompt engineer's reply is requested again once. If still missing it is marked `prompts: failed` and never filled with the action text; rendering refuses it with a clear error |
+
+Additional fixes found during evaluation: a re-render after an edit used to reselect an older first frame or clip from earlier attempts; `write_script` could replace a finished story when the user only asked to change the style; character anchors baked carried objects into the identity look, which then contradicted most shots. Last round: anchors no longer bake in changing states (wet, tone shifts, empty hands), a prompt that names a character or prop outside its shot now adds that anchor to the shot, and the director gets a shot-count budget derived from the target length (a 20 s film was planned as 14 shots / 40 s before).
+
+## 2. Evaluation (automated)
+
+Setup as in the spec: 10 requests (9 skills plus The Last Lamp) and 8 edit conversations, real LLM (qwen3.7-plus), mocked image, video and voice, deterministic rules, then an LLM judge. The V3 baseline was run on commit `4d304f0`, whose text stages behave like V3. `v4_final2` is the final run on commit `ec6c976`. Earlier optimisation rounds (`v4_run1` to `v4_final`) are kept in this folder.
+
+| Metric | baseline | v4_release | v4_final2 |
+| :--- | ---: | ---: | ---: |
+| shots | 73 | 123 | 114 |
+| shots_passing_rules | 45 | 121 | 114 |
+| unknown_references | 26 | 0 | 0 |
+| contradicting_references (judge) | 4 | 5 | 2 |
+| requests_within_duration | 3 | 8 | 9 |
+| films_completed | 10 | 7 | 9 |
+| tool_failures | 0 | 0 | 0 |
+| crowded_shots (judge) | 45 | 37 | 43 |
+| first_frame_not_start (judge) | 6 | 9 | 4 |
+| prompt_mismatch (judge) | 1 | 2 | 2 |
+| judge_clean_shots | 24 | 78 | 71 |
+| scripts_covered | 10 | 10 | 10 |
+| edits_passed | 2 | 8 | 7 |
+| LLM calls | 120 | 183 | 173 |
+| input / output tokens (k) | 312 / 54 | 514 / 137 | 495 / 133 |
+
+Targeted re-check after the last text fixes (`eval_v4_targeted3`, 7 requests): 92 of 92 shots pass the rules, 6 of 7 within target length, 4 judge contradictions.
+
+### Against the proposed targets
+
+| Target | V3 baseline | V4 final | Met |
+| :--- | :--- | :--- | :--- |
+| Shots passing all hard rules after at most one repair: 100% | 45/73 (62%) | 114/114 (100%) in the final run, 92/92 in the targeted run, 121/123 in the release run | Yes in the final run. The one remaining rule problem is a plan length miss at request level (news plans 30 s for 45 s), which is shown to the user before any paid step |
+| Unknown references: 0 | 26 | 0 | Yes |
+| Contradicting references (judge): 0 | 4 | 2 | No |
+| Edit conversations: 8 of 8 | 2 | 7 (final run), 8 (release run), 6 to 8 across V4 runs | No, flaky: `change_outfit` sometimes leaves the anchor unchanged |
+| Spot review: 26 of 30 or better | | pending | Waiting for Leo |
+
+### Why contradictions went from 4 to 5 and then to 2
+
+The judge counts a contradiction when an anchor's description disagrees with what a shot asks for. Baseline contradictions were a missing anchor (a secretary with no anchor), on-screen title text against a no-text rule, and two anchors with a changing state baked in (red lips already painted, condensation). The five in `v4_release` were two baked-in states (a woman described as not wet in a shot where rain wets her, a landscape anchor with the evening tone in a shot that starts cold), one script continuity slip (an empty bottle in the script, a full bottle in the anchor), and two judge nitpicks (a calm sea against a running shot, a crack described as fine against a script line). The causes are now partly fixed: anchors may not describe changing states, empty hands or moving water. Judge noise and a script-level continuity problem remain. The numbers are not a stable signal at this sample size: the same code gave 5 (release), 4 (targeted3, 7 requests) and 2 (final).
+
+### Findings
+
+1. Rule compliance and references improved clearly and consistently across all V4 runs.
+2. Films completed was 7 of 10 in the release run and 9 of 10 in the final run (V3 baseline 10 of 10): V3 continued with broken storyboards, V4 stops and asks. The one stop in the final run is a 30 s plan for a 45 s target (news), which needs more shots and is left to the user.
+3. The LLM judge is noisy. Its count of crowded shots ranged from 21% to 47% of shots across V4 runs (baseline 62%), and first-frame and contradiction counts move the same way. The judge and the agents use the same model, so the judge is not independent of the work it grades.
+4. Cost per evaluation run rose from about 120 to about 175 LLM calls (repairs and the storyboard reviewer).
+5. Remaining issues in the final run: news plan 30 s vs 45 s; `change_outfit` fails in 1 of 8 conversations; the judge still flags 43 of 114 shots as crowded (not confirmed by a human).
+
+## 3. Deviations from the spec
+
+1. Script length is only checked on spoken text; total duration is enforced at the storyboard, where shots exist.
+2. Some repairs are deterministic instead of a second model call: lines slightly too long for a shot lengthen the shot, a total within 40% of the target (shortening up to 40%) is rescaled, camera values outside the allowed lists are mapped, durations outside 2 to 15 s are clamped, a variant whose base anchor is missing is drawn on its own, and a prompt that names an anchor outside its shot adds that anchor to the shot. Each fix is listed in `project.auto_fixes` or the shot's `auto_fixes`.
+3. Edit evaluation `change_action`: V4 draws the first frame before the action, so the check now requires a rewritten first-frame prompt instead of one naming the new action.
+4. Open questions in the spec were decided as follows (Leo can change them): the proposed targets and caps were used as written; model video review is optional and off by default; crowded shots are sent back to the director automatically and anything left is reported.
+
+## 4. M4 live generation (automated tool-call check, not a visual evaluation)
+
+Goal per spec: prove that the tool calls succeed against the real models. Visual quality was not graded and nobody has reviewed the film's look yet.
+
+| Item | Attempt 1 | Attempt 2 |
+| :--- | :--- | :--- |
+| Brief | 20 s narrated warm film, old man mends an umbrella for a girl | same |
+| Settings | 720P, 16:9, bgm off, clip waits capped at 6 min, run killed at 15 min | same, 5 clip workers |
+| Outcome | Aborted at about 7.5 min by me. The director planned 14 shots / 40 s for a 20 s target and the agent kept re-planning (2 min per loop) | Film made: 5 shots, 19.2 s |
+| Wall time | about 450 s, no media beyond anchor images | 378 s (6.3 min) |
+| Estimated spend | ¥0.8 | ¥9.01 (video ¥7.0, images ¥1.8) |
+| Tool calls | write_script, design_anchors, run_production, plan_storyboard x2 | write_script, design_anchors, run_production: all done, 0 errors |
+| API calls | 4 images | 23, all succeeded: 9 images (18 to 60 s each), 5 keyframe checks, 2 narration voices, 5 clips in one wave (wan3.0-video-prime x2 59 to 74 s, wan3.0-video x3 73 to 106 s), 2 ASR checks |
+
+Spend figures come from the app's unit-price table (`qa.UNIT_COST_CNY`), not from the billing console, and the LLM token cost of the text stages is not included (under about ¥0.5). Check the DashScope console for the real amount. Not exercised by M4: spoken dialogue with lip-sync and planned end frames (no dialogue and no state-change shot in this story). Both were exercised live in V3. Raw record: `reports/V4/m4_live_result.json`. The film is `final_121402.mp4` in the throw-away project `_run/v4live/m4_1206_120754` (not committed).
+
+Finding from attempt 1, fixed: the director had no shot budget, so short targets were over-planned (14 shots for 20 s). With the budget the same brief now plans 4 to 6 shots / 18 to 21 s in three mocked-media tries.
+
+## 5. Tests
+
+`pytest tests`: 133 passed on commit `ec6c976`. `python -m app.tools.scan_secrets`: 0 findings. These are automated checks of rules and workflow. They say nothing about how the pictures and clips look.
+
+## 6. Spend (evaluation)
+
+Image, video and voice were mocked in the evaluation, so media cost was ¥0. LLM usage over all evaluation runs and the baseline was about 4 million input and 1 million output tokens. The price of qwen3.7-plus was not checked; at about ¥0.8 per million input and ¥2 per million output tokens this is roughly ¥5. M4 added the ¥9.01 estimate above.
+
+## 7. Open items and sign-off
+
+1. Leo's spot review: `reports/V4/spot_review.md` (30 shots from `v4_release`, text only). My own pre-screen found 7 doubtful shots (numbers 3, 6, 9, 10, 12, 24, 27 in the review order); this is the same model family as the agents and is not a verdict. Record the verdict below.
+2. Visual review of the M4 film (optional, not part of the V4 targets).
+3. Push of branch `v4`: not pushed, per the spec.
+4. Known remaining issues: contradictions not at 0 (judge noise plus script continuity), `change_outfit` flaky, plans far below target length (news 30 s for 45 s) still stop and ask.
+
+## 8. Spot review verdict (Leo)
+
+Pending.

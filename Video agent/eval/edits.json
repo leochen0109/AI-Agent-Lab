@@ -1,0 +1,237 @@
+{
+ "base": {
+  "settings": {
+   "aspect": "16:9",
+   "target_duration": 20,
+   "narrative_mode": "dialogue",
+   "style_id": "cinematic_realism"
+  },
+  "script": {
+   "title": "雨夜便利店",
+   "logline": "雨夜里两个陌生人分一把伞",
+   "genre": "剧情",
+   "tone": "温暖",
+   "scenes": [
+    {
+     "id": "sc1",
+     "heading": "1 便利店门口 夜 外",
+     "location": "便利店门口",
+     "time": "夜",
+     "summary": "相遇",
+     "lines": [
+      {
+       "type": "action",
+       "text": "阿明站在便利店门口躲雨"
+      },
+      {
+       "type": "dialogue",
+       "speaker": "小雨",
+       "text": "你也没带伞吗？"
+      },
+      {
+       "type": "dialogue",
+       "speaker": "阿明",
+       "text": "带了，可它坏了。"
+      },
+      {
+       "type": "narration",
+       "speaker": "旁白",
+       "text": "那把旧伞，后来修了很多次。"
+      }
+     ]
+    }
+   ]
+  },
+  "anchors": [
+   {
+    "type": "character",
+    "name": "阿明",
+    "description": "穿黄色雨衣的青年",
+    "visual_prompt": "二十五岁男青年，黑色短发，穿黄色雨衣，深色长裤",
+    "gender": "male",
+    "voice": "Ethan"
+   },
+   {
+    "type": "character",
+    "name": "小雨",
+    "description": "戴红围巾的女生",
+    "visual_prompt": "二十三岁女生，齐肩黑发，米色外套，红色围巾",
+    "gender": "female",
+    "voice": "Cherry"
+   },
+   {
+    "type": "scene",
+    "name": "便利店门口",
+    "description": "雨夜便利店门口",
+    "visual_prompt": "雨夜的便利店门口，暖白灯光，湿漉漉的地面，屋檐滴水"
+   },
+   {
+    "type": "prop",
+    "name": "旧雨伞",
+    "description": "一把旧的黑色长柄伞",
+    "visual_prompt": "黑色长柄旧雨伞，一根伞骨弯折"
+   }
+  ],
+  "shots": [
+   {
+    "id": "S01",
+    "scene": "便利店门口",
+    "characters": [
+     "阿明"
+    ],
+    "props": [],
+    "shot_size": "全景",
+    "angle": "平视",
+    "movement": "固定",
+    "duration": 5,
+    "action": "阿明站在屋檐下看着大雨",
+    "dialogue": "",
+    "speaker": "",
+    "narration": "",
+    "transition": "切",
+    "beats": [
+     "阿明站在屋檐下看着大雨"
+    ],
+    "start_state": "阿明站在屋檐下抬头看雨",
+    "end_state": "阿明站在屋檐下抬头看雨",
+    "image_prompt": "全景平视，【阿明】穿黄色雨衣站在【便利店门口】屋檐下抬头看雨，暖白灯光，湿地面反光",
+    "video_prompt": "雨水持续落下，阿明缓缓抬头，固定镜头"
+   },
+   {
+    "id": "S02",
+    "scene": "便利店门口",
+    "characters": [
+     "小雨"
+    ],
+    "props": [],
+    "shot_size": "中景",
+    "angle": "平视",
+    "movement": "固定",
+    "duration": 4,
+    "action": "小雨走到屋檐下开口询问",
+    "dialogue": "你也没带伞吗？",
+    "speaker": "小雨",
+    "narration": "",
+    "transition": "切",
+    "beats": [
+     "小雨走到屋檐下开口询问"
+    ],
+    "start_state": "小雨走到屋檐下开口询问",
+    "end_state": "小雨走到屋檐下开口询问",
+    "image_prompt": "中景平视，【小雨】系着红色围巾站在【便利店门口】屋檐下侧身看向画外，灯光柔和",
+    "video_prompt": "小雨拍掉肩上的水珠，侧头开口说话，口型自然"
+   },
+   {
+    "id": "S03",
+    "scene": "便利店门口",
+    "characters": [
+     "阿明"
+    ],
+    "props": [
+     "旧雨伞"
+    ],
+    "shot_size": "近景",
+    "angle": "平视",
+    "movement": "固定",
+    "duration": 4,
+    "action": "阿明举起坏掉的旧雨伞苦笑",
+    "dialogue": "带了，可它坏了。",
+    "speaker": "阿明",
+    "narration": "",
+    "transition": "切",
+    "beats": [
+     "阿明举起坏掉的旧雨伞苦笑"
+    ],
+    "start_state": "阿明举起坏掉的旧雨伞苦笑",
+    "end_state": "阿明举起坏掉的旧雨伞苦笑",
+    "image_prompt": "近景平视，【阿明】穿黄色雨衣手握【旧雨伞】，伞骨弯折，背景是【便利店门口】灯光",
+    "video_prompt": "阿明把旧雨伞稍稍举起，苦笑着开口说话"
+   },
+   {
+    "id": "S04",
+    "scene": "便利店门口",
+    "characters": [
+     "阿明",
+     "小雨"
+    ],
+    "props": [
+     "旧雨伞"
+    ],
+    "shot_size": "远景",
+    "angle": "平视",
+    "movement": "固定",
+    "duration": 6,
+    "action": "两人撑着旧雨伞并肩走进雨里",
+    "dialogue": "",
+    "speaker": "",
+    "narration": "那把旧伞，后来修了很多次。",
+    "transition": "切",
+    "beats": [
+     "两人撑着旧雨伞并肩走进雨里"
+    ],
+    "start_state": "两人撑着旧雨伞并肩走进雨里",
+    "end_state": "两人撑着旧雨伞并肩走进雨里",
+    "image_prompt": "远景平视，【阿明】与【小雨】在【便利店门口】并肩站在撑开的【旧雨伞】下，背影",
+    "video_prompt": "两人并肩缓慢走入雨中，雨丝斜落"
+   }
+  ]
+ },
+ "conversations": [
+  {
+   "id": "change_line",
+   "message": "把第2个镜头的台词改成「这么大的雨，你怎么不打车？」",
+   "require": [
+    "edit_shot"
+   ]
+  },
+  {
+   "id": "change_outfit",
+   "message": "把阿明的雨衣从黄色改成红色",
+   "require": [
+    "edit_anchor"
+   ]
+  },
+  {
+   "id": "delete_shot",
+   "message": "删掉第3个镜头",
+   "require": [
+    "delete_shot"
+   ]
+  },
+  {
+   "id": "change_aspect",
+   "message": "画幅改成竖屏 9:16",
+   "require": [
+    "update_settings"
+   ]
+  },
+  {
+   "id": "change_action",
+   "message": "第1个镜头改成：阿明蹲下来系鞋带",
+   "require": [
+    "edit_shot"
+   ]
+  },
+  {
+   "id": "change_style",
+   "message": "整体画风换成水墨国风",
+   "require": [
+    "update_settings"
+   ]
+  },
+  {
+   "id": "change_voice",
+   "message": "小雨的配音换成 Serena 音色",
+   "require": [
+    "edit_anchor"
+   ]
+  },
+  {
+   "id": "change_narration",
+   "message": "第4个镜头的旁白改成「后来他们每个雨天都一起走。」",
+   "require": [
+    "edit_shot"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Next.js build caches
+node_modules/
+.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo
+
+# Local secrets & runtime data (NEVER commit)
+.env
+APIKEY.txt
+*.key
+settings.json
+data/
+_run/
+_to_delete/
+*.part
+
+# Large raw media outputs stay local
+reports/**/*.mp4
+reports/**/*.wav
+
+# OS junk
+.DS_Store
+Thumbs.db
