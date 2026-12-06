@@ -28,7 +28,7 @@
 | **Targeted Follow-up Runs** | **Completed (Uncommitted)** | `reports/V4/eval_v4_final2.*`, `eval_v4_targeted3.*` present in workspace (uncommitted). |
 | **M4 Live Smoke Run (¥40 Cap)** | **Completed & Synced to Report** | `reports/V4/m4_live_result.json` (`2026-12-06 12:07:54`): 20 s brief, 5/5 shots `done`, `tool_errors: []`, 19.2 s film (`render/final_121402.mp4`), elapsed 378 s, spent ¥9.01 / ¥40.00. Synced into `V4_Execution_Report.md` §4. |
 | **Contract Extensions I1–I4** | **Implemented & Offline-Tested** | `GET /api/projects/{pid}/traces` (I1), per-project `media_mode` (I2), per-project & per-item `llm_usage` (I3), edit `before_snapshot`/`after_snapshot` (I4), documented in `Shared/INTEGRATION_CONTRACT.md` §5; 12 new tests in `tests/test_contract_extensions.py`. |
-| **Leo's 30-Shot Text Spot Review** | **Pending** | `reports/V4/spot_review.md` awaiting Leo's verdicts (target ≥ 26/30). |
+| **Leo's 30-Shot Text Spot Review** | **Completed (24/30)** | `reports/V4/spot_review.md` & `V4_Execution_Report.md`: 24/30 acceptable (80.0%, target ≥ 26/30); 6 concrete workflow defects flagged. |
 | **Secret Scan & Monorepo Push** | **Verified & Ready** | `python -m app.tools.scan_secrets`: 0 findings; pushed to `AI-Agent-Lab` `main`. |
 
 ---
@@ -44,7 +44,7 @@
 | **V2.1 Implementation (Workflow Evaluation)** | **Implemented (Uncommitted in workspace)** | `workflow_rules.py` (`wf-rules-v1`), `text_judge.py`, `wanjing_workflow.py` (`WF-LIVE`), `mock_workflow.py`, `services/workflow.py`, `frontend/src/app/workflow/`, `ShotReview` model. |
 | **V2.1 Automated Tests (Offline)** | **Passing** | Per `docs/v21_evidence.md`: 118 tests passing in CI/cloud (incl. Playwright E2E); 106 local unit/integration tests passing offline. |
 | **V2.1 Offline Pre-Check (9 Imported Reports)** | **Completed ($0 Cost)** | All 9 `reports/V4/eval_*.json` imported on temp DB (`LDPS_OFFLINE=1`) and re-checked by `wf-rules-v1`; `v4_release` 30 spot-review shots matched 30/30. |
-| **V2.1 Paid / Real-Use Evidence (§6.2)** | **Pending Leo's Approval** | Open: ≥ 3 `WF-LIVE` runs + 1 cancel; Text Judge repeat-scoring stability & AI-human agreement; 30-shot spot review in UI; Release Benchmark Dataset (≥ 50–60 reqs, frozen hidden split); Windows `start.bat` & PostgreSQL/Docker verification. |
+| **V3 Real-Use Evidence (`docs/v3_evidence.md`)** | **Live I1–I3 Interop + 5× Stability + Spot Review Verified** | 2026-12-06: Live `WF-LIVE` run (`exe_2612063fadfb23`) verified I1 (`stage_logs_provided: true`, captured 1 storyboard self-repair), I2 (`media_mode: "mock"` under global `real`, $0 media), I3 (`12 calls, 26711 in / 5677 out`). Text Judge 5× rescore: `agreement = 1.0`, `std = 0.0` (`wf-rules-v1+text:qwen-max:pa0f3567f`). Minor UI bug logged: `workflow/status` `runnable` & `WF-LIVE` `selectable` should also accept `supports_project_media_mode`. |
 | **V3 Implementation (P0–P3)** | **P0–P2 done; P3 offline multi-domain proof done; P3 real-use evidence not started (Uncommitted)** | 2026-12-06: Domain Packs (`video_agent` full, `coding_agent` reference with mock CODE-V1/V2 + 5 fixtures, `cs_agent` / `data_agent` skeletons), v3 migration, provenance, advisory VLM, stage-level human review, multi-turn edit authoring, Playground workflow / domain modes, filter-aware KPIs, I1–I4 consumer aligned with contract §5. **128 offline tests** (`LDPS_OFFLINE=1 LDPS_FAST=1 pytest --ignore=tests/e2e`) + **13 Playwright E2E** passing (141 in one uninterrupted run). Details: `Agent Eval Studio/docs/V3_Implementation_Notes.md`. |
 
 ---

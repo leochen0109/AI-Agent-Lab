@@ -360,3 +360,41 @@ references match the shot. Target: 26 of 30 or better.
 - Video prompt: 镜头缓缓向后拉远并上升。【陈伯】与【小禾】在画面中逐渐变小，展现出灯塔与广阔天地的关系。阳光洒满海面，画面亮度逐渐降低，最终平滑淡出至黑场。
 - Verdict (Leo): 
 
+
+
+---
+
+# Spot review verdicts: WF·v4_release
+
+Sample: `reports/V4/spot_review.md`. Reviewed 30 of 30, acceptable 24 (target 26 of 30).
+
+1. short_drama S01: OK (Leo)
+2. short_drama S09: Not OK: 【顾寒】开口说话，口型与神态自然，声音低沉颤抖。不合适 (Leo)
+3. short_drama S16: Not OK: 未声明角色引用 (Leo)
+4. movie S01: OK (Leo)
+5. movie S10: Not OK: 起始状态 女子面部平静 (Leo)
+6. movie S18: OK (Leo)
+7. news S01: Not OK: 屏幕上方浮现标题大字 (Leo)
+8. news S05: OK (Leo)
+9. news S08: OK (Leo)
+10. product S01: OK (Leo)
+11. product S07: OK (Leo)
+12. product S12: OK (Leo)
+13. app_promo S01: OK (Leo)
+14. app_promo S06: OK (Leo)
+15. app_promo S10: OK (Leo)
+16. warm_story S01: OK (Leo)
+17. warm_story S07: OK (Leo)
+18. warm_story S12: OK (Leo)
+19. creative S01: Not OK: 【墨滴】保持绝对静止 (Leo)
+20. creative S05: Not OK: 把动态变化和结果都写进首帧了 (Leo)
+21. creative S08: OK (Leo)
+22. showcase S01: OK (Leo)
+23. showcase S05: OK (Leo)
+24. showcase S08: OK (Leo)
+25. mv S01: OK (Leo)
+26. mv S07: OK (Leo)
+27. mv S13: OK (Leo)
+28. last_lamp S01: OK (Leo)
+29. last_lamp S10: OK (Leo)
+30. last_lamp S18: OK (Leo)

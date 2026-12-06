@@ -50,7 +50,7 @@ Targeted re-check after the last text fixes (`eval_v4_targeted3`, 7 requests): 9
 | Unknown references: 0 | 26 | 0 | Yes |
 | Contradicting references (judge): 0 | 4 | 2 | No |
 | Edit conversations: 8 of 8 | 2 | 7 (final run), 8 (release run), 6 to 8 across V4 runs | No, flaky: `change_outfit` sometimes leaves the anchor unchanged |
-| Spot review: 26 of 30 or better | | pending | Waiting for Leo |
+| Spot review: 26 of 30 or better | | 24/30 (80%) | No — 6 issues identified by Leo (see §8 & `reports/V4/spot_review.md`) |
 
 ### Why contradictions went from 4 to 5 and then to 2
 
@@ -114,7 +114,7 @@ Not covered by I3: LLM calls from a UI button outside an agent turn that are not
 
 ## 8. Open items and sign-off
 
-1. Leo's spot review: `reports/V4/spot_review.md` (30 shots from `v4_release`, text only). My own pre-screen found 7 doubtful shots (numbers 3, 6, 9, 10, 12, 24, 27 in the review order); this is the same model family as the agents and is not a verdict. Record the verdict below.
+1. Leo's spot review: **completed (24 of 30 acceptable, target ≥ 26/30)** — recorded in `reports/V4/spot_review.md`. Six shots flagged Not OK: `short_drama S09` (talking in hands-only extreme close-up), `short_drama S16` (unlisted character `顾寒` in prompt), `movie S10` (first frame shows smile instead of calm start state), `news S01` (video prompt drops title overlay), `creative S01` (video prompt contradicts falling end state), `creative S05` (first frame shows end-state mountain contour).
 2. Visual review of the M4 film (optional, not part of the V4 targets).
 3. Push: nothing from this work is committed or pushed. The `v4` branch of the old repository is not in the monorepo; Leo to decide where V4 is committed.
 4. Known remaining issues: contradictions not at 0 (judge noise plus script continuity), `change_outfit` flaky, plans far below target length (news 30 s for 45 s) still stop and ask.
