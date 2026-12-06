@@ -157,13 +157,14 @@ def test_r2_release_tasks_run_offline_with_mock_agents(client):
 
 
 # ------------------------------------------------------------------ R3
-def test_r3_platform_version_is_4_0_0_and_rule_identifiers_are_unchanged(client):
+def test_r3_platform_version_is_reported_and_rule_identifiers_are_unchanged(client):
+    # the exact release number is pinned by the current release's own test (v5.0: test_v5_demo.py)
     m = client.get("/api/meta").json()
-    assert PLATFORM_VERSION == "4.0.0" and m["platform_version"] == "4.0.0" and m["spec"] == "docs/V4_Spec.md"
+    assert m["platform_version"] == PLATFORM_VERSION
     v = m["versions"]
     assert (v["WORKFLOW_RUBRIC"], v["WORKFLOW_SCORING"], v["SPLIT_POLICY"], v["REVIEW_POLICY"], v["STAGE_SCORING"]) == \
         ("wf-rubric-v1", "wf-scoring-v1", "split-v2", "review-policy-v2", "stage-scoring-v1")
     from backend.evaluation import workflow_rules
     from backend.domains.coding import RULES_VERSION
     assert workflow_rules.RULES_VERSION == "wf-rules-v1" and RULES_VERSION == "code-rules-v1"
-    assert client.get("/openapi.json").json()["info"]["version"] == "4.0.0"
+    assert client.get("/openapi.json").json()["info"]["version"] == PLATFORM_VERSION

@@ -7,13 +7,30 @@ requirements into structured, versioned evaluation tasks, run them through agent
 result against a weighted rubric, route uncertain cases to human review, and compare versions on a frozen
 benchmark so you know whether a change actually helped, what broke, and what to fix next.
 
-Version **4.0.0**. Specifications: [`docs/V4_Spec.md`](docs/V4_Spec.md) (V4 integrated release: live WF-LIVE interop,
-release-tier benchmark dataset, deployment portability) on top of [`docs/V3_Spec.md`](docs/V3_Spec.md) (the complete
+Version **5.0.0**. Specifications: [`docs/V5.0_Spec.md`](docs/V5.0_Spec.md) (V5.0 executive demo polish: guided
+walkthrough, milestone trend and Workflow Impact strip, human reviews refresh finished benchmarks), on top of
+[`docs/V4_Spec.md`](docs/V4_Spec.md) (V4 integrated release: live WF-LIVE interop,
+release-tier benchmark dataset, deployment portability) and [`docs/V3_Spec.md`](docs/V3_Spec.md) (the complete
 architecture: eight-stage pipeline, Domain Packs, workflow-only evaluation boundary). Earlier delta specifications
 ([`V2.1`](docs/V2.1_Spec.md), [`V2.0`](docs/V2.0_Spec.md), [`V1.1`](docs/V1.1_Spec.md)) are kept for history.
 Implementation notes: [`docs/V3_Implementation_Notes.md`](docs/V3_Implementation_Notes.md).
 
-What V4 adds (all offline, $0):
+What V5.0 adds (all offline, $0):
+- Guided Demo (sidebar and Overview header): a 5-step, 3-minute walkthrough with one-click deep links and talking points
+  (Overview, Live Playground, stage trace, real workflow comparison, Coding Agent CODE-V1 vs CODE-V2), in English and Chinese.
+  It only navigates; it calls no API.
+- Milestones: `POST /api/benchmarks/{id}/pin` toggles (or sets with `{"pinned": true|false}`) `config.pinned`;
+  `GET /api/overview?milestones_only=true` draws only pinned runs. It is a view filter: no run is hidden from other
+  pages or deleted, and KPIs still use every run. The seed pins its preset runs (V1 to V3, CODE-V1, CODE-V2).
+- Workflow Impact strip: `GET /api/overview` returns `workflow_impact`, the earliest vs latest real workflow run in release
+  order (shots clean %, unknown refs, edit consistency, with deltas), following the Milestones / All runs view.
+- `POST /api/reviews/{eid}` now refreshes `EvaluationResult` and `BenchmarkRun.metrics` of every finished benchmark that
+  scored the execution (the same helper as the text judge) and returns `refreshed_runs` / `skipped_runs`. AI annotations
+  are never modified.
+- `GET /api/meta` reports `platform_version: 5.0.0` and `spec: docs/V5.0_Spec.md`; rule, rubric, scoring and split
+  identifiers are unchanged.
+
+What V4 added (all offline, $0):
 - WF-LIVE is offered whenever media will be mock: globally, or per project when the video agent supports it (contract I2).
   The adapter still refuses any run without mock media and checks the created project before the first turn.
 - `Video Agent Workflow Release v1`: 54 distinct workflow requirements (9 skills x 4, 8 edge cases, 10 multi-turn edits),
@@ -188,7 +205,7 @@ backend/
 frontend/                Next.js 16 + React 19 + TypeScript + Tailwind 4 + ECharts (static export → web/)
 web/                     prebuilt UI
 tests/                   unit / integration / e2e (Playwright)
-docs/                    V4_Spec.md, V3_Spec.md, legacy specs (v1.1/v2.0/v2.1), implementation notes, architecture, data model, workflow, demo script, evidence
+docs/                    V5.0_Spec.md, V4_Spec.md, V3_Spec.md, legacy specs (v1.1/v2.0/v2.1), implementation notes, architecture, data model, workflow, demo script, evidence
 data/                    SQLite DB and artifacts (created at runtime, git-ignored)
 ```
 

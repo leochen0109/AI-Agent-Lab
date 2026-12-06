@@ -119,6 +119,8 @@ class Media:
         if model is None and shot is not None:
             model = route_model(shot, mode=mode, audio=audio, last_image=last_image, s=self.s)
         notes = self._tl.notes = []
+        if shot is not None and shot.get("dialogue") and validate.no_face_close_up(shot):
+            notes.append(NO_FACE_NOTE)                 # V5-4: the line is overlaid, not lip-synced
         for label, f in (("首帧", image), ("尾帧", last_image), ("配音", audio)):
             if f is not None and not (Path(f).exists() and Path(f).stat().st_size > 0):
                 raise DashScopeError(f"{label}文件不存在或为空：{Path(f).name}", category="Invalid Parameters")
@@ -262,9 +264,15 @@ HIGH_MOTION_WORDS = ("奔跑", "冲进", "撞开", "推门", "海浪", "暴雨",
 HIGH_MOTION_NEG = "穿模，物体互相穿透，手部畸形，多余手指，人物悬浮，动作瞬移，物理规律异常"
 
 
+NO_FACE_NOTE = "手部/物件特写画面里没有脸：台词按画外音混入，不做口型驱动"
+
+
 def speaker_face_visible(shot: dict) -> bool:
-    """V3 §3.2.4: avoid forcing close-up lip-sync when the speaker's face is tiny or turned away."""
+    """V3 §3.2.4: avoid forcing close-up lip-sync when the speaker's face is tiny or turned away.
+    V5-4: a hands-only or object-only close-up has no face at all."""
     if shot.get("shot_size") in WIDE_SIZES or shot.get("angle") in ("鸟瞰",):
+        return False
+    if validate.no_face_close_up(shot):
         return False
     txt = " ".join(str(shot.get(k) or "") for k in ("action", "image_prompt", "video_prompt"))
     if any(w in txt for w in ("背对镜头", "背影", "远景剪影", "看不见脸")):

@@ -1,16 +1,16 @@
 <div align="center">
 
-# AI Agent Lab · V4 整合版
+# AI Agent Lab · V5.0
 
 **通用 LLM 数据处理与 Agent 工作流评测平台 × 多 Agent 视频创作实战系统**
 
 围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
 
-![Release](https://img.shields.io/badge/release-v4.0.2-blueviolet)
+![Release](https://img.shields.io/badge/release-v5.0.0-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
-![Tests](https://img.shields.io/badge/offline%20tests-307%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/offline%20tests-327%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md) · [万镜 Video Agent](Video%20agent/README.md) · [集成契约](Shared/INTEGRATION_CONTRACT.md) · [项目进度](PROJECT_STATUS.md) · [AI 共享上下文](AI_WORKSPACE_CONTEXT.md)
@@ -25,8 +25,8 @@
 
 | 子项目 | 角色定位 | 核心能力 | 规格文档 |
 |---|---|---|---|
-| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（V4）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；提供独立规则引擎、可选文本评审、人工 QA、防泄漏隐藏测试集、版本基准对比与回归门禁。 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) |
-| **[Video Agent（万镜 Agent 本地版）](Video%20agent/README.md)** | **首个示范被测系统（SUT · V4）** | 对话式多 Agent AI 视频创作系统（制片人 + 编剧 / 主体设计师 / 导演 / 提示词工程师 / 摄影 / 配音 / 剪辑 / 质检），支持 9 大创作技能、主体锚点一致性、逐镜编辑与自动过期传播。 | [V4_Spec.md](Video%20agent/docs/V4_Spec.md) |
+| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（V5.0）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；内置 5 步离线 **Guided Demo**、里程碑趋势与工作流提升栏、防泄漏隐藏集与回归门禁。 | [V5.0_Spec.md](Agent%20Eval%20Studio/docs/V5.0_Spec.md) · [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) |
+| **[Video Agent（万镜 Agent 本地版）](Video%20agent/README.md)** | **首个示范被测系统（SUT · V5.0）** | 对话式多 Agent AI 视频创作系统（制片人 + 编剧 / 主体设计师 / 导演 / 提示词工程师 / 摄影 / 配音 / 剪辑 / 质检），V5.0 强化了锚点状态变体、分镜密度校验、换装编辑稳定性与无脸特写口型保护。 | [V5.0_Spec.md](Video%20agent/docs/V5.0_Spec.md) · [V4_Spec.md](Video%20agent/docs/V4_Spec.md) |
 | **[Shared](Shared/INTEGRATION_CONTRACT.md)** | **跨项目集成契约** | 定义 HTTP 实时评测控制面（`/api/meta`、`WF-LIVE`、`I1–I4` 阶段追踪 / 项目级模拟媒体 / Token 统计 / 编辑快照）与只读文件导入规范。 | [INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md) |
 
 ---
@@ -106,11 +106,11 @@ AI Agent Lab/
 
 | 验证维度 | 实测结果 | 证据来源 |
 |---|---|---|
-| **离线自动化测试** | Agent Eval Studio **154 通过**（+13 Playwright E2E） · Video Agent **153 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + `scan_secrets` |
+| **离线自动化测试** | Agent Eval Studio **161 通过**（+15 Playwright E2E） · Video Agent **166 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + `scan_secrets` |
 | **发布级评测集（Release Tier）** | **54 条去重需求**（9 技能×4 + 8 边界 + 10 多轮编辑），固定 ID 确定性划分 **12/54 (22%) 隐藏集**，0 泄漏 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V4_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V4_Implementation_Notes.md) |
-| **V4 工作流硬规则通过率** | V3 基线 `45/73 (62%)` → V4 `121/123 (98%)` | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
-| **未知锚点引用** | V3 基线 `26` → V4 **`0`** | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
-| **多轮编辑一致性** | V3 基线 `2/8` → V4 **`8/8 (100%)`** | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
+| **V5.0 工作流硬规则通过率** | V3 基线 `45/73 (62%)` → V4 `121/123 (98.4%)` → **V5.0 `111/112 (99.1%)`**（任务级硬规则 **`88.9% (16/18)`**） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
+| **未知锚点引用** | V3 基线 `26` → V5.0 **`0`** | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
+| **多轮编辑一致性（I4 独立校验）** | V3 基线 `2/8` → V5.0 **`8/8 (100%)`**（经 I4 前后快照独立验证） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
 | **真实 `WF-LIVE` 联调（I1–I3）** | 全局 `real` 下自动项目级 `mock`（**¥0 媒体费**），捕获 `storyboard` 1 次自修复与 12 次 LLM Token 统计 | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
 | **Text Judge 实测（`WF·v4_release`）** | 全部 18 条完成评审（`needs_review: 0`）：综合成功率 **`72.2% (13/18)`** · 平均质量 **`92.6%`** · 5× 重复评分一致率 **`100%`** | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
 | **多领域 8 阶段离线闭环** | `coding_agent`（`CODE-V1` vs `CODE-V2`）全 8 阶段离线跑通，与 `video_agent` 严格隔离 | [V3_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V3_Implementation_Notes.md) |

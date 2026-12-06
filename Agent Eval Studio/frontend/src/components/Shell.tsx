@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 import { LangProvider, useLang, useT } from "@/lib/i18n";
+import { GuidedDemoButton, GuidedDemoProvider } from "@/components/GuidedDemo";
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
   { group: "Evaluate", items: [["/", "Overview", "M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z"], ["/playground/", "Live Playground", "M5 3l8 5-8 5z"],
@@ -31,7 +32,7 @@ function NavIcon({ d }: { d: string }) {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  return <LangProvider><ShellInner>{children}</ShellInner></LangProvider>;
+  return <LangProvider><GuidedDemoProvider><ShellInner>{children}</ShellInner></GuidedDemoProvider></LangProvider>;
 }
 
 function ShellInner({ children }: { children: React.ReactNode }) {
@@ -65,6 +66,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
             <div className="text-[11px] faint">LLM Data Processing Solution</div>
           </div>
         </div>
+        <div className="px-2.5 pt-3"><GuidedDemoButton className="btn btn-sm w-full justify-center" testId="demo-open-sidebar" /></div>
         <nav className="flex-1 overflow-y-auto scroll-thin px-2.5 py-3 space-y-4">
           {NAV.map((g) => (
             <div key={g.group}>

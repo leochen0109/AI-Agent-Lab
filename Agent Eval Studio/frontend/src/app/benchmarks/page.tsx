@@ -298,7 +298,7 @@ function Progress({ p }: { p: any }) {
 function RunDetail({ id }: { id: string }) {
   const tr = useT();
   const router = useRouter();
-  const { data: r, error } = useApi<any>(`/benchmarks/${id}`, (d) => (d && (d.status === "running" || d.status === "pending") ? 1500 : false));
+  const { data: r, error, setData } = useApi<any>(`/benchmarks/${id}`, (d) => (d && (d.status === "running" || d.status === "pending") ? 1500 : false));
   const [toast, setToast] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<any>();
@@ -325,6 +325,13 @@ function RunDetail({ id }: { id: string }) {
       setToast(tr(res.status === "cancelled" ? "Cancelled." : "Cancel requested: the run stops at its next step."));
     } catch (e: any) { setErr(e); }
   }
+  async function pin() {
+    setErr(undefined);
+    try {
+      const res = await api(`/benchmarks/${id}/pin`, { body: {} });
+      setData({ ...r, config: { ...(r.config || {}), pinned: res.pinned } });
+    } catch (e: any) { setErr(e); }
+  }
   async function regressions() {
     setErr(undefined);
     try { setAdded(await api(`/benchmarks/${id}/regressions`, { body: {} })); } catch (e: any) { setErr(e); }
@@ -336,6 +343,9 @@ function RunDetail({ id }: { id: string }) {
         <Status s={r.status} /><span className="tag mono">{tr("dataset v{v} ({s})", { v: r.dataset_version.version, s: tr(r.dataset_version.status) })}</span>
         <span className="tag mono">{r.rubric_version}</span><span className="tag mono">{judge(r.judge_version)}</span><span className="tag mono">{r.scoring_version}</span><span className="tag">{tr("splits: {s}", { s: r.splits.map((x: string) => tr(x)).join(", ") })}</span></span>}
         right={<>
+          <button className={`btn ${r.config?.pinned ? "btn-primary" : ""}`} data-testid="pin-milestone" onClick={pin}
+            title={tr("Milestones are shown on the Overview trend when Milestones only is on")}>
+            {r.config?.pinned ? `★ ${tr("Milestone")}` : `☆ ${tr("Pin as milestone")}`}</button>
           {r.baseline_run_id && <Link className="btn" href={`/benchmarks/?ids=${r.baseline_run_id},${r.id}`}>{tr("Compare with baseline")}</Link>}
           {live && <button className="btn" onClick={cancel} style={{ color: "var(--bad)" }}>{tr("Cancel benchmark")}</button>}
           {!live && failed > 0 && <button className="btn" onClick={regressions} disabled={!!added}>{tr("Add {n} failed task(s) as regression samples", { n: failed })}</button>}

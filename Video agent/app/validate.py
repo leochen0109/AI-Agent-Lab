@@ -93,6 +93,118 @@ def check_script(script: dict, target_s: float | None = None) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- visible states (V5-1)
+_GARMENTS = r"(?:雨衣|外套|大衣|西装|斗篷|风衣|夹克|披风|蓑衣|长袍)"
+# (label, anchor type, side A pattern, side B pattern, A label, B label)
+STATE_PAIRS = (
+    ("wet", "character", r"淋湿|湿透|浑身湿|湿漉漉|湿发|被雨打湿|雨水打湿|衣服湿", r"干爽|擦干|换上干|烘干|衣服干", "淋湿", "干爽"),
+    ("garment", "character", r"穿(?:着|上|好)?[^，。；,;]{0,6}" + _GARMENTS,
+     r"(?:脱下|脱掉|脱去|挂起|挂在|取下)[^，。；,;]{0,4}" + _GARMENTS + "|" + _GARMENTS + r"[^，。；,;]{0,4}(?:脱下|挂在|挂起)",
+     "穿着外衣", "外衣已脱下"),
+    ("weather", "scene", r"暴风雨|暴雨|风暴|狂风|惊涛|巨浪|雷雨|大雨|骤雨", r"风平浪静|雨过天晴|雨后|雨停|晴朗|晴天|天晴|海面平静|平静的海",
+     "暴风雨", "风平浪静"),
+    ("daylight", "scene", r"白天|白昼|正午|清晨|早晨|上午|下午|日光|烈日", r"夜晚|深夜|夜里|夜色|午夜|月光|星空|夜景|入夜",
+     "白天", "夜晚"),
+)
+
+
+def state_sides(text: str, kind: str = "") -> dict[str, set[str]]:
+    """Which side of each visible-state pair a text asserts ({"wet": {"A"}}). Negated mentions do not count."""
+    out: dict[str, set[str]] = {}
+    for label, typ, a, b, *_ in STATE_PAIRS:
+        if kind and typ != kind:
+            continue
+        sides = {side for side, pat in (("A", a), ("B", b)) if _present(text or "", pat)}
+        if sides:
+            out[label] = sides
+    return out
+
+
+def _side_name(label: str, side: str) -> str:
+    pair = next(p for p in STATE_PAIRS if p[0] == label)
+    return pair[4] if side == "A" else pair[5]
+
+
+def _scene_time_side(sc: dict) -> str:
+    t = sc.get("time") or ""
+    if "夜" in t:
+        return "B"
+    if re.search(r"日|晨|午|早|白天", t):
+        return "A"
+    return ""
+
+
+def _look(a: dict) -> str:
+    return (a.get("visual_prompt") or "") + (a.get("description") or "") + (a.get("name") or "")
+
+
+def check_anchor_states(anchors: list[dict], script: dict | None) -> list[dict]:
+    """V5-1: a character or scene whose visible state flips inside the script (raincoat on and off,
+    storm and calm, day and night, wet and dry) needs a state variant (`基础名(状态)`, variant_of)."""
+    out: list[dict] = []
+    scenes = (script or {}).get("scenes") or []
+    for a in anchors:
+        name, typ = (a.get("name") or "").strip(), a.get("type")
+        if not name or a.get("variant_of") or typ not in ("character", "scene"):
+            continue
+        base = base_name(name)
+        seen: dict[str, set[str]] = {}
+        for sc in scenes:
+            loc = (sc.get("location") or "").strip()
+            if typ == "scene":
+                if not loc or not (loc in (name, base) or base_name(loc) == base):
+                    continue
+                texts = [sc.get("heading") or "", sc.get("summary") or "",
+                         *[ln.get("text") or "" for ln in sc.get("lines") or []
+                           if isinstance(ln, dict) and ln.get("type") == "action"]]
+                side = _scene_time_side(sc)
+                if side:
+                    seen.setdefault("daylight", set()).add(side)
+            else:
+                texts = [ln.get("text") or "" for ln in sc.get("lines") or []
+                         if isinstance(ln, dict) and ln.get("type") == "action" and base in (ln.get("text") or "")]
+            for t in texts:
+                for label, sides in state_sides(t, typ).items():
+                    seen.setdefault(label, set()).update(sides)
+        family = [a, *[v for v in anchors if (v.get("variant_of") or "").strip() == name]]
+        for label, sides in seen.items():
+            if sides != {"A", "B"} or len(family) > 1:
+                continue          # one state only, or variants already modelled
+            out.append(issue("anchor_variant_missing", name,
+                             f"剧本里「{name}」既有「{_side_name(label, 'A')}」也有「{_side_name(label, 'B')}」，"
+                             f"请为另一种状态做变体锚点：名称写成「{base}(状态)」，variant_of 填「{name}」"))
+    return out
+
+
+def check_ref_states(s: dict, anchors: list[dict]) -> list[dict]:
+    """V5-1: the shot's first frame (start_state, else action) contradicts the visible state of a
+    referenced character or scene anchor. A matching variant, when there is one, is suggested."""
+    sid = s.get("id", "?")
+    state = s.get("start_state") or s.get("action") or ""
+    if not state:
+        return []
+    by_name = {a.get("name"): a for a in anchors}
+    out: list[dict] = []
+    for ref, typ in [(s.get("scene"), "scene"), *[(c, "character") for c in s.get("characters") or []]]:
+        a = by_name.get(ref)
+        if not a or a.get("type") != typ:
+            continue
+        look = state_sides(_look(a), typ)
+        for label, sides in state_sides(state, typ).items():
+            have = look.get(label)
+            if len(sides) != 1 or not have or len(have) != 1 or have == sides:
+                continue
+            want = next(iter(sides))
+            root = a.get("variant_of") or a.get("name")
+            family = [x for x in anchors if x is not a and (x.get("name") == root or (x.get("variant_of") or "") == root)]
+            match = next((x["name"] for x in family if want in state_sides(_look(x), typ).get(label, set())), "")
+            hint = (f"请改用变体「{match}」" if match
+                    else f"请为「{base_name(root)}」做「{_side_name(label, want)}」状态的变体锚点")
+            out.append(issue("ref_state_conflict", sid,
+                             f"镜头首帧是「{_side_name(label, want)}」，引用的「{ref}」锚点是「{_side_name(label, next(iter(have)))}」；{hint}"))
+    return out
+
+
 # ---------------------------------------------------------------- anchors
 def check_anchors(anchors: list[dict], script: dict | None, voices: set[str] | None = None) -> list[dict]:
     out: list[dict] = []
@@ -128,10 +240,20 @@ def check_anchors(anchors: list[dict], script: dict | None, voices: set[str] | N
         if loc and loc not in seen and not any(_common_run(loc, n) or n in loc for n in scenes):
             seen.add(loc)
             out.append(issue("anchor_missing", loc, f"剧本场景「{loc}」没有场景锚点（名称请与剧本一致）"))
+    out.extend(check_anchor_states(anchors, script))
     return out
 
 
 # ---------------------------------------------------------------- storyboard
+_SEQUENCE = re.compile(r"然后|随后|接着|随即|[，,]\s*(?:再|之后|最后)")
+
+
+def sequence_count(text: str) -> int:
+    """Sequential steps written into one text ("A，然后B，随后C" = 3). V5-2."""
+    t = text or ""
+    return 1 + len(_SEQUENCE.findall(t)) if t.strip() else 0
+
+
 def check_storyboard(shots: list[dict], anchors: list[dict], script: dict | None = None,
                      target_s: float | None = None, coverage: bool = True, states: bool = True) -> list[dict]:
     """`states` adds the V4 rules (beats, start and end state); turn it off for older projects."""
@@ -180,17 +302,23 @@ def check_storyboard(shots: list[dict], anchors: list[dict], script: dict | None
         if need > dur + 0.05 and dur:
             out.append(issue("line_too_long", sid, f"台词/旁白约需 {need:.1f} 秒，超过镜头时长 {dur:.0f} 秒"))
         if states:
+            out.extend(check_ref_states(s, anchors))
             beats = s.get("beats")
+            split = "请拆成两个镜头，拆分时缩短各自时长，保持全片总时长与目标相差不超过 15%"
             if not isinstance(beats, list) or not beats:
                 out.append(issue("shot_beats", sid, "缺少 beats（按顺序列出本镜头的动作）"))
             elif len(beats) > MAX_BEATS:
-                out.append(issue("shot_crowded", sid,
-                                 f"本镜头有 {len(beats)} 个先后动作，最多 {MAX_BEATS} 个，请拆成多个镜头"))
+                out.append(issue("shot_crowded", sid, f"本镜头有 {len(beats)} 个先后动作，最多 {MAX_BEATS} 个，{split}"))
+            else:
+                n = max(sum(sequence_count(b) for b in beats), sequence_count(s.get("action") or ""))
+                if n > MAX_BEATS:
+                    out.append(issue("shot_crowded", sid,
+                                     f"action/beats 里写了 {n} 个先后动作（然后/随后/接着…），最多 {MAX_BEATS} 个，{split}"))
             if not (s.get("start_state") or "").strip() or not (s.get("end_state") or "").strip():
                 out.append(issue("shot_state", sid, "缺少 start_state 或 end_state"))
             changes = s.get("state_changes")
             if isinstance(changes, list) and len(changes) > 1:
-                out.append(issue("shot_crowded", sid, f"本镜头有 {len(changes)} 处状态变化，最多 1 处，请拆成多个镜头"))
+                out.append(issue("shot_crowded", sid, f"本镜头有 {len(changes)} 处状态变化，最多 1 处，{split}"))
     if target_s and abs(total - target_s) > target_s * DURATION_TOLERANCE:
         out.append(issue("total_duration", "分镜", f"镜头总时长 {total:.0f} 秒，与目标 {target_s:.0f} 秒相差超过 15%"))
     if coverage and script:
@@ -323,6 +451,11 @@ def _hands_or_object_close_up(s: dict, img: str) -> bool:
     if _present(img, _FACE_WORDS.pattern):
         return False
     return bool(_HAND_OBJECT_WORDS.search(framed)) or (not s.get("characters") and bool(s.get("props")))
+
+
+def no_face_close_up(s: dict) -> bool:
+    """A 特写/大特写 whose first frame shows hands or objects but no face (V4.0 polish, reused by V5-4)."""
+    return _hands_or_object_close_up(s, s.get("image_prompt") or "")
 
 
 def _changes(s: dict) -> bool:

@@ -162,6 +162,11 @@ def seed(force: bool = False, benchmarks: bool = True) -> dict:
             r.status = "accepted"
             analysis.verify(s, r, out["runs"]["av_code_v2"], "seed-reviewer")
 
+    # spec v5.0 S5-4: the preset runs are the demo's milestones, so "Milestones only" on Overview is never empty
+    with session() as s:
+        for rid in out["runs"].values():
+            benchmark.set_pinned(s, s.get(BenchmarkRun, rid), True)
+
     # spec v4 R2: the release-tier Video Agent benchmark (no runs: its hidden split waits for human-reviewed references)
     from .services import release
     with session() as s:

@@ -46,7 +46,7 @@ def _final_rows(s: Session, context: str | None = None, domain_id: str | None = 
     return rows
 
 
-def overview(s: Session, domain_id: str | None = None) -> dict:
+def overview(s: Session, domain_id: str | None = None, milestones_only: bool = False) -> dict:
     rows = _final_rows(s, domain_id=domain_id)
     runs = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
             if not domain_id or (r.domain_id or "video_agent") == domain_id]
@@ -64,7 +64,12 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
                       "series": trend_series(avs[r.agent_version_id], r),
                       "released_at": avs[r.agent_version_id].released_at,
                       "dataset": f"{names.get(dv.dataset_id, '?')} v{dv.version}" if dv else "",
-                      "dataset_version_id": r.dataset_version_id})
+                      "dataset_version_id": r.dataset_version_id, "pinned": is_pinned(r)})
+    pinned_count = sum(p["pinned"] for p in trend)
+    if milestones_only:
+        # spec v5.0 S5-2: a view filter only. Unpinned runs stay in the database and in every other figure on the page.
+        trend = [p for p in trend if p["pinned"]]
+    wf_trend = [p for p in trend if p["series"] == "workflow"]
     cats: dict = {}
     task_q = select(Task).where(Task.domain_id == domain_id) if domain_id else select(Task)
     for t in s.scalars(task_q):
@@ -91,7 +96,7 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
         },
         "trend": trend,                                    # every run, as before (backward compatible)
         # spec v4 overview fix: simulator runs and real workflow runs are never drawn on one line
-        "workflow_trend": [p for p in trend if p["series"] == "workflow"],
+        "workflow_trend": wf_trend,
         "mock_trend": [p for p in trend if p["series"] == "mock"],
         "categories": cats,
         "failures": fails,
@@ -102,7 +107,39 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
                                 for o in sorted({r["execution_source"] for r in rows})},
         "first_failing_stage": {k: v for k, v in fails.items() if k in stage_names()},
         "domain_id": domain_id,
+        "milestones_only": milestones_only,
+        "pinned_count": pinned_count,
+        "workflow_impact": workflow_impact(s, wf_trend),
     }
+
+
+def is_pinned(run: BenchmarkRun) -> bool:
+    return bool((run.config or {}).get("pinned"))
+
+
+IMPACT_KEYS = ("shots_clean_rate", "unknown_refs", "edit_consistency")
+
+
+def _impact_figures(run: BenchmarkRun) -> dict:
+    wf = (run.metrics or {}).get("workflow") or {}
+    edits = wf.get("edits") or 0
+    return {"shots_clean_rate": wf.get("shots_clean_rate"), "shots": wf.get("shots"), "shots_clean": wf.get("shots_clean"),
+            "unknown_refs": wf.get("unknown_refs"), "edits": edits, "edits_passed": wf.get("edits_passed") or 0,
+            "edit_consistency": round((wf.get("edits_passed") or 0) / edits, 4) if edits else None,
+            "success_rate": (run.metrics or {}).get("success_rate")}
+
+
+def workflow_impact(s: Session, wf_trend: list[dict]) -> dict | None:
+    """spec v5.0 S5-2: the headline workflow leap, earliest vs latest real workflow run in release order (the trend's
+    order, so it follows the Milestones / All runs view). None until there are two runs to compare."""
+    if len(wf_trend) < 2:
+        return None
+    first, last = wf_trend[0], wf_trend[-1]
+    a, b = _impact_figures(s.get(BenchmarkRun, first["run_id"])), _impact_figures(s.get(BenchmarkRun, last["run_id"]))
+    side = lambda p, f: {"run_id": p["run_id"], "label": p["label"], "dataset": p["dataset"], "pinned": p["pinned"], **f}
+    delta = {k: (round(b[k] - a[k], 4) if a[k] is not None and b[k] is not None else None) for k in IMPACT_KEYS}
+    return {"baseline": side(first, a), "latest": side(last, b), "delta": delta,
+            "same_dataset": first["dataset_version_id"] == last["dataset_version_id"]}
 
 
 def trend_series(av: AgentVersion, run: BenchmarkRun) -> str:

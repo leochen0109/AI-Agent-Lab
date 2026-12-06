@@ -6,12 +6,14 @@ import { Chart, base, agentHex } from "@/components/Chart";
 import { Agent, Card, ErrorBox, Kpi, Loading, Origin, PageHead, Score, Source, Verdict } from "@/components/ui";
 import { ago, fx, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
+import { GuidedDemoButton } from "@/components/GuidedDemo";
 
 export default function Overview() {
   const tr = useT();
   const q = useQuery();
   const domain = q.get("domain") || "video_agent";            // Video Agent stays the default domain (spec v3 §1.1)
-  const { data, error } = useApi<any>(q.ready ? `/overview${domain ? `?domain_id=${domain}` : ""}` : null, 8000);
+  const milestones = q.get("milestones") === "1";            // spec v5.0 S5-2: a view filter kept in the URL for demo links
+  const { data, error } = useApi<any>(q.ready ? `/overview?domain_id=${domain}${milestones ? "&milestones_only=true" : ""}` : null, 8000);
   const doms = useApi<any[]>("/domains");
   const router = useRouter();
   if (error) return <ErrorBox error={error} />;
@@ -29,6 +31,7 @@ export default function Overview() {
           <select className="select w-auto" data-testid="domain-select" value={domain} onChange={(e) => setQuery({ domain: e.target.value || null }, true)}>
             {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}{d.status === "skeleton" ? ` (${tr("skeleton")})` : ""}</option>)}
           </select>
+          <GuidedDemoButton className="btn" />
           <Link className="btn" href="/benchmarks/">{tr("Compare versions")}</Link><Link className="btn btn-primary" href="/playground/">{tr("▶ Run live evaluation")}</Link></>} />
       {data.by_execution_source && Object.keys(data.by_execution_source).length > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-3 text-[12.5px]" data-testid="source-mix">
@@ -37,6 +40,8 @@ export default function Overview() {
           <span className="faint">· {tr("MOCK runs are demo and test data, never evidence about the real agent.")}</span>
         </div>
       )}
+
+      {data.workflow_impact && <ImpactStrip w={data.workflow_impact} onOpen={(rid) => router.push(`/benchmarks/?id=${rid}`)} />}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi label={tr("Total tasks")} value={k.total_tasks} sub={tr("from requirements, variants & edge cases")} href="/tasks/" />
@@ -50,7 +55,7 @@ export default function Overview() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 mt-3">
-        <TrendCard data={data} onOpen={(rid) => router.push(`/benchmarks/?id=${rid}`)} />
+        <TrendCard data={data} milestones={milestones} onOpen={(rid) => router.push(`/benchmarks/?id=${rid}`)} />
         <Card title={tr("Failure categories")} sub={tr("All executions, click to drill down")}>
           {fails.length ? (
             <Chart height={250} onClick={(p) => router.push(`/executions/?failure=${encodeURIComponent(fails[p.dataIndex][0])}`)} option={(t) => {
@@ -110,7 +115,7 @@ export default function Overview() {
 
 /** spec v4 overview fix: real workflow runs and the mock simulator are separate series, never one connected line;
  *  inside a series each dataset is its own line, so runs on different datasets are never joined either. */
-function TrendCard({ data, onOpen }: { data: any; onOpen: (runId: string) => void }) {
+function TrendCard({ data, milestones, onOpen }: { data: any; milestones: boolean; onOpen: (runId: string) => void }) {
   const tr = useT();
   const wf: any[] = data.workflow_trend ?? [];
   const mock: any[] = data.mock_trend ?? (data.workflow_trend ? [] : data.trend ?? []);
@@ -123,11 +128,21 @@ function TrendCard({ data, onOpen }: { data: any; onOpen: (runId: string) => voi
     <Card title={tr("Agent version trend")} className="xl:col-span-2"
       sub={<span className="flex flex-wrap items-center gap-2"><span>{tr("Benchmark success rate (solid) and average quality (dashed), in release order")}</span>
         <span className="pill" data-testid="trend-active" style={kind === "workflow" ? { color: "var(--good)", background: "var(--good-soft)" } : { color: "var(--ink-2)", background: "var(--panel-2)" }}>{label}</span></span>}
-      right={<div className="flex gap-1" data-testid="trend-switch">
+      right={<div className="flex flex-wrap gap-2 justify-end">
+        <div className="flex gap-1" data-testid="milestone-toggle">
+          {[true, false].map((on) => (
+            <button key={String(on)} className={`btn btn-sm ${milestones === on ? "btn-primary" : ""}`} data-testid={on ? "milestones-only" : "milestones-all"}
+              onClick={() => setQuery({ milestones: on ? "1" : null }, true)}
+              title={on ? tr("Only runs pinned as milestones on the Benchmarks page") : tr("Every finished run, nothing is hidden or deleted")}>
+              {tr(on ? "Milestones only" : "All runs")}{on && <span className="faint num"> {data.pinned_count ?? 0}</span>}</button>
+          ))}
+        </div>
+        <div className="flex gap-1" data-testid="trend-switch">
         {(["workflow", "mock"] as const).map((k) => (
           <button key={k} className={`btn btn-sm ${kind === k ? "btn-primary" : ""}`} onClick={() => setPick(k)}>
             {tr(k === "workflow" ? "Real Workflow" : "Mock Demo")} <span className="faint num">{(k === "workflow" ? wf : mock).length}</span></button>
         ))}
+        </div>
       </div>}>
       {pts.length ? (
         <Chart height={250} onClick={(p) => p.data?.run_id && onOpen(p.data.run_id)} option={(t) => {
@@ -151,7 +166,43 @@ function TrendCard({ data, onOpen }: { data: any; onOpen: (runId: string) => voi
             series,
           };
         }} />
-      ) : <div className="faint text-[13px] py-16 text-center">{tr(kind === "workflow" ? "No real workflow benchmark yet: import a report or run WF-LIVE." : "Run a benchmark to see the trend.")}</div>}
+      ) : <div className="faint text-[13px] py-16 text-center">{milestones
+        ? tr("No milestone in this series yet: pin runs on a benchmark's page, or switch to All runs.")
+        : tr(kind === "workflow" ? "No real workflow benchmark yet: import a report or run WF-LIVE." : "Run a benchmark to see the trend.")}</div>}
     </Card>
+  );
+}
+
+
+/** spec v5.0 S5-2: the headline workflow leap, earliest vs latest real workflow run in release order. */
+function ImpactStrip({ w, onOpen }: { w: any; onOpen: (runId: string) => void }) {
+  const tr = useT();
+  const a = w.baseline, b = w.latest;
+  const edits = (x: any) => (x.edits ? `${x.edits_passed}/${x.edits}` : "–");
+  const cell = (label: string, from: string, to: string, better: boolean | null, testid: string) => (
+    <div className="flex-1 min-w-[150px] px-4 py-2" data-testid={testid}>
+      <div className="text-[11.5px] faint">{label}</div>
+      <div className="num text-[17px] font-semibold flex items-baseline gap-1.5">
+        <span className="muted text-[14px] font-normal">{from}</span><span className="faint">→</span>
+        <span style={{ color: better === null ? undefined : better ? "var(--good)" : "var(--bad)" }}>{to}</span>
+      </div>
+    </div>
+  );
+  const up = (x: number | null, y: number | null, lowerIsBetter = false) =>
+    x === null || y === null || x === undefined || y === undefined || x === y ? null : lowerIsBetter ? y < x : y > x;
+  return (
+    <div className="card mb-3 flex flex-wrap items-stretch divide-x hair" data-testid="impact-strip">
+      <div className="px-4 py-2 min-w-[200px]">
+        <div className="text-[12.5px] font-semibold">{tr("Workflow impact")}</div>
+        <div className="text-[12px] flex items-center gap-1.5 mt-0.5">
+          <button className="hover:underline" onClick={() => onOpen(a.run_id)}><Agent label={a.label} /></button><span className="faint">→</span>
+          <button className="hover:underline" onClick={() => onOpen(b.run_id)}><Agent label={b.label} /></button>
+        </div>
+        {!w.same_dataset && <div className="text-[11px] faint mt-0.5">{tr("different datasets: compare with care")}</div>}
+      </div>
+      {cell(tr("Shots clean"), pct(a.shots_clean_rate, 0), pct(b.shots_clean_rate, 0), up(a.shots_clean_rate, b.shots_clean_rate), "impact-shots")}
+      {cell(tr("Unknown refs"), String(a.unknown_refs ?? "–"), String(b.unknown_refs ?? "–"), up(a.unknown_refs, b.unknown_refs, true), "impact-unknown")}
+      {cell(tr("Edit consistency"), edits(a), edits(b), up(a.edit_consistency, b.edit_consistency), "impact-edits")}
+    </div>
   );
 }

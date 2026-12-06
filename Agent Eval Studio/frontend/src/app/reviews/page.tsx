@@ -113,9 +113,11 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
       if (opened && who.trim() !== opened.opened_by) { setToast(tr("Review under the name you opened the sample with: {n}", { n: opened.opened_by })); return; }
       const overrides = decision === "override" ? Object.entries(scores).map(([code, score]) => ({ code, score, reason: notes })) : [];
       const stage_overrides = decision === "override" ? Object.entries(stageOv).map(([stage, v]) => ({ stage, verdict: v.verdict, reason: v.reason || notes })) : [];
-      await api(`/reviews/${id}`, { body: { reviewer: who, decision, overrides, stage_overrides, notes, failure_category: cat } });
+      const res = await api(`/reviews/${id}`, { body: { reviewer: who, decision, overrides, stage_overrides, notes, failure_category: cat } });
       setStageOv({}); stages.reload();
-      setToast(tr(decision === "confirm" ? "AI verdict confirmed." : decision === "override" ? "Override saved; the human verdict is now final." : "Sample rejected."));
+      const n = (res?.refreshed_runs || []).length;          // spec v5.0 S5-3: finished benchmarks follow the review
+      setToast(tr(decision === "confirm" ? "AI verdict confirmed." : decision === "override" ? "Override saved; the human verdict is now final." : "Sample rejected.")
+        + (n ? " " + tr("{n} finished benchmark(s) updated.", { n }) : ""));
       reload(); onDone();
     } catch (e: any) { setToast(e.message); } finally { setBusy(false); }
   }

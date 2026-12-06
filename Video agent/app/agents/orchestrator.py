@@ -31,6 +31,8 @@ SYSTEM = """你是「万镜 Agent」的制片人，一个本地运行的 AI 视�
    用户上传了文本：它就是剧本/小说素材，交给 write_script；上传了音频：用 set_bgm 设为配乐。
 4. 修改时只返工受影响的部分：改剧本→write_script(instruction)；改角色外观→edit_anchor(rerender=true) 后重画相关分镜；
    改某个镜头→edit_shot(rerender=...)；最后 assemble_film 重新合成。不要无谓地全部重做。
+   改角色服装或颜色：只调用一次 edit_anchor，visual_prompt 用中文、在原描述上把服装/颜色换成用户要的（如「黄色雨衣」→「红色雨衣」），
+   其余外观逐字保留；然后 render_keyframes 只重画出现该角色的镜头。
    分镜编号以项目里的实际 id 为准（形如 S01），不确定时先 get_project_state。
    项目已有剧本和分镜时，修改画风、画幅、台词、音色等只改那一项（update_settings / edit_shot / edit_anchor），
    绝不重写剧本或重新设计主体；只有用户明确要求推翻现有故事重写时，才 write_script(replace_existing=true)。
@@ -76,7 +78,8 @@ TOOLS = [
         "description": {"type": "string", "description": "外观描述，留空则由视觉模型自动识别"},
         "restyle": {"type": "boolean", "description": "true=以上传图为参考按项目画风重绘设定图；false=直接使用原图"}},
         ["upload_path", "type", "name"]),
-    _fn("edit_anchor", "修改一个主体锚点（外观、名称、音色、锁定），可选择立刻重画设定图。改外观时必须传修改后的完整 visual_prompt。", {
+    _fn("edit_anchor", "修改一个主体锚点（外观、名称、音色、锁定），可选择立刻重画设定图。改外观（如换衣服、换颜色）时必须传修改后的完整中文 "
+        "visual_prompt：在原描述上只替换要改的部分（服装、颜色），其余外观原样保留，不要加画风词，不要改写成英文。", {
         "anchor_id": {"type": "string"}, "name": {"type": "string"}, "description": {"type": "string"},
         "visual_prompt": {"type": "string"}, "voice": {"type": "string"}, "locked": {"type": "boolean"},
         "rerender": {"type": "boolean"}}, ["anchor_id"]),
@@ -187,6 +190,14 @@ def _argument_error(name: str, raw: str) -> tuple[dict, str]:
 
 
 # ====================================================================== tool implementations
+COLOUR = r"红|橙|黄|绿|青|蓝|紫|黑|白|灰|粉|棕|褐|金|银"
+
+
+def _cjk_share(text: str) -> float:
+    letters = re.findall(r"[A-Za-z]|[\u3400-\u9fff]", text or "")
+    return sum(1 for c in letters if not c.isascii()) / max(1, len(letters))
+
+
 class Runner:
     def __init__(self, pid: str):
         self.pid = pid
@@ -324,6 +335,9 @@ class Runner:
             voice_ids = [v["id"] for v in pipeline.VOICES]
             if kw.get("voice") and kw["voice"] not in voice_ids:
                 return {"error": f"没有音色 {kw['voice']}。可用：{'、'.join(voice_ids)}"}
+            look_error = self._look_error(p, a, kw)
+            if look_error:
+                return {"error": look_error, "current_visual_prompt": a.get("visual_prompt") or a.get("description") or ""}
             before = dict(a)
             for k in ("name", "description", "visual_prompt", "voice"):
                 if kw.get(k):
@@ -355,6 +369,24 @@ class Runner:
         if respeak:
             res["video_note"] = f"{'、'.join(respeak)} 的视频里还是旧声音，合成前需要 render_shot_videos(shot_ids={respeak}, force=true)"
         return res
+
+    def _look_error(self, p: dict, a: dict, kw: dict) -> str:
+        """V5-3: a new look must stay in the anchor's language, must not carry the style prompt and,
+        when the user named colours this turn, must contain one of them."""
+        new = kw.get("visual_prompt") or kw.get("description") or ""
+        if not new:
+            return ""
+        style = (p.get("settings") or {}).get("style_prompt") or ""
+        if len(style) >= 12 and style[:12] in new:
+            return "visual_prompt 里混进了画风提示词。只写这个主体的外观（画风会统一追加），请去掉画风部分重新传。"
+        old = a.get("visual_prompt") or a.get("description") or ""
+        if _cjk_share(old) >= 0.5 and _cjk_share(new) < 0.3:
+            return "锚点外观描述是中文，请用中文写修改后的完整 visual_prompt（在原描述上只替换要改的部分）。"
+        asked = set(re.findall(COLOUR, getattr(self, "user_text", "") or ""))
+        if asked and not asked & set(re.findall(COLOUR, new)):
+            return (f"用户要求的颜色（{'、'.join(sorted(asked))}）没有出现在新的 visual_prompt 里。"
+                    "请在原描述上把对应服装的颜色改成用户要求的颜色后再传。")
+        return ""
 
     def render_anchor_images(self, anchor_ids=None, force=False, accept_issues=False):
         return (self._unknown_anchors(anchor_ids) or self._gate(("script", "anchors"), accept_issues)
@@ -551,6 +583,7 @@ def _run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attach
     runner = Runner(pid)
     runner.gated = True
     runner.turn = sum(1 for e in store.get(pid).get("chat", []) if e.get("role") == "user")
+    runner.user_text = text
     run = runs.start(pid, "agent_turn", f"Agent：{text[:30]}", {"mode": mode, "skill": skill})
     status, err = runs.DONE, ""
     try:

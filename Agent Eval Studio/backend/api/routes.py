@@ -49,7 +49,7 @@ def _visible(s, task_id: str) -> None:
 @api.get("/meta")
 def meta():
     with session() as s:
-        return {"platform_version": versions.PLATFORM_VERSION, "spec": "docs/V4_Spec.md",
+        return {"platform_version": versions.PLATFORM_VERSION, "spec": "docs/V5.0_Spec.md",
                 "versions": {k: v for k, v in vars(versions).items() if k.isupper()},
                 "domains": [{"id": p.id, "name": p.name, "version": p.version, "status": p.status} for p in domains.all_packs()],
                 "provenance": domains.EXECUTION_SOURCES,
@@ -108,9 +108,9 @@ def domain_fixtures(domain_id: str):
 
 
 @api.get("/overview")
-def overview(domain_id: str | None = None):
+def overview(domain_id: str | None = None, milestones_only: bool = False):
     with session() as s:
-        return analysis.overview(s, domain_id)
+        return analysis.overview(s, domain_id, milestones_only=milestones_only)
 
 
 @api.get("/agents")
@@ -629,7 +629,10 @@ def rev_submit(eid: str, body: dict = Body(...)):
         except ValueError as err:
             raise HTTPException(400, str(err))
         dssvc.relabel_for(s, eid)
-        return visibility.mask_review(hr.to_dict()) if hidden else hr.to_dict()
+        # spec v5.0 S5-3: finished benchmarks that scored this execution take the human verdict now (annotations untouched)
+        sync = benchmark.refresh_for_execution(s, eid)
+        out = visibility.mask_review(hr.to_dict()) if hidden else hr.to_dict()
+        return {**out, "refreshed_runs": sync["refreshed"], "skipped_runs": sync["skipped"]}
 
 
 # ------------------------------------------------------------------ datasets
@@ -779,6 +782,15 @@ def bench_regressions(bid: str, body: dict = Body(default={})):
 def judge_agreement():
     with session() as s:
         return analysis.agreement(s)
+
+
+@api.post("/benchmarks/{bid}/pin")
+def bench_pin(bid: str, body: dict = Body(default={})):
+    """spec v5.0 S5-2: mark a run as a milestone for the Overview trend. Toggles, or sets {"pinned": true|false}.
+    Only the view changes: the run, its results and its metrics are untouched."""
+    with session() as s:
+        run = _404(s.get(BenchmarkRun, bid))
+        return {"run_id": run.id, "pinned": benchmark.set_pinned(s, run, body.get("pinned"))}
 
 
 @api.post("/benchmarks/{bid}/cancel")

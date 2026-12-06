@@ -10,7 +10,7 @@
 | Item | Current Verified State |
 |---|---|
 | **Git Repository** | Single monorepo `AI-Agent-Lab` (`https://github.com/leochen0109/AI-Agent-Lab.git`) rooted at `AI Agent Lab/`, branch `main` tracking `origin/main` |
-| **Release Tag** | `v4.0.2` (Overview Real Workflow vs Mock Demo trend split, auto-refresh benchmark metrics after Text Judge, README Mermaid fix, I4 independent edit evaluation live proof) |
+| **Release Tag** | `v5.0.0` (Ready to tag: Video Agent V5.0 + Agent Eval Studio V5.0.0; 327 offline tests + 15 Playwright E2E passing, 0 secret findings) |
 | **Directory Topology** | Parallel sibling folders under `AI Agent Lab/`: `Video agent/`, `Agent Eval Studio/`, and `Shared/`, all tracked by the one monorepo. |
 | **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded as the working repo by the monorepo. Agent Eval Studio V3 work is **uncommitted** in the working tree. `LDPS_VIDEO_AGENT_DIR` now defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
 
@@ -50,7 +50,15 @@
 
 ---
 
-## 4. Open Decisions & Next Actions
+## 4. V5.x Incremental Roadmap (Demo-First, Outcome-Driven)
+
+- **V5.0 (Released `v5.0.0` — 327 offline + 15 E2E = 342 passing + Live `v5_0` Verified):**
+  - **Video Agent (`Video agent/docs/V5.0_Spec.md`):** Implemented & verified on Windows (**166 passed**, 0 secret findings): `V5-1` (`anchor_variant_missing` + `ref_state_conflict`), `V5-2` (shot density enforcement), `V5-3` (deterministic `edit_anchor` outfit guard), `V5-4` (no-face close-up lip-sync guard in `pipeline.py`). **Live `eval_v5_0` result:** `111/112 (99.1%)` shots clean, **`88.9% (16/18)`** task-level hard-rule pass rate (vs. `83.3%` in `v4_release`), **`8/8 (100%)`** independent I4 edit consistency, `0` unknown refs, `0` tool failures, `91.6%` avg quality (`66.7%` strict Text Judge threshold).
+  - **Agent Eval Studio (`Agent Eval Studio/docs/V5.0_Spec.md`):** Implemented & verified on Windows (**161 offline + 15 Playwright E2E = 176 passed**): `S5-1` (5-step zero-write Guided Demo drawer EN/中文), `S5-2` (milestone pinning, `milestones_only=true`, `workflow_impact` headline strip showing `66% → 99%`, `26 → 0`, `2/8 → 8/8`), `S5-3` (`HumanReview` auto-refreshing finished benchmarks), `S5-4` (`5.0.0` + pre-pinned seed + rebuilt `web/`).
+- **V5.1 (Planned):** 54-requirement Release Benchmark Dataset large-sample evaluation, frozen hidden-set governance, and calibrated AI-vs-Human agreement (`n ≥ 30`).
+- **V5.2 (Planned):** Second **real** external Agent integration (real Coding or Customer Service Agent) + PostgreSQL/Docker production verification.
+
+## 5. Open Decisions & Next Actions
 
 1. **Product Owner (Leo):**
    - Confirm `V3_Spec.md` & V2.1 §8 / V4 §7 open defaults (especially `LDPS_TEXT_JUDGE_MODEL`, currently defaulting to `qwen-max`).

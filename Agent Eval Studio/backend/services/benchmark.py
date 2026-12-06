@@ -162,7 +162,7 @@ def _execute_run(run_id: str) -> None:
             with session() as s:
                 task = s.get(Task, smp.task_id)
                 av = s.get(AgentVersion, run.agent_version_id)
-                exe = execution.execute(s, task, av, context="benchmark", cfg=dict(run.config), reuse_cache=True,
+                exe = execution.execute(s, task, av, context="benchmark", cfg={k: v for k, v in (run.config or {}).items() if k != "pinned"}, reuse_cache=True,
                                         should_cancel=cancelled)
                 if (exe.error or {}).get("type") == "version_changed":
                     raise RuntimeError(exe.error["message"])
@@ -256,6 +256,16 @@ def refresh_for_execution(s: Session, execution_id: str) -> dict:
             child.metrics = m
     s.flush()
     return {"refreshed": list(dict.fromkeys(changed)), "skipped": skipped}
+
+
+def set_pinned(s: Session, run: BenchmarkRun, pinned: bool | None = None) -> bool:
+    """spec v5.0 S5-2: mark a run as an Overview milestone (None toggles). Only config["pinned"] changes; results,
+    metrics and the configuration executions are cached on stay as they were."""
+    cfg = dict(run.config or {})
+    cfg["pinned"] = (not bool(cfg.get("pinned"))) if pinned is None else bool(pinned)
+    run.config = cfg                                   # a new dict, so the JSON column is written
+    s.flush()
+    return cfg["pinned"]
 
 
 def start(run_id: str, background: bool = True) -> None:

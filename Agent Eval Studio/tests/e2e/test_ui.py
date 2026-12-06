@@ -282,3 +282,60 @@ def test_workflow_import_compare_and_spot_review(server, ui):
     ui.goto(server + f"/executions/?id={eid}", wait_until="networkidle")
     ui.wait_for_selector("[data-testid=wf-stages] [data-stage=tools]")
     assert ui.locator("text=REAL TEXT").count() >= 1
+
+
+# ------------------------------------------------------------------ v5.0
+DEMO_ROUTES = ["/", "/playground/", "/executions/", "/workflow/", "/benchmarks/"]
+
+
+def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
+    """spec v5.0 S5-1: the guided demo opens from the sidebar and the Overview header, steps 1 to 5 land on their
+    routes, it works in English and Chinese, and it sends no request that could cost money (no POST at all)."""
+    posts = []
+    # Next.js prefetches pages with HEAD requests; what matters is that no API call writes or spends anything
+    ui.on("request", lambda r: posts.append(f"{r.method} {r.url}") if "/api/" in r.url and r.method != "GET" else None)
+    ui.goto(server + "/", wait_until="networkidle")
+    ui.get_by_test_id("demo-open-sidebar").click()
+    drawer = ui.get_by_test_id("demo-drawer")
+    drawer.wait_for()
+    ui.get_by_test_id("demo-step-1").click()
+    ui.wait_for_url("**/?milestones=1")
+    assert "Executive Overview" in ui.get_by_test_id("demo-title").inner_text()
+    for i, route in enumerate(DEMO_ROUTES[1:], 2):
+        ui.get_by_test_id("demo-next").click()
+        ui.wait_for_url(f"**{route}*")
+        ui.wait_for_selector("h1")
+        assert ui.get_by_test_id("demo-title").is_visible()
+        assert ui.get_by_test_id(f"demo-step-{i}").is_visible()
+    assert "domain=coding_agent" in ui.url and "CODE-V1" in ui.get_by_test_id("demo-title").inner_text()
+    ui.get_by_test_id("demo-step-4").click()                    # any step is one click away
+    ui.wait_for_url("**/workflow/")
+    ui.get_by_test_id("demo-close").click()
+    assert ui.get_by_test_id("demo-drawer").count() == 0
+    # Chinese, opened from the Overview header
+    ui.evaluate("localStorage.setItem('ldps-lang', 'zh')")
+    ui.goto(server + "/", wait_until="networkidle")
+    ui.get_by_test_id("demo-open").click()
+    ui.get_by_test_id("demo-step-1").click()
+    ui.wait_for_url("**/?milestones=1")
+    assert "总览" in ui.get_by_test_id("demo-title").inner_text()
+    ui.get_by_test_id("demo-step-5").click()
+    ui.wait_for_url("**/benchmarks/?domain=coding_agent")
+    assert "编码 Agent" in ui.get_by_test_id("demo-title").inner_text()
+    ui.get_by_test_id("demo-close").click()
+    ui.evaluate("localStorage.setItem('ldps-lang', 'en')")
+    assert posts == []
+
+
+def test_milestone_pin_and_overview_toggle(server, ui):
+    """spec v5.0 S5-2: pin a run on its benchmark page, then Milestones only on Overview shows it."""
+    rid = bench(make_version("e2e-v5-pin", make_tasks("Generate a 6-second 16:9 video of a lighthouse at dawn, e2e pin.")))
+    ui.goto(server + f"/benchmarks/?id={rid}", wait_until="networkidle")
+    ui.get_by_test_id("pin-milestone").click()
+    ui.wait_for_selector("[data-testid=pin-milestone]:has-text('Milestone')")
+    ui.goto(server + "/", wait_until="networkidle")
+    ui.get_by_test_id("milestones-only").click()
+    ui.wait_for_url("**/?milestones=1")
+    ui.wait_for_selector("[data-testid=milestones-only].btn-primary")
+    ui.get_by_test_id("milestones-all").click()
+    ui.wait_for_selector("[data-testid=milestones-all].btn-primary")
