@@ -10,7 +10,7 @@
 | Item | Current Verified State |
 |---|---|
 | **Git Repository** | Single monorepo `AI-Agent-Lab` (`https://github.com/leochen0109/AI-Agent-Lab.git`) rooted at `AI Agent Lab/`, branch `main` tracking `origin/main` |
-| **Latest Commit** | `62ef54a` (*docs: unify spec naming convention to V<version>_Spec.md across projects*, 2026-12-06) |
+| **Release Tag** | `v4.0.0` (Unified V4 Integrated Release: Video Agent V4 + Agent Eval Studio V4.0.0) |
 | **Directory Topology** | Parallel sibling folders under `AI Agent Lab/`: `Video agent/`, `Agent Eval Studio/`, and `Shared/`, all tracked by the one monorepo. |
 | **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded as the working repo by the monorepo. Agent Eval Studio V3 work is **uncommitted** in the working tree. `LDPS_VIDEO_AGENT_DIR` now defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
 
@@ -29,15 +29,16 @@
 | **M4 Live Smoke Run (¥40 Cap)** | **Completed & Synced to Report** | `reports/V4/m4_live_result.json` (`2026-12-06 12:07:54`): 20 s brief, 5/5 shots `done`, `tool_errors: []`, 19.2 s film (`render/final_121402.mp4`), elapsed 378 s, spent ¥9.01 / ¥40.00. Synced into `V4_Execution_Report.md` §4. |
 | **Contract Extensions I1–I4** | **Implemented & Offline-Tested** | `GET /api/projects/{pid}/traces` (I1), per-project `media_mode` (I2), per-project & per-item `llm_usage` (I3), edit `before_snapshot`/`after_snapshot` (I4), documented in `Shared/INTEGRATION_CONTRACT.md` §5; 12 new tests in `tests/test_contract_extensions.py`. |
 | **Leo's 30-Shot Text Spot Review** | **Completed (24/30)** | `reports/V4/spot_review.md` & `V4_Execution_Report.md`: 24/30 acceptable (80.0%, target ≥ 26/30); 6 concrete workflow defects flagged. |
-| **Secret Scan & Monorepo Push** | **Verified & Ready** | `python -m app.tools.scan_secrets`: 0 findings; pushed to `AI-Agent-Lab` `main`. |
+| **V4.0 Final Polish (Spot-Review Fixes)** | **Implemented & Verified (153 passed)** | Fixed all 6 defect patterns flagged in Leo's 30-shot spot review (`prompt_ref_outside`, `prompt_lipsync_no_face`, `prompt_first_frame_motion`, `prompt_first_frame_result`, `prompt_video_static`, `prompt_overlay_missing`); 6/6 rejected caught, 0/24 OK false positives; 153 tests passing, 0 secret findings. Known V4 limit deferred to V5: hands-only close-up dialogue may still route to lip-sync in `pipeline.py`. |
+| **Secret Scan & Monorepo Push** | **Verified & Released (`v4.0.0`)** | `python -m app.tools.scan_secrets`: 0 findings; tagged `v4.0.0` on `AI-Agent-Lab` `main`. |
 
 ---
 
 ## 3. Agent Eval Studio (LDPS) — V2.1 & V3 Status
 
-- **Active Spec (Next Phase):** `Agent Eval Studio/docs/V3_Spec.md` (Draft V3.0 standalone spec).
+- **Active Spec:** `Agent Eval Studio/docs/V4_Spec.md` (V4.0.0 Unified Release) built on `Agent Eval Studio/docs/V3_Spec.md` (architectural baseline).
 - **Historical Specs (Preserved):** `Agent Eval Studio/docs/V1.1_Spec.md`, `V2.0_Spec.md`, `V2.1_Spec.md`.
-- **Evidence Log:** `Agent Eval Studio/docs/v21_evidence.md`.
+- **Evidence & Notes:** `Agent Eval Studio/docs/v3_evidence.md`, `Agent Eval Studio/docs/V4_Implementation_Notes.md`.
 
 | Track / Item | Verified Status | Evidence / Notes |
 |---|---|---|
@@ -45,7 +46,7 @@
 | **V2.1 Automated Tests (Offline)** | **Passing** | Per `docs/v21_evidence.md`: 118 tests passing in CI/cloud (incl. Playwright E2E); 106 local unit/integration tests passing offline. |
 | **V2.1 Offline Pre-Check (9 Imported Reports)** | **Completed ($0 Cost)** | All 9 `reports/V4/eval_*.json` imported on temp DB (`LDPS_OFFLINE=1`) and re-checked by `wf-rules-v1`; `v4_release` 30 spot-review shots matched 30/30. |
 | **V3 Real-Use Evidence (`docs/v3_evidence.md`)** | **Live I1–I3 Interop + 5× Stability + Spot Review Verified** | 2026-12-06: Live `WF-LIVE` run (`exe_2612063fadfb23`) verified I1 (`stage_logs_provided: true`, captured 1 storyboard self-repair), I2 (`media_mode: "mock"` under global `real`, $0 media), I3 (`12 calls, 26711 in / 5677 out`). Text Judge 5× rescore: `agreement = 1.0`, `std = 0.0` (`wf-rules-v1+text:qwen-max:pa0f3567f`). Minor UI bug logged: `workflow/status` `runnable` & `WF-LIVE` `selectable` should also accept `supports_project_media_mode`. |
-| **V3 Implementation (P0–P3)** | **P0–P2 done; P3 offline multi-domain proof done; P3 real-use evidence not started (Uncommitted)** | 2026-12-06: Domain Packs (`video_agent` full, `coding_agent` reference with mock CODE-V1/V2 + 5 fixtures, `cs_agent` / `data_agent` skeletons), v3 migration, provenance, advisory VLM, stage-level human review, multi-turn edit authoring, Playground workflow / domain modes, filter-aware KPIs, I1–I4 consumer aligned with contract §5. **128 offline tests** (`LDPS_OFFLINE=1 LDPS_FAST=1 pytest --ignore=tests/e2e`) + **13 Playwright E2E** passing (141 in one uninterrupted run). Details: `Agent Eval Studio/docs/V3_Implementation_Notes.md`. |
+| **V4.0.0 Unified Release (R1–R3)** | **Implemented & Verified (145 offline + 13 E2E = 158 passed)** | 2026-12-06: R1 (`WF-LIVE` `runnable`/`selectable` support `supports_project_media_mode`), R2 (`video_release_v1.json` 54 distinct requirements, deterministic fixed IDs -> 12/54 = 22% hidden, 0 leaks, freeze-gated), R3 (`/api/meta` reports `4.0.0`, 2 PostgreSQL migration portability fixes + indexes, `.dockerignore`, rebuilt `web/`). Details: `Agent Eval Studio/docs/V4_Implementation_Notes.md`. |
 
 ---
 

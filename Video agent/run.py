@@ -5,6 +5,29 @@ import webbrowser
 
 import uvicorn
 
+
+def _quiet_windows_resets() -> None:
+    """Windows only: when the browser drops a keep-alive connection (tab closed, page reloaded),
+    asyncio's Proactor loop logs a harmless ConnectionResetError (WinError 10054) while closing the
+    socket. Swallow exactly that error; anything else still surfaces."""
+    import sys
+    if sys.platform != "win32":
+        return
+    from asyncio import proactor_events
+
+    original = proactor_events._ProactorBasePipeTransport._call_connection_lost
+
+    def _call_connection_lost(self, exc):
+        try:
+            original(self, exc)
+        except ConnectionResetError:
+            pass
+
+    proactor_events._ProactorBasePipeTransport._call_connection_lost = _call_connection_lost
+
+
+_quiet_windows_resets()
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")

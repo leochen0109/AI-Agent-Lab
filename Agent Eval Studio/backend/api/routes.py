@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import func, select
 
 from .. import domains
-from ..adapters import wanjing
+from ..adapters import wanjing, wanjing_workflow
 from ..core import config
 from ..core.db import session
 from ..core import versions
@@ -49,7 +49,8 @@ def _visible(s, task_id: str) -> None:
 @api.get("/meta")
 def meta():
     with session() as s:
-        return {"versions": {k: v for k, v in vars(versions).items() if k.isupper()},
+        return {"platform_version": versions.PLATFORM_VERSION, "spec": "docs/V4_Spec.md",
+                "versions": {k: v for k, v in vars(versions).items() if k.isupper()},
                 "domains": [{"id": p.id, "name": p.name, "version": p.version, "status": p.status} for p in domains.all_packs()],
                 "provenance": domains.EXECUTION_SOURCES,
                 "judge_versions": {"mock": judges.judge_version("mock"), "real": judges.judge_version("real")},
@@ -82,6 +83,14 @@ def domain_stages(domain_id: str):
             "stages": [st.to_dict() for st in p.stages], "tool_stages": p.tool_stages}
 
 
+@api.post("/domains/video_agent/release-dataset/import")
+def release_import():
+    """spec v4 R2: the release-tier Video Agent benchmark (54 requirements, split-v2, hidden gate met). Idempotent, $0."""
+    from ..services import release
+    with session() as s:
+        return release.import_release(s)
+
+
 @api.post("/domains/{domain_id}/fixtures/import")
 def domain_fixtures(domain_id: str):
     """Offline fixture dataset of a domain: video_agent reads the video agent's eval/, coding_agent ships its own."""
@@ -107,6 +116,7 @@ def overview(domain_id: str | None = None):
 @api.get("/agents")
 def agents():
     with session() as s:
+        workflow.ensure_agent(s)              # WF-LIVE is listed even before the Workflow page was opened
         out = []
         real = wanjing.health()
         current = f"{wanjing.PREFIX}{real.get('version_tag')}" if real["ok"] else ""
@@ -114,7 +124,11 @@ def agents():
             d = a.to_dict()
             d["health"] = real if a.kind == "real" else {"ok": True}
             # to run something, pick a mock version or the "REAL" entry (= whatever build is running now)
-            d["selectable"] = a.kind == "mock" or a.key == wanjing.KEY
+            # spec v4 R1: WF-LIVE is offered whenever media will be mock (globally or per project, contract I2)
+            wf_live = a.id == "av_wf_live"
+            d["selectable"] = a.kind == "mock" or a.key == wanjing.KEY or (wf_live and wanjing_workflow.live_runnable(real))
+            if wf_live:
+                d["media_scope"] = wanjing_workflow.media_scope(real)
             d["current"] = a.key == current
             d["executions"] = s.scalar(select(func.count()).select_from(Execution).where(Execution.agent_version_id == a.id))
             out.append(d)
@@ -838,7 +852,9 @@ def wf_status():
                             "samples": v.sample_count if v else 0, "status": v.status if v else None} if ds else None,
                 "reports": workflow.list_reports(s),
                 "live": {"ok": h["ok"], "media_mode": h.get("media_mode"), "version_tag": h.get("version_tag"),
-                         "runnable": bool(h["ok"] and h.get("media_mode") == "mock")},
+                         "runnable": wanjing_workflow.live_runnable(h),
+                         "supports_project_media_mode": bool(h.get("supports_project_media_mode")),
+                         "media_scope": wanjing_workflow.media_scope(h)},
                 "text_judge": {"model": text_judge.model(), "version": text_judge.version(), "available": text_judge.available()},
                 "spot_review": {"size": config.SPOT_REVIEW_SIZE, "target": config.SPOT_REVIEW_TARGET}}
 

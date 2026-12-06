@@ -23,7 +23,9 @@ async def lifespan(_app: FastAPI):
 
 
 init_db()
-app = FastAPI(title="LLM Data Processing Solution", version="2.0", lifespan=lifespan)
+from .core.versions import PLATFORM_VERSION  # noqa: E402
+
+app = FastAPI(title="Agent Eval Studio (LLM Data Processing Solution)", version=PLATFORM_VERSION, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(api)
 

@@ -20,6 +20,20 @@ from .base import AgentAdapter, ExecutionResult
 PREFIX = "wanjing-workflow@"
 
 
+def live_runnable(h: dict) -> bool:
+    """spec v4 R1: a WF-LIVE run can start when the agent is reachable and media will be mock, either globally or per
+    project (contract I2). This only decides what the UI offers: run() below still refuses unless one of the two holds,
+    and verifies the created project reports media_mode == "mock" before any chat turn is sent."""
+    return bool(h.get("ok") and (h.get("media_mode") == "mock" or h.get("supports_project_media_mode")))
+
+
+def media_scope(h: dict) -> str:
+    """"global" (the agent itself is in mock mode), "project" (I2 per-project mock under a global real mode), or ""."""
+    if not h.get("ok"):
+        return ""
+    return "global" if h.get("media_mode") == "mock" else ("project" if h.get("supports_project_media_mode") else "")
+
+
 class WanjingWorkflowAgent(AgentAdapter):
     mode = "real"
 
@@ -35,7 +49,7 @@ class WanjingWorkflowAgent(AgentAdapter):
             res.status, res.error = "failed", {"type": "unavailable", "message": h.get("error", "video agent not reachable")}
             emit("connect", "error", res.error["message"], {})
             return res
-        project_mock = bool(h.get("supports_project_media_mode"))      # contract I2
+        project_mock = media_scope(h) == "project"                     # contract I2: only when the global mode is not mock
         if h.get("media_mode") != "mock" and not project_mock:
             msg = (f"the video agent reports media mode {h.get('media_mode')!r}: workflow evaluation runs only against "
                    "mock media, so no image or video is ever paid for. Switch the agent to demo/mock media first "

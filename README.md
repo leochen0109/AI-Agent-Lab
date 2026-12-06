@@ -1,14 +1,16 @@
 <div align="center">
 
-# AI Agent Lab
+# AI Agent Lab · V4 整合版
 
 **通用 LLM 数据处理与 Agent 工作流评测平台 × 多 Agent 视频创作实战系统**
 
 围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
 
+![Release](https://img.shields.io/badge/release-v4.0.0-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
+![Tests](https://img.shields.io/badge/offline%20tests-298%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md) · [万镜 Video Agent](Video%20agent/README.md) · [集成契约](Shared/INTEGRATION_CONTRACT.md) · [项目进度](PROJECT_STATUS.md) · [AI 共享上下文](AI_WORKSPACE_CONTEXT.md)
@@ -23,9 +25,17 @@
 
 | 子项目 | 角色定位 | 核心能力 | 规格文档 |
 |---|---|---|---|
-| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（LDPS V3）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；提供独立规则引擎、可选文本评审、人工 QA、防泄漏隐藏测试集、版本基准对比与回归门禁。 | [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) |
+| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（V4）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；提供独立规则引擎、可选文本评审、人工 QA、防泄漏隐藏测试集、版本基准对比与回归门禁。 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) |
 | **[Video Agent（万镜 Agent 本地版）](Video%20agent/README.md)** | **首个示范被测系统（SUT · V4）** | 对话式多 Agent AI 视频创作系统（制片人 + 编剧 / 主体设计师 / 导演 / 提示词工程师 / 摄影 / 配音 / 剪辑 / 质检），支持 9 大创作技能、主体锚点一致性、逐镜编辑与自动过期传播。 | [V4_Spec.md](Video%20agent/docs/V4_Spec.md) |
 | **[Shared](Shared/INTEGRATION_CONTRACT.md)** | **跨项目集成契约** | 定义 HTTP 实时评测控制面（`/api/meta`、`WF-LIVE`、`I1–I4` 阶段追踪 / 项目级模拟媒体 / Token 统计 / 编辑快照）与只读文件导入规范。 | [INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md) |
+
+---
+
+## 📸 界面预览
+
+| Agent Eval Studio（总览与趋势看板） | 万镜 Video Agent（多技能创作首页） |
+|---|---|
+| ![Agent Eval Studio 总览](Shared/images/eval_studio_overview.png) | ![万镜 Agent 首页](Shared/images/video_agent_home.png) |
 
 ---
 
@@ -39,19 +49,43 @@
 
 ---
 
-## 🏗️ 整体架构与目录结构
+## 🏗️ 系统架构与目录结构
+
+```mermaid
+flowchart LR
+    subgraph Studio["Agent Eval Studio (:8790) · 通用 8 阶段评测平台"]
+        P["8-Stage Pipeline<br/>Req → Taxonomy → Rubric → Exec<br/>→ QA → Dataset → Benchmark → Improve"]
+        DP["Domain Packs<br/>video_agent · coding_agent · cs · data"]
+        P --- DP
+    end
+
+    subgraph Contract["Shared/INTEGRATION_CONTRACT.md"]
+        C1["HTTP Control Plane (I1–I3)<br/>/api/meta · media_mode=mock · /traces · llm_usage"]
+        C2["Read-Only Fixtures & Reports (I4)<br/>eval/ · reports/V4/eval_*.json · spot_review.md"]
+    end
+
+    subgraph Agents["被测 Agent（SUT）"]
+        VA["Video Agent · 万镜 V4 (:8765)<br/>首个旗舰示范场景"]
+        OA["Coding / CS / Data Agents<br/>多领域扩展场景"]
+    end
+
+    Studio <--> C1 <--> VA
+    Studio <-- C2 <-- VA
+    Studio <--> OA
+```
 
 ```text
 AI Agent Lab/
 ├── README.md                        # 本仓库总览（中文）
 ├── AI_WORKSPACE_CONTEXT.md          # 多 AI 协作上下文（分工、评测边界、语言规范）
-├── PROJECT_STATUS.md                # 双项目实时进度与自动化测试看板
+├── PROJECT_STATUS.md                # 双项目实时进度与实测证据看板
 ├── Shared/
-│   └── INTEGRATION_CONTRACT.md      # Video Agent ↔ Agent Eval Studio 集成契约（含 I1–I4）
+│   ├── INTEGRATION_CONTRACT.md      # Video Agent ↔ Agent Eval Studio 集成契约（含 I1–I4）
+│   └── images/                      # 总览 README 界面截图
 ├── Agent Eval Studio/               # 通用 Agent 评测与持续改进平台（:8790）
 │   ├── AI_CONTEXT.md                # 平台 AI 开发上下文
 │   ├── README.zh-CN.md / README.md  # 平台详细说明
-│   ├── docs/                        # V3_Spec.md 及历史规格（V1.1 / V2.0 / V2.1）、实施记录
+│   ├── docs/                        # V4_Spec.md、V3_Spec.md、历史规格、v3_evidence.md、实施记录
 │   ├── backend/                     # FastAPI + SQLAlchemy 2 + Domain Packs + Rules + Text Judge
 │   ├── frontend/                    # Next.js 16 + React 19 + Tailwind 4 + Apache ECharts
 │   ├── web/                         # 预构建静态前端（FastAPI 直接托管，运行时无需 Node）
@@ -59,27 +93,33 @@ AI Agent Lab/
 └── Video agent/                     # 万镜 Agent 本地版（:8765）
     ├── AI_CONTEXT.md                # Video Agent AI 开发上下文
     ├── README.md / README_EN.md     # 视频 Agent 详细说明
-    ├── docs/                        # V4_Spec.md、ARCHITECTURE.md、API.md、界面截图
+    ├── docs/                        # V4_Spec.md、ARCHITECTURE.md、API.md
     ├── app/                         # FastAPI + 制片人/专家 Agent + 校验/追踪/一致性引擎
     ├── eval/                        # 10 条需求 + 8 组多轮编辑固定用例
     ├── reports/V4/                  # V4 基线、迭代评测报告、M4 实测与 30 镜头抽查表
     └── tests/                       # 离线单测、集成测试与密钥扫描
 ```
 
-### Agent Eval Studio 八阶段端到端流水线
+---
 
-```text
-1. Business Requirement Understanding  →  2. Task Taxonomy & Decomposition
-→  3. Acceptance Criteria & Rubric     →  4. Agent Execution & Trajectory Collection
-→  5. Data Annotation & QA             →  6. Evaluation Dataset Construction (dev / val / hidden)
-→  7. Independent Evaluation & Benchmarking  →  8. Improvement & Regression Testing
-```
+## 📊 已验证的工程与实测指标
+
+| 验证维度 | 实测结果 | 证据来源 |
+|---|---|---|
+| **离线自动化测试** | Agent Eval Studio **145 通过**（+13 Playwright E2E） · Video Agent **153 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + `scan_secrets` |
+| **发布级评测集（Release Tier）** | **54 条去重需求**（9 技能×4 + 8 边界 + 10 多轮编辑），固定 ID 确定性划分 **12/54 (22%) 隐藏集**，0 泄漏 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V4_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V4_Implementation_Notes.md) |
+| **V4 工作流硬规则通过率** | V3 基线 `45/73 (62%)` → V4 `121/123 (98%)` | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
+| **未知锚点引用** | V3 基线 `26` → V4 **`0`** | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
+| **多轮编辑一致性** | V3 基线 `2/8` → V4 **`8/8 (100%)`** | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
+| **真实 `WF-LIVE` 联调（I1–I3）** | 全局 `real` 下自动项目级 `mock`（**¥0 媒体费**），捕获 `storyboard` 1 次自修复与 12 次 LLM Token 统计 | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
+| **Text Judge 5× 重复评分稳定性** | 判定一致率 **`100%` (`1.0`)** · 分数标准差 **`0.00`**（`qwen-max`） | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
+| **多领域 8 阶段离线闭环** | `coding_agent`（`CODE-V1` vs `CODE-V2`）全 8 阶段离线跑通，与 `video_agent` 严格隔离 | [V3_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V3_Implementation_Notes.md) |
 
 ---
 
 ## ✨ 亮点特性
 
-### 1. Agent Eval Studio（LDPS V3）
+### 1. Agent Eval Studio（通用评测平台）
 - **通用多领域架构（Domain Pack）**：除旗舰 `video_agent` 领域外，已内置 `coding_agent` 完整离线示范（`CODE-V1` vs `CODE-V2` 跑通全部 8 阶段），以及 `cs_agent`、`data_agent` 扩展骨架。
 - **严格来源标注**：所有数据与执行清晰区分 `WORKFLOW`（真实大模型 + 模拟媒体）、`REAL`、`IMPORTED`、`MOCK`、`VERIFIED`，模拟结果永不伪装为真实数据。
 - **阶段级评测与首错归因**：按工作流顺序逐阶段判定通过/失败，自动定位**第一个出错的环节**，并支持按 `(首错环节 × 规则码)` 根因聚类。
@@ -90,8 +130,6 @@ AI Agent Lab/
 - **对话式多 Agent 视频创作**：一句话生成分场剧本、主体锚点三视图、专业分镜、首帧/视频提示词、配音对口型与自动成片（支持 9 个内置技能与 20+ 画风预设）。
 - **V4 工作流质量工程（W1–W9）**：全环节 Trace 落盘（自动密钥脱敏）、确定性校验 + 单次修复、分镜动作/状态变化密度控制、起止状态与尾帧规划、锚点状态变体、多轮编辑全链路过期传播。
 - **开放集成契约（I1–I4）**：支持 `GET /api/projects/{pid}/traces` 读取首次通过/修复后通过记录、项目级 `media_mode: "mock"`、项目级 `llm_usage` Token 统计与编辑前后快照导出。
-
-![万镜 Agent 首页](Video%20agent/docs/images/home.png)
 
 ---
 
@@ -117,15 +155,28 @@ AI Agent Lab/
 
 ---
 
-## 🧪 运行离线测试
+## 🧪 运行离线测试（0 费用）
 
+**Windows (PowerShell)：**
+```powershell
+# 1. Agent Eval Studio 离线测试
+cd "Agent Eval Studio"
+$env:LDPS_OFFLINE="1"; $env:LDPS_FAST="1"; .\.venv\Scripts\python.exe -m pytest --ignore=tests/e2e
+
+# 2. Video Agent 离线测试与密钥扫描
+cd "..\Video agent"
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m app.tools.scan_secrets
+```
+
+**macOS / Linux (Bash)：**
 ```bash
-# 1. Agent Eval Studio 离线测试（0 费用）
+# 1. Agent Eval Studio 离线测试
 cd "Agent Eval Studio"
 LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e
 
-# 2. Video Agent 离线测试与密钥扫描（0 费用）
-cd "Video agent"
+# 2. Video Agent 离线测试与密钥扫描
+cd "../Video agent"
 python -m pytest
 python -m app.tools.scan_secrets
 ```
@@ -137,5 +188,5 @@ python -m app.tools.scan_secrets
 - 角色分工与研发红线：[AI_WORKSPACE_CONTEXT.md](AI_WORKSPACE_CONTEXT.md)
 - 跨项目接口与报告契约：[Shared/INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md)
 - 实时进度与实测证据：[PROJECT_STATUS.md](PROJECT_STATUS.md)
-- Agent Eval Studio 详细文档：[README.zh-CN.md](Agent%20Eval%20Studio/README.zh-CN.md) · [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) · [V3_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V3_Implementation_Notes.md)
+- Agent Eval Studio 详细文档：[README.zh-CN.md](Agent%20Eval%20Studio/README.zh-CN.md) · [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) · [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md)
 - Video Agent 详细文档：[README.md](Video%20agent/README.md) · [V4_Spec.md](Video%20agent/docs/V4_Spec.md) · [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md)

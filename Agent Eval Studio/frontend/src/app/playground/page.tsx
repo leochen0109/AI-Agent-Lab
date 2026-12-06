@@ -45,8 +45,8 @@ export default function Playground() {
     setDomain(d); setMode(mm); setSel(DEFAULTS[`${d}|${mm}`] || []);
     if (d === "coding_agent") setText(CODE_EXAMPLES[0][1]); else if (domain === "coding_agent") setText(EXAMPLES[0][1]);
   }
-  const shown = (agents.data || []).filter((a) => (a.domain_id || "video_agent") === domain && (
-    a.selectable && (mode === "film" || a.kind === "mock") || (mode === "workflow" && a.key === "wanjing-workflow@current")));
+  const shown = (agents.data || []).filter((a) => (a.domain_id || "video_agent") === domain && (a.key === "wanjing-workflow@current"
+    ? mode === "workflow" : a.selectable && (mode === "film" || a.kind === "mock")));
   const [err, setErr] = useState<Error>();
   const [busy, setBusy] = useState(false);
   const run = useApi<any>(runId ? `/playground/runs/${runId}` : null, (d) => (d && d.status !== "running" ? false : 700));
@@ -92,7 +92,7 @@ export default function Playground() {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 pt-3 border-t hair">
             <span className="text-[12px] faint">{tr("Agents")}</span>
             {shown.map((a) => {
-              const off = a.kind === "real" && !a.health?.ok;
+              const off = a.kind === "real" && (!a.health?.ok || !a.selectable);   // WF-LIVE needs mock media (global or per project)
               return (
                 <label key={a.key} className={`flex items-center gap-2 text-[13px] ${off ? "opacity-50" : "cursor-pointer"}`} title={off ? tr("Real agent offline ({e}). Start 万镜 Agent first.", { e: a.health?.error || "" }) : tr(a.description || "")}>
                   <input type="checkbox" disabled={off} checked={sel.includes(a.key)} onChange={(e) => setSel(e.target.checked ? [...sel, a.key] : sel.filter((x) => x !== a.key))} />

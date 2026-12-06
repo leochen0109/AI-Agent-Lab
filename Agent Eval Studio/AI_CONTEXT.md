@@ -9,7 +9,8 @@
 - **Project:** Agent Eval Studio / LLM Data Processing Solution (LDPS), FastAPI + Next.js 16 static export on `http://127.0.0.1:8790`.
 - **Positioning:** A **general-purpose LLM Data Processing and Agent Evaluation Platform** designed to evaluate multiple Agent classes (**Video Generation Agents**, **Coding Agents**, **Customer Service Agents**, **Data Analysis Agents**) via pluggable **Domain Packs**.
 - **First Demonstration Scenario:** Video Generation Agent (Wanjing Agent V4 workflow evaluation).
-- **Single Source of Truth Specification:** `docs/V3_Spec.md` (standalone V3.0 spec reconciling historical delta specs `docs/V1.1_Spec.md`, `docs/V2.0_Spec.md`, and `docs/V2.1_Spec.md`).
+- **Platform Version:** `4.0.0` (`backend/core/versions.py` `PLATFORM_VERSION`, reported by `GET /api/meta`).
+- **Specifications:** `docs/V4_Spec.md` (current release delta: R1 WF-LIVE availability under project-level mock media, R2 release-tier benchmark dataset, R3 version alignment and deployment portability) on top of `docs/V3_Spec.md` (complete architecture; reconciles historical `docs/V1.1_Spec.md`, `docs/V2.0_Spec.md`, `docs/V2.1_Spec.md`).
 
 ---
 
@@ -58,7 +59,7 @@ backend/
 frontend/                        # Next.js 16 + React 19 + TypeScript + Tailwind 4 + Apache ECharts (static export -> web/)
 web/                             # Prebuilt static UI served by FastAPI (no Node required at runtime)
 tests/                           # unit/, integration/, e2e/ (Playwright) — all run offline
-docs/                            # V3_Spec.md, legacy specs, architecture.md, data_model.md, workflow.md, demo_script.md, v2/v21_evidence.md
+docs/                            # V4_Spec.md, V3_Spec.md, legacy specs, V3_Implementation_Notes.md, architecture.md, data_model.md, workflow.md, demo_script.md, v2/v21/v3_evidence.md
 ```
 
 ---
@@ -89,6 +90,6 @@ docs/                            # V3_Spec.md, legacy specs, architecture.md, da
 
 ## 6. AI Working Boundaries
 
-- **Claude (Software Engineer):** Implements V3 phases (P0–P3 in `docs/V3_Spec.md`) on top of V2.1 without duplicating working V2.1 capabilities. Keeps all existing tests green and adds unit/integration/E2E coverage for new features.
-- **Gemini (Product Architect & Independent QA):** Owns `docs/V3_Spec.md`, Domain Pack design, Acceptance Criteria, and independent QA review of Claude's PRs and evidence. Does not directly modify business source code.
+- **Claude (Software Engineer):** Implements `docs/V4_Spec.md` (R1 to R3) on the V3 architecture (`docs/V3_Spec.md`) without duplicating working capabilities. Keeps all existing tests green and adds unit/integration/E2E coverage for new features.
+- **Gemini (Product Architect & Independent QA):** Owns `docs/V4_Spec.md` and `docs/V3_Spec.md`, Domain Pack design, Acceptance Criteria, and independent QA review of Claude's PRs and evidence. Does not directly modify business source code.
 - **Language Policy:** Code, identifiers, comments, docstrings, Specs, and technical docs in **English**; `README.zh-CN.md` / user guides and communication with Leo in **Chinese**.

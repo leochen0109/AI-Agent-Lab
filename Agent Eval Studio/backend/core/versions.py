@@ -22,3 +22,7 @@ DOMAIN_PACK_SKELETON = "skeleton-pack-v0"   # coding / customer service / data a
 SCHEMA_VERSION = "ldps-schema-v3"
 DOMAIN_PACK_CODING = "coding-pack-v1"   # coding_agent reference pack: code-rules-v1 + code-rubric-v1 + stage-scoring-v1
 STAGE_SCORING = "stage-scoring-v1"      # generic Domain Pack scoring: the run finished and every applicable hard stage passed
+
+# spec v4 R3: the platform release. Rule, rubric, scoring and split identifiers above are unchanged on purpose: historical
+# annotations, caches and databases stay comparable. Only the product version moves.
+PLATFORM_VERSION = "4.0.0"

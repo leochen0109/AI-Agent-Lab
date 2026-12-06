@@ -293,6 +293,74 @@ def fit_total(shots: list[dict], target_s: float | None, max_ratio: float = 0.4)
 _MENTION = re.compile(r"【([^】]{1,30})】")
 
 
+# V4.0 final polish: wording patterns behind the spot-review defects (Leo, v4_release, 24/30)
+_LIP_WORDS = re.compile(r"开口|说话|口型|嘴唇|张嘴|嘴部|唇形|神态|表情")
+_FACE_WORDS = re.compile(r"脸|面部|面孔|五官|嘴|唇|眼|眉|表情|神情|头部|侧颜|正脸")
+_HAND_OBJECT_WORDS = re.compile(r"手|指|掌|腕")
+_PROGRESSIVE = re.compile(r"逐渐|渐渐|愈发|越来越|慢慢地?(?:变|转|化)|由.{1,10}?(?:变|转|过渡|演变)(?:为|成|到)|渐变为")
+# the subject (not the camera) is said not to move
+_STATIC_CLAIMS = re.compile(r"(?<!镜头)(?<!镜头保持)(?<!机位)(?<!机位保持)(?:绝对静止|完全静止|纹丝不动|无实际位移|无任何位移|没有位移)")
+# end states that need the subject to move or something to appear
+_MOTION_END = re.compile(r"下坠|坠落|落下|落入|移动|走|跑|飞|倒下|转身|抬|起身|坐下|站起|推|拉开|升起|降下|晕染|扩散|流动|出现|浮现|消失|离开|靠近")
+_OVERLAY = re.compile(r"标题|字幕|文字|大字|logo|Logo|LOGO|slogan|Slogan|标语")
+_NEGATION = re.compile(r"(?:无|没有|不|未|不含|去除|没)[^，。；,;]{0,4}$")
+# visible results that must not be in a first frame when only the end state has them
+_RESULT_TERMS = (("笑", r"笑"), ("哭", r"哭|泪"))
+
+
+def _present(text: str, pattern: str) -> bool:
+    """True if `pattern` occurs in `text` without a negation just before it ("无文字" is not text)."""
+    for m in re.finditer(pattern, text or ""):
+        if not _NEGATION.search(text[max(0, m.start() - 6):m.start()]):
+            return True
+    return False
+
+
+def _hands_or_object_close_up(s: dict, img: str) -> bool:
+    if s.get("shot_size") not in ("特写", "大特写"):
+        return False
+    framed = (s.get("action") or "") + (s.get("start_state") or "") + img
+    if _present(img, _FACE_WORDS.pattern):
+        return False
+    return bool(_HAND_OBJECT_WORDS.search(framed)) or (not s.get("characters") and bool(s.get("props")))
+
+
+def _changes(s: dict) -> bool:
+    a, b = norm(s.get("start_state")), norm(s.get("end_state"))
+    return bool(s.get("state_changes")) or bool(a and b and a != b)
+
+
+def check_prompt_states(s: dict) -> list[dict]:
+    """Prompt wording that contradicts the shot (V4.0 final polish). Deterministic, phrase based:
+    it only catches the obvious cases; the LLM judge and the spot review still cover meaning."""
+    sid = s.get("id", "?")
+    img, vid = s.get("image_prompt") or "", s.get("video_prompt") or ""
+    start, end = s.get("start_state") or "", s.get("end_state") or ""
+    out: list[dict] = []
+    if _hands_or_object_close_up(s, img) and _LIP_WORDS.search(vid):
+        out.append(issue("prompt_lipsync_no_face", sid,
+                         "手部/物件特写的画面里没有脸，video_prompt 不能写开口说话、口型、神态或表情；台词按画外音处理"))
+    m = _PROGRESSIVE.search(img)
+    if m:
+        out.append(issue("prompt_first_frame_motion", sid,
+                         f"image_prompt 是静止首帧，不能写渐变过程（「{m.group(0)}」）；只画 start_state，变化写进 video_prompt"))
+    for label, pat in _RESULT_TERMS:
+        kept = re.search(r"保持[^，。；,;]{0,4}" + pat, end)           # "保持微笑": it was there from the start
+        if (_present(img, pat) and _present(end + (s.get("action") or ""), pat) and start and not kept
+                and not _present(start, pat)):
+            out.append(issue("prompt_first_frame_result", sid,
+                             f"image_prompt 画出了结束状态的「{label}」，但 start_state 是「{start[:30]}」；首帧只画 start_state"))
+    if _changes(s):
+        m = _STATIC_CLAIMS.search(vid)
+        if m and _MOTION_END.search(end + (s.get("action") or "")):
+            out.append(issue("prompt_video_static", sid,
+                             f"本镜头从「{start[:20]}」变到「{end[:20]}」，video_prompt 却写「{m.group(0)}」；必须写出这个变化"))
+        if _present(end, _OVERLAY.pattern) and not _present(start, _OVERLAY.pattern) and not _present(vid, _OVERLAY.pattern):
+            out.append(issue("prompt_overlay_missing", sid,
+                             "end_state 要出现标题/字幕/Logo，video_prompt 没有写它出现的过程"))
+    return out
+
+
 def check_prompts(shots: list[dict], anchors: list[dict], states: bool = True) -> list[dict]:
     names = [a.get("name") for a in anchors]
     out: list[dict] = []
@@ -313,10 +381,17 @@ def check_prompts(shots: list[dict], anchors: list[dict], states: bool = True) -
                 if not known:
                     out.append(issue("prompt_ref_unknown", sid, f"{label} 里的【{m}】不是已有锚点名称"))
                 elif m not in in_shot and base_name(m) not in bases:
-                    out.append(issue("prompt_ref_outside", sid, f"{label} 提到了本镜头没有的【{m}】"))
+                    kind = next((a.get("type") for a in anchors if a.get("name") == m or base_name(a.get("name")) == m), "")
+                    if kind == "character":
+                        out.append(issue("prompt_ref_outside", sid,
+                                         f"{label} 写了不在本镜头 characters 里的角色【{m}】"
+                                         f"（本镜头角色：{'、'.join(s.get('characters') or []) or '无'}）；请从提示词中删掉"))
+                    else:
+                        out.append(issue("prompt_ref_outside", sid, f"{label} 提到了本镜头没有的【{m}】"))
         for c in s.get("characters") or []:
             if c not in img and base_name(c) not in img:
                 out.append(issue("prompt_ref_missing", sid, f"image_prompt 没有写出本镜头的角色【{c}】"))
+        out.extend(check_prompt_states(s))
         if states and s.get("state_change") and not (s.get("end_image_prompt") or "").strip():
             out.append(issue("prompt_end_missing", sid, "本镜头有状态变化，缺少 end_image_prompt"))
     return out

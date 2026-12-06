@@ -1,0 +1,19 @@
+# Build context for the Dockerfile (spec v4 R3): only requirements.txt, backend/ and the prebuilt web/ are copied.
+# Keep local state, secrets and toolchains out of the context and the image.
+.venv/
+venv/
+data/
+_to_delete/
+_run/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+tests/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.env
+*.db
+*.db-shm
+*.db-wal
+*.bak

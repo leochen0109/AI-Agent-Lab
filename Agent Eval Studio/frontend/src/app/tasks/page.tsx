@@ -108,7 +108,8 @@ function TaskDetail({ id }: { id: string }) {
             <button className="btn btn-sm btn-primary" onClick={() => setStatus("published")}>{tr("Publish task")}</button>
             {t.status !== "rejected" && <button className="btn btn-sm" onClick={() => setStatus("rejected")}>{tr("Reject task")}</button>}
           </>}
-          {(agents.data || []).filter((a) => a.selectable && (a.domain_id || "video_agent") === (t.domain_id || "video_agent")).map((a) => (
+          {(agents.data || []).filter((a) => a.selectable && (a.domain_id || "video_agent") === (t.domain_id || "video_agent")
+            && (a.key !== "wanjing-workflow@current" || t.parent_category === "Workflow")).map((a) => (
             <button key={a.key} className="btn" disabled={!!busy || (a.kind === "real" && !a.health?.ok)} onClick={() => run(a.key)} title={a.kind === "real" && !a.health?.ok ? tr("real agent offline") : tr("Run {k}", { k: a.key })}>
               {busy === a.key ? <Icon k="run" className="spin" /> : "▶"} <Agent label={a.label} />
             </button>

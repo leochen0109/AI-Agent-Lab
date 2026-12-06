@@ -6,8 +6,19 @@
 让不同版本的 Agent 去执行，按加权评分标准（Rubric）给每个结果打分，把不确定的结果交给人工审核，
 并在冻结的基准数据集上对比版本，从而回答三个问题：改动是否真的有效、哪里变差了、下一步该修什么。
 
-规格说明：[`docs/V3_Spec.md`](docs/V3_Spec.md)（独立完整的 V3.0 规格），整合了此前保存在 `docs/` 中的历史增量规格
-[`docs/V2.1_Spec.md`](docs/V2.1_Spec.md)、[`docs/V2.0_Spec.md`](docs/V2.0_Spec.md) 与 [`docs/V1.1_Spec.md`](docs/V1.1_Spec.md)。v2.1 代码已实现并有测试（见下文"工作流评测"），§8 的决定尚待确认。
+版本 4.0.0。规格说明：[`docs/V4_Spec.md`](docs/V4_Spec.md)（V4 集成发布：WF-LIVE 实时互通、发布级基准数据集、部署可移植性），
+以 [`docs/V3_Spec.md`](docs/V3_Spec.md)（完整架构：八阶段流水线、Domain Pack、只评工作流的评测边界）为基础。
+历史增量规格（[`V2.1`](docs/V2.1_Spec.md)、[`V2.0`](docs/V2.0_Spec.md)、[`V1.1`](docs/V1.1_Spec.md)）保留备查。
+实现说明见 [`docs/V3_Implementation_Notes.md`](docs/V3_Implementation_Notes.md)。
+
+V4 新增内容（全部离线，$0）：
+- 只要媒体是模拟的，就可以选择 WF-LIVE：可以是全局模拟，也可以在视频 Agent 支持时按项目模拟（契约 I2）。
+  适配器仍会拒绝任何没有模拟媒体的运行，并在发送第一轮对话前检查新建的项目。
+- `Video Agent Workflow Release v1`：54 条互不重复的工作流需求（9 个 skill 各 4 条、8 条边界用例、10 组多轮编辑），
+  发布级（release），split-v2 划分，隐藏测试集 12 条。种子数据会自动导入；`POST /api/domains/video_agent/release-dataset/import`
+  可幂等地重新导入。冻结前，每条隐藏样本仍需有经人工审核的参考执行。
+- `GET /api/meta` 返回 `platform_version: 4.0.0`；所有规则、评分标准、计分和划分的版本标识都不变，旧数据库、标注和缓存仍可对比。
+  迁移语句在 SQLite 与 PostgreSQL 间可移植。
 v2 的代码（缺陷 F1 至 F7、功能项 U1 至 U11、§4 设计决定）已实现并有自动化测试覆盖。
 §6.2 要求的真实使用证据（V1 至 V6）另算：已检查和尚未完成的内容见 [`docs/v2_evidence.md`](docs/v2_evidence.md)。
 
@@ -153,7 +164,7 @@ frontend/                Next.js 16 + React 19 + TypeScript + Tailwind 4 + EChar
   src/lib/i18n.tsx       中英文切换；src/lib/zh.ts 为中文词条
 web/                     预构建的界面
 tests/                   单元 / 集成 / 端到端（Playwright）
-docs/                    V3_Spec.md、历史规格（v1.1/v2.0/v2.1）、架构、数据模型、流程、演示脚本、验收证据
+docs/                    V4_Spec.md、V3_Spec.md、历史规格（v1.1/v2.0/v2.1）、实现说明、架构、数据模型、流程、演示脚本、验收证据
 data/                    SQLite 数据库与产物（运行时生成，不入库）
 ```
 
@@ -176,7 +187,8 @@ python -m pytest            # 91 个测试：单元、API 集成，以及覆盖�
 - 模拟输出的启发式评委读取的是模拟器自己的清单，用于演示流程，并不是真正的视觉评委。真实视频的视觉类评分需要
   Qwen3-VL 评委（百炼密钥）或人工审核。
 - 剪辑 / 导出 / 理解类任务在模拟器中都以渲染片段代替，只有真实 Agent 才会产生真实的剪辑结果。
-- PostgreSQL 路径已接通（SQLAlchemy + docker-compose），但自动化测试只在 SQLite 上运行。
+- PostgreSQL 路径已接通（SQLAlchemy + docker-compose）。自动化测试在 SQLite 上运行；迁移语句和完整数据库结构也会离线编译为
+  PostgreSQL 语句做检查（`tests/unit/test_v4_migration_portability.py`），但测试套件里还没有真实 PostgreSQL 的运行。
 - 费用数字是估算（`LDPS_REAL_COST_PER_S_USD`，取自唯一一部导入的成片）。
 - 基准对比的类别、难度、来源筛选只作用于逐任务对比表，不改变顶部汇总卡片。
 - 界面翻译覆盖固定文字与后端模板；任务标题等由解析器生成的英文描述按原文显示。

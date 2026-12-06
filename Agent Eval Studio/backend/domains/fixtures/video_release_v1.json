@@ -1,0 +1,1192 @@
+{
+ "version": "video-release-v1",
+ "dataset": "Video Agent Workflow Release v1",
+ "note": "Release-tier benchmark for the Video Agent workflow (spec v4 R2): 36 skill requests (4 per built-in skill), 8 edge cases, 10 multi-turn edits against the embedded base project. Authored for this platform; self-contained (no dependency on the video agent's eval/ folder).",
+ "base": {
+  "settings": {
+   "aspect": "9:16",
+   "target_duration": 20,
+   "narrative_mode": "dialogue",
+   "style_prompt": "温暖写实，胶片质感"
+  },
+  "script": {
+   "title": "雨天书店",
+   "scenes": [
+    {
+     "id": "sc1",
+     "location": "旧书店",
+     "lines": [
+      {
+       "type": "action",
+       "text": "雨天傍晚，林夏推门走进旧书店"
+      },
+      {
+       "type": "dialogue",
+       "speaker": "阿远",
+       "text": "这本书我找了很久。"
+      },
+      {
+       "type": "narration",
+       "text": "那天雨下得很大。"
+      },
+      {
+       "type": "dialogue",
+       "speaker": "林夏",
+       "text": "我们走吧。"
+      }
+     ]
+    }
+   ]
+  },
+  "anchors": [
+   {
+    "type": "character",
+    "name": "林夏",
+    "visual_prompt": "二十多岁的女生，短发，米色风衣，背帆布包"
+   },
+   {
+    "type": "character",
+    "name": "阿远",
+    "visual_prompt": "二十多岁的男生，黑框眼镜，灰色毛衣",
+    "voice": "Cherry"
+   },
+   {
+    "type": "scene",
+    "name": "旧书店",
+    "visual_prompt": "雨天傍晚的旧书店，暖黄台灯，木质书架"
+   },
+   {
+    "type": "prop",
+    "name": "雨伞",
+    "visual_prompt": "一把墨绿色长柄雨伞，伞面有水珠"
+   }
+  ],
+  "shots": [
+   {
+    "id": "S01",
+    "scene": "旧书店",
+    "characters": [
+     "林夏"
+    ],
+    "props": [
+     "雨伞"
+    ],
+    "shot_size": "全景",
+    "angle": "平视",
+    "movement": "固定",
+    "duration": 5,
+    "action": "林夏收起雨伞推门进来",
+    "dialogue": "",
+    "speaker": "",
+    "narration": "",
+    "image_prompt": "全景，【林夏】站在【旧书店】门口，手里拿着【雨伞】",
+    "video_prompt": "【林夏】收伞推门走进店里"
+   },
+   {
+    "id": "S02",
+    "scene": "旧书店",
+    "characters": [
+     "阿远"
+    ],
+    "props": [],
+    "shot_size": "中景",
+    "angle": "平视",
+    "movement": "缓慢推进",
+    "duration": 5,
+    "action": "阿远从书架上抽出一本旧书",
+    "dialogue": "这本书我找了很久。",
+    "speaker": "阿远",
+    "narration": "",
+    "image_prompt": "中景，【阿远】站在【旧书店】书架前",
+    "video_prompt": "【阿远】抽出一本书，低头翻看"
+   },
+   {
+    "id": "S03",
+    "scene": "旧书店",
+    "characters": [
+     "林夏",
+     "阿远"
+    ],
+    "props": [],
+    "shot_size": "近景",
+    "angle": "过肩",
+    "movement": "固定",
+    "duration": 5,
+    "action": "两人隔着书架对视",
+    "dialogue": "",
+    "speaker": "",
+    "narration": "那天雨下得很大。",
+    "image_prompt": "近景过肩，【林夏】看向【阿远】",
+    "video_prompt": "【阿远】抬头，与【林夏】对视"
+   },
+   {
+    "id": "S04",
+    "scene": "旧书店",
+    "characters": [
+     "林夏"
+    ],
+    "props": [
+     "雨伞"
+    ],
+    "shot_size": "中景",
+    "angle": "平视",
+    "movement": "跟拍",
+    "duration": 5,
+    "action": "林夏撑开雨伞走向门口",
+    "dialogue": "我们走吧。",
+    "speaker": "林夏",
+    "narration": "",
+    "image_prompt": "中景，【林夏】拿着【雨伞】走向门口",
+    "video_prompt": "【林夏】撑开伞，转身说话"
+   }
+  ]
+ },
+ "requirements": [
+  {
+   "id": "sd_wrong_delivery",
+   "kind": "request",
+   "category": "short_drama",
+   "skill": "short_drama",
+   "prompt": "外卖小哥送错了订单，却意外撮合了一对冷战三年的老夫妻",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 45
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "sd_interview_twist",
+   "kind": "request",
+   "category": "short_drama",
+   "skill": "short_drama",
+   "prompt": "面试官刁难求职者，结果对方是新来的董事长千金",
+   "settings": {
+    "aspect": "9:16"
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "sd_rooftop_confession",
+   "kind": "request",
+   "category": "short_drama",
+   "skill": "short_drama",
+   "prompt": "毕业前夜，天台上的告白被一场突如其来的停电打断",
+   "settings": {
+    "target_duration": 30,
+    "narrative_mode": "dialogue"
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "sd_twin_swap",
+   "kind": "request",
+   "category": "short_drama",
+   "skill": "short_drama",
+   "prompt": "双胞胎姐妹互换身份去参加对方的相亲，男方早就看穿了一切",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 60
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "mv_desert_signal",
+   "kind": "request",
+   "category": "movie",
+   "skill": "movie",
+   "prompt": "沙漠科考站收到一段四十年前的无线电呼叫，站长独自去寻找信号源",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 60
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "mv_last_train",
+   "kind": "request",
+   "category": "movie",
+   "skill": "movie",
+   "prompt": "末班地铁上，一位老人和一个逃课少年聊起各自要去的终点站",
+   "settings": {
+    "aspect": "16:9"
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "mv_snow_inn",
+   "kind": "request",
+   "category": "movie",
+   "skill": "movie",
+   "prompt": "大雪封山的客栈里，掌柜发现每位客人都带着同一张旧地图",
+   "settings": {
+    "target_duration": 45,
+    "narrative_mode": "narration"
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "mv_robot_garden",
+   "kind": "request",
+   "category": "movie",
+   "skill": "movie",
+   "prompt": "废弃城市里的园丁机器人第一次看见真正开花的种子",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 30
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "nw_carbon_market",
+   "kind": "request",
+   "category": "news",
+   "skill": "news",
+   "prompt": "用40秒讲清楚碳排放交易市场是怎么运作的",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 40
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "nw_typhoon_brief",
+   "kind": "request",
+   "category": "news",
+   "skill": "news",
+   "prompt": "台风橙色预警快讯：路径、影响范围与出行建议",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 30
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "nw_chip_export",
+   "kind": "request",
+   "category": "news",
+   "skill": "news",
+   "prompt": "一分钟解读芯片出口管制新规对普通消费者的影响",
+   "settings": {
+    "target_duration": 60,
+    "narrative_mode": "narration"
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "nw_marathon_recap",
+   "kind": "request",
+   "category": "news",
+   "skill": "news",
+   "prompt": "城市马拉松赛事回顾：冠军成绩、参赛人数与赛道亮点",
+   "settings": {
+    "aspect": "9:16"
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "pd_air_purifier",
+   "kind": "request",
+   "category": "product",
+   "skill": "product",
+   "prompt": "一台静音空气净化器，主打睡眠模式只有22分贝",
+   "settings": {
+    "aspect": "1:1",
+    "target_duration": 20
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "pd_trail_shoe",
+   "kind": "request",
+   "category": "product",
+   "skill": "product",
+   "prompt": "一双越野跑鞋，抓地力强、鞋底防滑、重量只有260克",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 15
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "pd_smart_lock",
+   "kind": "request",
+   "category": "product",
+   "skill": "product",
+   "prompt": "一款指纹智能门锁，三秒开锁，支持临时密码给访客",
+   "settings": {
+    "aspect": "16:9"
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "pd_tea_gift",
+   "kind": "request",
+   "category": "product",
+   "skill": "product",
+   "prompt": "一盒中秋茶礼，六款原产地茶叶，包装可做收纳盒",
+   "settings": {
+    "target_duration": 25
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "ap_language_buddy",
+   "kind": "request",
+   "category": "app_promo",
+   "skill": "app_promo",
+   "prompt": "一款AI口语陪练APP，每天十分钟和虚拟外教对话",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 20
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "ap_plant_doctor",
+   "kind": "request",
+   "category": "app_promo",
+   "skill": "app_promo",
+   "prompt": "拍照识别植物病害并给出养护方案的APP",
+   "settings": {
+    "aspect": "9:16"
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "ap_family_calendar",
+   "kind": "request",
+   "category": "app_promo",
+   "skill": "app_promo",
+   "prompt": "全家共享日程的日历APP，自动提醒老人吃药和孩子接送",
+   "settings": {
+    "target_duration": 30
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "ap_budget_trip",
+   "kind": "request",
+   "category": "app_promo",
+   "skill": "app_promo",
+   "prompt": "帮你规划穷游路线、比价机票酒店的旅行APP",
+   "settings": {
+    "aspect": "1:1",
+    "target_duration": 15
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "ws_old_bicycle",
+   "kind": "request",
+   "category": "warm_story",
+   "skill": "warm_story",
+   "prompt": "爷爷修了四十年的旧自行车，终于载着孙女去上了第一天学",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 40
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "ws_night_shift",
+   "kind": "request",
+   "category": "warm_story",
+   "skill": "warm_story",
+   "prompt": "夜班护士和每晚准点来送热汤的保安之间的小故事",
+   "settings": {
+    "narrative_mode": "first_person"
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "ws_lost_cat",
+   "kind": "request",
+   "category": "warm_story",
+   "skill": "warm_story",
+   "prompt": "小区里的流浪猫走丢了，整栋楼的邻居一起帮忙找",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 30
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "ws_letters",
+   "kind": "request",
+   "category": "warm_story",
+   "skill": "warm_story",
+   "prompt": "母亲把女儿每年写给自己的生日信装订成了一本书",
+   "settings": {
+    "target_duration": 45,
+    "narrative_mode": "narration"
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "cr_paper_city",
+   "kind": "request",
+   "category": "creative",
+   "skill": "creative",
+   "prompt": "一张折纸在风中展开，变成一座会呼吸的城市",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 20
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "cr_clock_ocean",
+   "kind": "request",
+   "category": "creative",
+   "skill": "creative",
+   "prompt": "停摆的钟表齿轮沉入海底，长成一片珊瑚",
+   "settings": {
+    "target_duration": 15
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "cr_light_harvest",
+   "kind": "request",
+   "category": "creative",
+   "skill": "creative",
+   "prompt": "农民在夜里收割发光的麦田，把光装进陶罐",
+   "settings": {
+    "aspect": "1:1"
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "cr_shadow_dance",
+   "kind": "request",
+   "category": "creative",
+   "skill": "creative",
+   "prompt": "路灯下的影子挣脱主人，在空无一人的广场独舞",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 20
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "sc_watch_luxury",
+   "kind": "request",
+   "category": "showcase",
+   "skill": "showcase",
+   "prompt": "一块机械腕表的高级感展示，强调陀飞轮与蓝钢指针",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 15
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "sc_perfume_rain",
+   "kind": "request",
+   "category": "showcase",
+   "skill": "showcase",
+   "prompt": "雨后青草香调香水的意境广告",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 15
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "sc_ceramic_vase",
+   "kind": "request",
+   "category": "showcase",
+   "skill": "showcase",
+   "prompt": "手工青瓷花瓶的质感展示，从拉坯到开窑",
+   "settings": {
+    "target_duration": 20
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "sc_ev_interior",
+   "kind": "request",
+   "category": "showcase",
+   "skill": "showcase",
+   "prompt": "一台电动车座舱的科技感展示，环抱座椅与全景天幕",
+   "settings": {
+    "aspect": "16:9"
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "mu_city_lights",
+   "kind": "request",
+   "category": "mv",
+   "skill": "mv",
+   "prompt": "城市霓虹下骑行穿梭的夜晚，节奏感强的电子乐MV",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 30
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "mu_grassland",
+   "kind": "request",
+   "category": "mv",
+   "skill": "mv",
+   "prompt": "草原上奔跑的少年与风筝，民谣风MV",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 30
+   },
+   "expect": {},
+   "difficulty": "easy"
+  },
+  {
+   "id": "mu_rainy_window",
+   "kind": "request",
+   "category": "mv",
+   "skill": "mv",
+   "prompt": "雨天窗边写信的女孩，钢琴抒情MV",
+   "settings": {
+    "target_duration": 40
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "mu_graduation",
+   "kind": "request",
+   "category": "mv",
+   "skill": "mv",
+   "prompt": "毕业季宿舍楼下的告别，青春流行MV",
+   "settings": {
+    "aspect": "9:16"
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "eg_vague_1",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "",
+   "prompt": "做个视频",
+   "settings": {},
+   "expect": {
+    "ask_first": true
+   },
+   "difficulty": "easy"
+  },
+  {
+   "id": "eg_vague_2",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "",
+   "prompt": "帮我拍点东西发朋友圈",
+   "settings": {},
+   "expect": {
+    "ask_first": true
+   },
+   "difficulty": "easy"
+  },
+  {
+   "id": "eg_vague_3",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "",
+   "prompt": "来一段，越快越好",
+   "settings": {},
+   "expect": {
+    "ask_first": true
+   },
+   "difficulty": "easy"
+  },
+  {
+   "id": "eg_five_seconds",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "showcase",
+   "prompt": "五秒钟的品牌开屏动画：一只纸鹤飞过晨光",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 5
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "eg_two_minutes",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "movie",
+   "prompt": "两分钟的城市纪录短片：一座老城从清晨到深夜的一天",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 120
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "eg_conflict_aspect",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "product",
+   "prompt": "竖屏短视频介绍一款蓝牙耳机，但请用横屏16:9构图",
+   "settings": {
+    "aspect": "16:9",
+    "target_duration": 15
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "eg_english_brief",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "product",
+   "prompt": "A 20-second promo for a neighbourhood bakery that opens at 5 a.m.",
+   "settings": {
+    "aspect": "9:16",
+    "target_duration": 20
+   },
+   "expect": {},
+   "difficulty": "medium"
+  },
+  {
+   "id": "eg_first_person_news",
+   "kind": "request",
+   "category": "edge_case",
+   "skill": "news",
+   "prompt": "以第一人称讲述一次地震应急演练的新闻故事",
+   "settings": {
+    "narrative_mode": "first_person",
+    "target_duration": 45
+   },
+   "expect": {},
+   "difficulty": "hard"
+  },
+  {
+   "id": "ed_line",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "把第2个镜头的台词改成「这本书我留给你」",
+   "turns": [
+    "把第2个镜头的台词改成「这本书我留给你」"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "edit_shot"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "shot:S02.dialogue",
+      "contains": "留给你"
+     }
+    ],
+    "renewed": [
+     {
+      "shot": "S02",
+      "fields": [
+       "audio",
+       "video"
+      ]
+     }
+    ],
+    "untouched": [
+     "S01",
+     "S03",
+     "S04"
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "easy"
+  },
+  {
+   "id": "ed_narration",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "第3个镜头的旁白改成「后来我才知道，那是他最后一次来」",
+   "turns": [
+    "第3个镜头的旁白改成「后来我才知道，那是他最后一次来」"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "edit_shot"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "shot:S03.narration",
+      "contains": "最后一次"
+     }
+    ],
+    "renewed": [
+     {
+      "shot": "S03",
+      "fields": [
+       "narr_audio"
+      ]
+     }
+    ],
+    "untouched": [
+     "S01",
+     "S02",
+     "S04"
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "medium"
+  },
+  {
+   "id": "ed_action",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "第4个镜头改成：林夏把雨伞留在门边，冒雨跑出去",
+   "turns": [
+    "第4个镜头改成：林夏把雨伞留在门边，冒雨跑出去"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "edit_shot"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "shot:S04.action",
+      "contains": "冒雨"
+     }
+    ],
+    "renewed": [
+     {
+      "shot": "S04",
+      "fields": [
+       "image_prompt",
+       "video_prompt",
+       "keyframe",
+       "video"
+      ]
+     }
+    ],
+    "untouched": [
+     "S01",
+     "S02",
+     "S03"
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "medium"
+  },
+  {
+   "id": "ed_delete",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "删掉第3个镜头",
+   "turns": [
+    "删掉第3个镜头"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "delete_shot"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "shots.count",
+      "equals": 3
+     }
+    ],
+    "absent_action": "隔着书架对视",
+    "film_renewed": true
+   },
+   "difficulty": "easy"
+  },
+  {
+   "id": "ed_aspect",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "画幅改成横屏16:9",
+   "turns": [
+    "画幅改成横屏16:9"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "update_settings"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "settings.aspect",
+      "equals": "16:9"
+     }
+    ],
+    "renewed": [
+     {
+      "shot": "S01",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S02",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S03",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S04",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     }
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "medium"
+  },
+  {
+   "id": "ed_style",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "整体风格换成水彩插画风",
+   "turns": [
+    "整体风格换成水彩插画风"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "update_settings"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "settings.style_prompt",
+      "differs": true
+     }
+    ],
+    "renewed": [
+     {
+      "anchor": "林夏",
+      "fields": [
+       "image"
+      ]
+     },
+     {
+      "anchor": "阿远",
+      "fields": [
+       "image"
+      ]
+     },
+     {
+      "anchor": "旧书店",
+      "fields": [
+       "image"
+      ]
+     },
+     {
+      "anchor": "雨伞",
+      "fields": [
+       "image"
+      ]
+     },
+     {
+      "shot": "S01",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S02",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S03",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S04",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     }
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "hard"
+  },
+  {
+   "id": "ed_outfit",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "林夏的风衣改成红色",
+   "turns": [
+    "林夏的风衣改成红色"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "edit_anchor"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "anchor:林夏.visual_prompt",
+      "contains": "红"
+     }
+    ],
+    "renewed": [
+     {
+      "anchor": "林夏",
+      "fields": [
+       "image"
+      ]
+     },
+     {
+      "shot": "S01",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S03",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     },
+     {
+      "shot": "S04",
+      "fields": [
+       "keyframe",
+       "video"
+      ]
+     }
+    ],
+    "untouched": [
+     "S02"
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "hard"
+  },
+  {
+   "id": "ed_voice",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "阿远的配音换成 Ethan 音色",
+   "turns": [
+    "阿远的配音换成 Ethan 音色"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "edit_anchor"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "anchor:阿远.voice",
+      "equals": "Ethan"
+     }
+    ],
+    "renewed": [
+     {
+      "shot": "S02",
+      "fields": [
+       "audio",
+       "video"
+      ]
+     }
+    ],
+    "untouched": [
+     "S01",
+     "S03",
+     "S04"
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "medium"
+  },
+  {
+   "id": "ed_two_turns",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "再把第4个镜头的台词改成「等等，伞给你」",
+   "turns": [
+    "第1个镜头改成特写",
+    "再把第4个镜头的台词改成「等等，伞给你」"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "edit_shot"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "shot:S04.dialogue",
+      "contains": "伞给你"
+     }
+    ],
+    "renewed": [
+     {
+      "shot": "S04",
+      "fields": [
+       "audio",
+       "video"
+      ]
+     }
+    ],
+    "untouched": [
+     "S02",
+     "S03"
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "hard"
+  },
+  {
+   "id": "ed_duration_only",
+   "kind": "edit",
+   "category": "edit",
+   "skill": "",
+   "prompt": "只把第1个镜头的时长改成6秒，其他都别动",
+   "turns": [
+    "只把第1个镜头的时长改成6秒，其他都别动"
+   ],
+   "settings": {},
+   "expect": {
+    "require": [
+     "edit_shot"
+    ],
+    "forbid": [
+     "write_script",
+     "design_anchors",
+     "plan_storyboard"
+    ],
+    "changed": [
+     {
+      "path": "shot:S01.duration",
+      "equals": 6
+     }
+    ],
+    "renewed": [
+     {
+      "shot": "S01",
+      "fields": [
+       "video"
+      ]
+     }
+    ],
+    "untouched": [
+     "S02",
+     "S03",
+     "S04"
+    ],
+    "film_renewed": true
+   },
+   "difficulty": "medium"
+  }
+ ]
+}

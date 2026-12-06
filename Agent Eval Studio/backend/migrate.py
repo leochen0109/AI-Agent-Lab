@@ -102,22 +102,48 @@ def upgrade(engine: Engine) -> dict:
     return done
 
 
-def add_v3_columns(engine: Engine) -> list[str]:
+def column_ddl(dialect, table: str, column: str, default: str) -> str:
+    """Portable ADD COLUMN (spec v4 R3). The type is compiled for the dialect; JSON defaults are cast on PostgreSQL."""
+    from . import models  # noqa: F401  (registers the tables)
     from .core.db import Base
+    ddl = Base.metadata.tables[table].c[column].type.compile(dialect=dialect)
+    lit = f"{default}::json" if dialect.name == "postgresql" and ddl.upper() == "JSON" else default
+    return f"ALTER TABLE {table} ADD COLUMN {column} {ddl} NOT NULL DEFAULT {lit}"
+
+
+def index_ddl(table: str, column: str) -> str | None:
+    """Indexes the models declare on v3 columns. create_all only makes them on new tables, so an upgraded database
+    gets them here. IF NOT EXISTS works on SQLite and PostgreSQL (>= 9.5) and keeps the step idempotent."""
+    from . import models  # noqa: F401
+    from .core.db import Base
+    if not Base.metadata.tables[table].c[column].index:
+        return None
+    return f"CREATE INDEX IF NOT EXISTS ix_{table}_{column} ON {table} ({column})"
+
+
+def json_param(dialect, name: str) -> str:
+    """A bound JSON value in raw SQL: PostgreSQL needs an explicit cast from text; SQLite must not get one (CAST AS
+    JSON has numeric affinity there and would turn the text into 0)."""
+    return f"CAST(:{name} AS JSON)" if dialect.name == "postgresql" else f":{name}"
+
+
+def v3_statements(dialect, missing: list[tuple[str, str, str]]) -> list[str]:
+    out = [column_ddl(dialect, t, c, d) for t, c, d in missing]
+    out += [x for x in (index_ddl(t, c) for t, c, _ in V3_COLUMNS) if x]
+    return out
+
+
+def add_v3_columns(engine: Engine) -> list[str]:
     insp = inspect(engine)
-    added = []
+    tables = set(insp.get_table_names())
+    missing = [(t, c, d) for t, c, d in V3_COLUMNS
+               if t in tables and c not in {col["name"] for col in insp.get_columns(t)}]
     with engine.begin() as c:
-        for table, column, default in V3_COLUMNS:
-            if table not in insp.get_table_names():
+        for stmt in v3_statements(engine.dialect, missing):
+            if stmt.startswith("CREATE INDEX") and stmt.split(" ON ")[1].split(" ")[0] not in tables:
                 continue
-            if column in {col["name"] for col in insp.get_columns(table)}:
-                continue
-            col = Base.metadata.tables[table].c[column]
-            ddl = col.type.compile(dialect=engine.dialect)
-            lit = f"{default}::json" if engine.dialect.name == "postgresql" and ddl.upper() == "JSON" else default
-            c.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl} NOT NULL DEFAULT {lit}"))
-            added.append(f"{table}.{column}")
-    return added
+            c.execute(text(stmt))
+    return [f"{t}.{c}" for t, c, _ in missing]
 
 
 def _json(v):
@@ -183,7 +209,7 @@ def upgrade_v3(engine: Engine) -> dict:
         for aid, results, sv in rows:
             if _json(sv):
                 continue
-            c.execute(text("UPDATE annotations SET stage_verdicts = :v WHERE id = :i"),
+            c.execute(text(f"UPDATE annotations SET stage_verdicts = {json_param(engine.dialect, 'v')} WHERE id = :i"),
                       {"v": json.dumps(stage_verdicts_of(_json(results) or []), ensure_ascii=False), "i": aid})
             k += 1
         n["annotations"] = k

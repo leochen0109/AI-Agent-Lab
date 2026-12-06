@@ -94,7 +94,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
             <span className="ml-auto faint">{m ? tr(m.llm_available ? "on" : m.offline ? "offline" : "no key") : "…"}</span>
           </div>
           <div className="flex items-center justify-between pt-1">
-            <span className="faint mono text-[11px]">{m?.database ?? ""} · {m?.versions?.SCORING_VERSION ?? ""}</span>
+            <span className="faint mono text-[11px]">{m?.platform_version ? `v${m.platform_version}` : ""} · {m?.database ?? ""}</span>
             <span className="flex items-center gap-1">
               <button className="btn btn-sm btn-ghost" onClick={() => setLang(lang === "zh" ? "en" : "zh")} title={tr("Language")} aria-label={tr("Language")}>
                 {lang === "zh" ? "EN" : "中文"}

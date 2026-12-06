@@ -73,7 +73,10 @@ def seed(force: bool = False, benchmarks: bool = True) -> dict:
     init_db()
     with session() as s:
         if s.scalar(select(Dataset).limit(1)) and not force:
-            log("already seeded (use --reset to rebuild)")
+            # an install seeded before v4 still gets the release benchmark (idempotent, adds nothing twice)
+            from .services import release
+            rel = release.import_release(s)
+            log(f"already seeded (use --reset to rebuild); release dataset {rel['tasks']} tasks, {rel['created']} new")
             return {"skipped": True}
         taxonomy.seed(s)
         execution.seed_agents(s)
@@ -158,6 +161,12 @@ def seed(force: bool = False, benchmarks: bool = True) -> dict:
         for r in analysis.suggest(s, out["runs"]["av_code_v1"])[:1]:
             r.status = "accepted"
             analysis.verify(s, r, out["runs"]["av_code_v2"], "seed-reviewer")
+
+    # spec v4 R2: the release-tier Video Agent benchmark (no runs: its hidden split waits for human-reviewed references)
+    from .services import release
+    with session() as s:
+        rel = release.import_release(s)
+    log(f"release dataset: {rel['tasks']} tasks, splits {rel['splits']}, hidden gate ok={rel['hidden_gate']['ok']}")
     log(f"done in {time.time() - t0:.1f}s")
     return out
 

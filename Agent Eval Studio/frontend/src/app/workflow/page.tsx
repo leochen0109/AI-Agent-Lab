@@ -38,9 +38,13 @@ export default function WorkflowPage() {
               ["Fixtures found", s.fixtures_found ? tr("yes") : tr("no: set LDPS_VIDEO_AGENT_DIR")],
               ["Dataset", s.dataset ? <Link key="d" className="hover:underline" href="/datasets/">{`v${s.dataset.version} · ${s.dataset.samples} ${tr("samples")} · ${tr(s.dataset.status)}`}</Link> : tr("not imported yet")]]} />
           </Card>
-          <Card title={tr("Live runs and text judge")} sub={tr("Live runs need the agent in mock-media mode; they and the text judge call a paid language model.")}>
+          <Card title={tr("Live runs and text judge")} sub={tr("Live runs always use mock media (globally, or per project when the agent supports it); they and the text judge call a paid language model.")}>
             <KV rows={[["Video agent", s.live.ok ? `${tr("reachable")} · ${tr("media")} ${s.live.media_mode} · ${s.live.version_tag}` : tr("not reachable")],
-              ["Live workflow runs", s.live.runnable ? tr("possible (agent WF-LIVE)") : tr("not possible: the agent must be running with mock media")],
+              ["Live workflow runs", s.live.runnable ? tr("possible (agent WF-LIVE)") : tr(s.live.ok ? "not possible: the agent is in real media mode and cannot mock media per project" : "not possible: the agent is not reachable")],
+              ["Media for live runs", <span key="m" data-testid="live-media-scope">{s.live.media_scope === "project"
+                ? <span className="pill" style={{ color: "var(--good)", background: "var(--good-soft)" }} title={tr("Each WF-LIVE project is created with media_mode=mock; the agent's global setting stays real and is never changed. The run stops if the project does not report mock.")}>
+                    {tr("project-level mock (global: {g})", { g: s.live.media_mode })}</span>
+                : s.live.media_scope === "global" ? tr("global mock") : <span className="faint">–</span>}</span>],
               ["Text judge", `${s.text_judge.model} · ${s.text_judge.available ? tr("key found") : tr("no key / offline")}`],
               ["Judge version", <span key="v" className="mono text-[12px]">{s.text_judge.version}</span>]]} />
           </Card>

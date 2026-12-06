@@ -307,13 +307,19 @@ def plan_storyboard(project: dict, instruction: str = "") -> dict:
 PROMPT_SYS = """你是「万镜」视频创作团队的提示词工程师 Agent，负责把分镜翻译成图像/视频模型最容易理解的提示词。
 对每个镜头输出：
 - image_prompt：首帧画面的中文提示词（80-160字），画的是 start_state（动作开始之前），不要画出动作的结果。
+  首帧是一张静止图：只写 start_state 那一刻的样子，不写 end_state 才有的东西（如 start_state 平静时不写微笑），
+  不写「逐渐」「愈发」「由…变为…」这类过程词，过程只写进 video_prompt。
   结构：景别+角度 → 主体（用【锚点名】逐字指代角色/场景/道具，并点出其最关键的1-2个外观特征）→ 姿态与表情 → 环境与光线 → 构图。
   本镜头 characters 里的每个角色都必须出现；不要提及本镜头 characters/scene/props 以外的锚点。
+  characters 为空的镜头（空镜、转场、黑场）画面里不能有任何角色锚点。
   不要写画风（会统一追加），不要让画面出现字幕或文字（除非剧情要求的招牌等）。
   涉及手握道具、推门、涉水、火焰等物理交互时，明确写出自然接触位置与重心关系，避免悬浮与穿模。
 - video_prompt：图生视频的运动提示词（40-90字），只描述从首帧开始这几秒内发生的变化：人物动作、表情变化、环境动态、镜头运动。
   动作幅度符合真实物理惯性，不引入新人物，不改变场景；仅当说话人面部清晰可见（近景/特写/中景正面或侧面）且有台词时，
   写「【角色名】开口说话，口型与神态自然」，远景或背影镜头不要强求张嘴特写。
+  只拍手部或物件的特写/大特写（画面里没有脸）时，不写开口说话、口型、神态、表情，台词按画外音处理。
+  video_prompt 必须执行本镜头的 action，并把画面带到 end_state：action 或 end_state 里有移动、下坠、晕染、
+  标题/字幕/Logo 出现等变化时，要写出这个变化，不能写「保持绝对静止」「无实际位移」「无其他动态元素」。
 - end_image_prompt：仅当分镜的 state_changes 非空时填写，描述 end_state 的尾帧画面（机位、景别、构图与首帧一致，
   只改变发生变化的部分）；否则填空字符串。
 - start_state / end_state / state_changes：分镜里缺少时由你补写；已有的原样返回。
@@ -347,8 +353,10 @@ def _merged(shot: dict, pr: dict) -> dict:
 
 
 def _add_mentioned(anchors: list[dict], shot: dict, pr: dict) -> list[str]:
-    """A prompt that still names a character or prop the shot does not list (after the repair call)
-    is fixed here: the prompt is what gets drawn, so the shot takes that anchor as a reference."""
+    """A prompt that still names a prop the shot does not list (after the repair call) is fixed here:
+    the prompt is what gets drawn, so the shot takes that prop as a reference. A character is never
+    added this way (V4.0 final polish): who is in a shot is the director's call, so a character the
+    shot does not list stays a rule failure, is sent back once and is shown to the user."""
     kinds = {a.get("name"): a.get("type") for a in anchors}
     have = {validate.base_name(x) for x in [shot.get("scene"), shot.get("speaker"), *(shot.get("characters") or []),
                                             *(shot.get("props") or [])] if x}
@@ -356,9 +364,7 @@ def _add_mentioned(anchors: list[dict], shot: dict, pr: dict) -> list[str]:
     for label in ("image_prompt", "video_prompt", "end_image_prompt"):
         for m in validate._MENTION.findall(pr.get(label) or ""):
             if m in kinds and validate.base_name(m) not in have:
-                if kinds[m] == "character":
-                    chars.append(m)
-                elif kinds[m] == "prop":
+                if kinds[m] == "prop":
                     props.append(m)
                 else:
                     continue

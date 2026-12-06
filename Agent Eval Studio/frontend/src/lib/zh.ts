@@ -842,6 +842,14 @@ export const ZH: Record<string, string> = {
   "Test Writing": "编写测试",
   "Coding": "编码",
   "Bug fix": "缺陷修复",
+  // spec v4
+  "Live runs always use mock media (globally, or per project when the agent supports it); they and the text judge call a paid language model.": "实时运行始终使用模拟媒体（全局模拟，或在 Agent 支持时按项目模拟）；实时运行和文本评审器都会调用付费语言模型。",
+  "not possible: the agent is in real media mode and cannot mock media per project": "不可运行：Agent 处于真实媒体模式，且不支持按项目模拟媒体",
+  "not possible: the agent is not reachable": "不可运行：无法连接 Agent",
+  "Media for live runs": "实时运行的媒体",
+  "Each WF-LIVE project is created with media_mode=mock; the agent's global setting stays real and is never changed. The run stops if the project does not report mock.": "每个 WF-LIVE 项目创建时都带 media_mode=mock；Agent 的全局设置保持真实且不会被修改。若项目未报告 mock，运行立即停止。",
+  "project-level mock (global: {g})": "项目级模拟（全局：{g}）",
+  "global mock": "全局模拟",
 };
 
 // Chinese text produced by backend templates -> English (applied in English mode, in order)

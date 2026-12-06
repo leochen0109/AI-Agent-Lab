@@ -121,4 +121,20 @@ Not covered by I3: LLM calls from a UI button outside an agent turn that are not
 
 ## 9. Spot review verdict (Leo)
 
-Pending.
+24 of 30 acceptable on `v4_release` (target 26 of 30): not met. Rejected: `short_drama S09`, `short_drama S16`, `movie S10`, `news S01`, `creative S01`, `creative S05`. Per-shot verdicts are in `reports/V4/spot_review.md`. The fixes are in section 10; they have not been re-reviewed by Leo.
+
+## 10. V4.0 final polish (offline, no paid calls)
+
+Three fixes for the defect classes behind the six rejected shots (`app/validate.py`, `app/agents/crew.py`):
+
+| Fix | Shots | Change |
+| :--- | :--- | :--- |
+| 1. Character outside the shot | short_drama S16 | A `【角色】` in any prompt that the shot's `characters` does not list is a hard rule failure (`prompt_ref_outside`, message names the shot's characters or "无" and asks to delete the mention). It goes through the one repair call and, if still there, blocks paid steps until the user accepts it. The automatic fix from the previous round now adds only props, never characters. Prompt rule added: a shot with no characters has no character anchor in its picture |
+| 2. Lip-sync in a hands or object close-up | short_drama S09 | Prompt rule: a 特写/大特写 that shows only hands or objects writes no speaking, mouth shape, demeanour or expression; the line is a voice-over. Check `prompt_lipsync_no_face`: 特写/大特写, hands or a prop without a face in the first frame, and speaking or expression words in `video_prompt` |
+| 3. Start state and change discipline | movie S10, creative S05, news S01, creative S01 | Prompt rules: the first frame is a still of `start_state` only, with no end-state outcome and no 逐渐/愈发/由…变为… wording; `video_prompt` must carry out the action and reach `end_state` and must not say the subject stays absolutely still when it moves or something appears. Checks: `prompt_first_frame_motion` (process words in `image_prompt`), `prompt_first_frame_result` (a smile or tears in the first frame that only the end state has; "保持微笑" is exempt), `prompt_video_static` (the subject is said not to move while the end state or action has movement; the camera standing still is allowed), `prompt_overlay_missing` (the end state adds a title, subtitle or logo and `video_prompt` never mentions it) |
+
+Replay on the stored reports (rules only, no model calls): in Leo's 30-shot sample the new checks flag exactly the 6 rejected shots and none of the 24 accepted ones (this is now a unit test). Across all shots they flag 12 of 123 in `v4_release`, 13 of 114 in `v4_final2` and 9 of 92 in `v4_targeted3`. The extra flags outside the sample are mostly first frames that already show the end-state smile or tears, plus one more lip-sync shot on a hand holding a bottle (`mv S12`); these were read and look like real defects of the same kinds, but Leo has not reviewed them. Each flagged shot costs one extra prompt call in a real run.
+
+Tests: 153 passed (145 before, 8 new in `tests/test_v4_text_stages.py`: one per rejected shot, one for valid shots that must not be flagged, one replay of the full sample; the old auto-add test now checks that characters are not added). `scan_secrets`: 0 findings. Both run on a sandbox copy of the folder because the Windows job runner is not available.
+
+Not verified: whether the agents follow the new rules with the real model. That needs a new evaluation run (real LLM, mock media, about ¥2 to ¥3 of tokens, about 16 minutes) and a new spot review. Not changed: the pipeline still decides lip-sync driving from shot size and dialogue, so a hands-only close-up with a line could still be sent with driving audio at render time.

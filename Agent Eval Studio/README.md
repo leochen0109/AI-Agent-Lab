@@ -7,8 +7,20 @@ requirements into structured, versioned evaluation tasks, run them through agent
 result against a weighted rubric, route uncertain cases to human review, and compare versions on a frozen
 benchmark so you know whether a change actually helped, what broke, and what to fix next.
 
-Specification: [`docs/V3_Spec.md`](docs/V3_Spec.md) (standalone V3.0 specification), consolidating previous delta specifications
-[`docs/V2.1_Spec.md`](docs/V2.1_Spec.md), [`docs/V2.0_Spec.md`](docs/V2.0_Spec.md), and [`docs/V1.1_Spec.md`](docs/V1.1_Spec.md).
+Version **4.0.0**. Specifications: [`docs/V4_Spec.md`](docs/V4_Spec.md) (V4 integrated release: live WF-LIVE interop,
+release-tier benchmark dataset, deployment portability) on top of [`docs/V3_Spec.md`](docs/V3_Spec.md) (the complete
+architecture: eight-stage pipeline, Domain Packs, workflow-only evaluation boundary). Earlier delta specifications
+([`V2.1`](docs/V2.1_Spec.md), [`V2.0`](docs/V2.0_Spec.md), [`V1.1`](docs/V1.1_Spec.md)) are kept for history.
+Implementation notes: [`docs/V3_Implementation_Notes.md`](docs/V3_Implementation_Notes.md).
+
+What V4 adds (all offline, $0):
+- WF-LIVE is offered whenever media will be mock: globally, or per project when the video agent supports it (contract I2).
+  The adapter still refuses any run without mock media and checks the created project before the first turn.
+- `Video Agent Workflow Release v1`: 54 distinct workflow requirements (9 skills x 4, 8 edge cases, 10 multi-turn edits),
+  release tier, split-v2 with 12 hidden samples. Seeded automatically; `POST /api/domains/video_agent/release-dataset/import`
+  re-imports it idempotently. Freezing it still needs human-reviewed references for every hidden sample.
+- `GET /api/meta` reports `platform_version: 4.0.0`; every rule, rubric, scoring and split identifier is unchanged, so old
+  databases, annotations and caches stay comparable. Migration DDL is portable between SQLite and PostgreSQL.
 The v2.1 code is implemented and tested (see "Workflow evaluation" below); its decisions in §8 are not confirmed yet.
 The v2 code (defects F1 to F7, items U1 to U11, design decisions §4) is implemented and covered by automated tests.
 The real-use evidence in §6.2 (V1 to V6) is a separate matter: see [`docs/v2_evidence.md`](docs/v2_evidence.md) and, for v2.1,
@@ -176,7 +188,7 @@ backend/
 frontend/                Next.js 16 + React 19 + TypeScript + Tailwind 4 + ECharts (static export → web/)
 web/                     prebuilt UI
 tests/                   unit / integration / e2e (Playwright)
-docs/                    V3_Spec.md, legacy specs (v1.1/v2.0/v2.1), architecture, data model, workflow, demo script, evidence
+docs/                    V4_Spec.md, V3_Spec.md, legacy specs (v1.1/v2.0/v2.1), implementation notes, architecture, data model, workflow, demo script, evidence
 data/                    SQLite DB and artifacts (created at runtime, git-ignored)
 ```
 
@@ -201,6 +213,8 @@ See [`.env.example`](.env.example) (repeat count, cost cap, hidden-set minimum, 
   judge. Visual criteria on real videos need the Qwen3-VL judge (DashScope key) or a human reviewer.
 - Mock tasks such as trim / export / understanding are simulated as rendered clips; only the real agent produces real
   edits.
-- The PostgreSQL path is wired (SQLAlchemy + docker-compose) but the automated tests run on SQLite.
+- The PostgreSQL path is wired (SQLAlchemy + docker-compose). Automated tests run on SQLite; the migration DDL and the whole
+  schema are also compiled for PostgreSQL offline (`tests/unit/test_v4_migration_portability.py`), but no live PostgreSQL
+  run is part of the test suite yet.
 - Cost figures are estimates (`LDPS_REAL_COST_PER_S_USD`, taken from one imported film).
 - Benchmark filters by category, difficulty and source apply to the per-task comparison, not to the summary cards.
