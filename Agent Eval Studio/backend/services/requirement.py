@@ -410,7 +410,71 @@ def confirm(s: Session, req: Requirement, variants: bool = True, edge_cases: boo
         raise StateError(f"only a draft can be confirmed (this requirement is {req.status})")
     req.status = "confirmed"
     req.provenance = {**(req.provenance or {}), "confirmed_at": time.time()}
+    if (req.parsed or {}).get("task_kind") == "multi_turn_edit":
+        return [conversation_task(s, req)]
     return generate_tasks(s, req, variants, edge_cases)
+
+
+# ------------------------------------------------------------------ spec v3: multi-turn edit requirements
+CONVERSATION_KEYS = ("turns", "base_state_ref", "expected_tools", "expected_stale", "untouched", "changed",
+                     "film_renewed", "should_ask_clarification")
+
+
+def check_conversation(conv: dict) -> dict:
+    if not isinstance(conv, dict):
+        raise ValueError("conversation must be an object")
+    conv = {k: conv[k] for k in CONVERSATION_KEYS if k in conv}
+    turns = [str(x).strip() for x in conv.get("turns") or [] if str(x).strip()]
+    if not turns:
+        raise ValueError("a multi-turn edit needs at least one turn")
+    conv["turns"] = turns
+    tools = conv.get("expected_tools") or {}
+    if not isinstance(tools, dict) or not all(isinstance(tools.get(k, []), list) for k in ("require", "forbid")):
+        raise ValueError("expected_tools must be {require: [...], forbid: [...]}")
+    for item in conv.get("expected_stale") or []:
+        if not isinstance(item, dict) or not (("shot" in item) ^ ("anchor" in item)) or not isinstance(item.get("fields"), list):
+            raise ValueError("each expected_stale item is {shot|anchor, fields: [...]}")
+    from .workflow import resolve_base
+    resolve_base(conv.get("base_state_ref", "fixture:edits.base"))
+    return conv
+
+
+def create_conversation(s: Session, title: str, conv: dict, source: str = "expert", draft: bool = True) -> Requirement:
+    conv = check_conversation(conv)
+    text = (title or "").strip() or conv["turns"][-1]
+    r = Requirement(id=new_id("req"), text=text, language="zh" if re.search(r"[一-鿿]", text) else "en", source=source,
+                    origin={"real": "real", "synthetic": "synthetic", "edge_case": "edge_case"}.get(source, "expert"),
+                    intent=f"multi-turn edit: {len(conv['turns'])} turn(s)", scenario="edit",
+                    parsed={"task_kind": "multi_turn_edit", "conversation": conv}, missing_info=[], ambiguities=[],
+                    parser="manual", parser_version="conversation-v1", provenance={"entered_in": "requirements page"},
+                    status="draft" if draft else "published", domain_id="video_agent")
+    s.add(r)
+    s.flush()
+    return r
+
+
+def edit_conversation(s: Session, req: Requirement, conv: dict, title: str | None = None) -> Requirement:
+    if req.status != "draft":
+        raise StateError(f"only a draft can be edited (this requirement is {req.status})")
+    if (req.parsed or {}).get("task_kind") != "multi_turn_edit":
+        raise ValueError("not a multi-turn edit requirement")
+    req.parsed = {**req.parsed, "conversation": check_conversation(conv)}
+    if title and title.strip():
+        req.text = title.strip()
+    req.intent = f"multi-turn edit: {len(req.parsed['conversation']['turns'])} turn(s)"
+    req.provenance = {**(req.provenance or {}), "edited": sorted(set((req.provenance or {}).get("edited", [])) | {"conversation"})}
+    s.flush()
+    return req
+
+
+def conversation_task(s: Session, req: Requirement) -> Task:
+    from . import workflow
+    spec = workflow.conversation_spec(req.parsed["conversation"], req.id)
+    t = workflow._make_task(s, spec, "requirements page", req=req, source=req.source)
+    t.status = "published" if req.status == "published" else "draft"
+    t.title = f"[编辑] {req.text[:60]}"
+    s.flush()
+    return t
 
 
 def publish(s: Session, req: Requirement) -> Requirement:

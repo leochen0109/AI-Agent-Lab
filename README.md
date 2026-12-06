@@ -1,0 +1,141 @@
+<div align="center">
+
+# AI Agent Lab
+
+**通用 LLM 数据处理与 Agent 工作流评测平台 × 多 Agent 视频创作实战系统**
+
+围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
+
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+
+[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md) · [万镜 Video Agent](Video%20agent/README.md) · [集成契约](Shared/INTEGRATION_CONTRACT.md) · [项目进度](PROJECT_STATUS.md) · [AI 共享上下文](AI_WORKSPACE_CONTEXT.md)
+
+</div>
+
+---
+
+## 🎯 仓库定位
+
+`AI Agent Lab` 是一个由两个**松耦合、可独立运行**的项目组成的 Monorepo，展示如何为真实世界的多 Agent 应用建立**可追溯、可复现、可持续改进**的数据处理与评测闭环：
+
+| 子项目 | 角色定位 | 核心能力 | 规格文档 |
+|---|---|---|---|
+| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（LDPS V3）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；提供独立规则引擎、可选文本评审、人工 QA、防泄漏隐藏测试集、版本基准对比与回归门禁。 | [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) |
+| **[Video Agent（万镜 Agent 本地版）](Video%20agent/README.md)** | **首个示范被测系统（SUT · V4）** | 对话式多 Agent AI 视频创作系统（制片人 + 编剧 / 主体设计师 / 导演 / 提示词工程师 / 摄影 / 配音 / 剪辑 / 质检），支持 9 大创作技能、主体锚点一致性、逐镜编辑与自动过期传播。 | [V4_Spec.md](Video%20agent/docs/V4_Spec.md) |
+| **[Shared](Shared/INTEGRATION_CONTRACT.md)** | **跨项目集成契约** | 定义 HTTP 实时评测控制面（`/api/meta`、`WF-LIVE`、`I1–I4` 阶段追踪 / 项目级模拟媒体 / Token 统计 / 编辑快照）与只读文件导入规范。 | [INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md) |
+
+---
+
+## 🧭 核心评测理念
+
+> **评测 Agent 的工作流质量（Workflow Quality），而不是底层视频模型的随机抽卡质量。**
+
+- **属于 Agent 核心评测范围**：需求理解（Intake）、任务分类与拆解、剧本生成、主体锚点与状态变体、分镜设计、首帧/视频提示词编写、工具选择与参数校验、多轮编辑与下游过期传播、最终交付装配。
+- **不属于 Agent 核心评测范围**：底层视频/图像模型的随机画质、审美、物理逼真度与口型自然度（视为外部服务）。生成的成片仅作为**非评分的演示产物与执行证据**保留。
+- **被测系统不给自己打分**：Agent Eval Studio 独立实现确定性规则引擎与可选文本语义评审器，不采信被测 Agent 的自评结论。
+
+---
+
+## 🏗️ 整体架构与目录结构
+
+```text
+AI Agent Lab/
+├── README.md                        # 本仓库总览（中文）
+├── AI_WORKSPACE_CONTEXT.md          # 多 AI 协作上下文（分工、评测边界、语言规范）
+├── PROJECT_STATUS.md                # 双项目实时进度与自动化测试看板
+├── Shared/
+│   └── INTEGRATION_CONTRACT.md      # Video Agent ↔ Agent Eval Studio 集成契约（含 I1–I4）
+├── Agent Eval Studio/               # 通用 Agent 评测与持续改进平台（:8790）
+│   ├── AI_CONTEXT.md                # 平台 AI 开发上下文
+│   ├── README.zh-CN.md / README.md  # 平台详细说明
+│   ├── docs/                        # V3_Spec.md 及历史规格（V1.1 / V2.0 / V2.1）、实施记录
+│   ├── backend/                     # FastAPI + SQLAlchemy 2 + Domain Packs + Rules + Text Judge
+│   ├── frontend/                    # Next.js 16 + React 19 + Tailwind 4 + Apache ECharts
+│   ├── web/                         # 预构建静态前端（FastAPI 直接托管，运行时无需 Node）
+│   └── tests/                       # 单元 / 集成 / Playwright E2E（全离线运行）
+└── Video agent/                     # 万镜 Agent 本地版（:8765）
+    ├── AI_CONTEXT.md                # Video Agent AI 开发上下文
+    ├── README.md / README_EN.md     # 视频 Agent 详细说明
+    ├── docs/                        # V4_Spec.md、ARCHITECTURE.md、API.md、界面截图
+    ├── app/                         # FastAPI + 制片人/专家 Agent + 校验/追踪/一致性引擎
+    ├── eval/                        # 10 条需求 + 8 组多轮编辑固定用例
+    ├── reports/V4/                  # V4 基线、迭代评测报告、M4 实测与 30 镜头抽查表
+    └── tests/                       # 离线单测、集成测试与密钥扫描
+```
+
+### Agent Eval Studio 八阶段端到端流水线
+
+```text
+1. Business Requirement Understanding  →  2. Task Taxonomy & Decomposition
+→  3. Acceptance Criteria & Rubric     →  4. Agent Execution & Trajectory Collection
+→  5. Data Annotation & QA             →  6. Evaluation Dataset Construction (dev / val / hidden)
+→  7. Independent Evaluation & Benchmarking  →  8. Improvement & Regression Testing
+```
+
+---
+
+## ✨ 亮点特性
+
+### 1. Agent Eval Studio（LDPS V3）
+- **通用多领域架构（Domain Pack）**：除旗舰 `video_agent` 领域外，已内置 `coding_agent` 完整离线示范（`CODE-V1` vs `CODE-V2` 跑通全部 8 阶段），以及 `cs_agent`、`data_agent` 扩展骨架。
+- **严格来源标注**：所有数据与执行清晰区分 `WORKFLOW`（真实大模型 + 模拟媒体）、`REAL`、`IMPORTED`、`MOCK`、`VERIFIED`，模拟结果永不伪装为真实数据。
+- **阶段级评测与首错归因**：按工作流顺序逐阶段判定通过/失败，自动定位**第一个出错的环节**，并支持按 `(首错环节 × 规则码)` 根因聚类。
+- **隐藏测试集与不可变审计**：基于 `split-v2` 防泄漏分组，隐藏集在全站 API 层脱敏，仅经审计入口（`AccessLog`）可见；支持 `regression` 与 `release` 两级数据集治理。
+- **零付费离线演示**：支持 `LDPS_OFFLINE=1` 全链路离线体验；所有付费模型调用均需显式确认，`WF-LIVE` 强制校验模拟媒体模式防误扣费。
+
+### 2. Video Agent（万镜 Agent V4）
+- **对话式多 Agent 视频创作**：一句话生成分场剧本、主体锚点三视图、专业分镜、首帧/视频提示词、配音对口型与自动成片（支持 9 个内置技能与 20+ 画风预设）。
+- **V4 工作流质量工程（W1–W9）**：全环节 Trace 落盘（自动密钥脱敏）、确定性校验 + 单次修复、分镜动作/状态变化密度控制、起止状态与尾帧规划、锚点状态变体、多轮编辑全链路过期传播。
+- **开放集成契约（I1–I4）**：支持 `GET /api/projects/{pid}/traces` 读取首次通过/修复后通过记录、项目级 `media_mode: "mock"`、项目级 `llm_usage` Token 统计与编辑前后快照导出。
+
+![万镜 Agent 首页](Video%20agent/docs/images/home.png)
+
+---
+
+## 🚀 快速开始（支持 100% 离线体验）
+
+> **无需任何 API Key 即可离线体验两个项目的核心流程与演示模式。**
+
+### 启动 Agent Eval Studio（默认端口 `8790`）
+
+- **Windows**：进入 `Agent Eval Studio/`，双击 **`start.bat`**
+- **macOS / Linux**：
+  ```bash
+  cd "Agent Eval Studio"
+  ./start.sh
+  ```
+- 浏览器访问：http://127.0.0.1:8790（内置 Mock V1/V2/V3 基准、Coding Agent 多领域示范、Live Playground 8 阶段演示与 Workflow 评测视图）。
+
+### 启动 Video Agent（默认端口 `8765`）
+
+- **离线演示模式（免费，无需 Key）**：进入 `Video agent/`，Windows 双击 **`demo.bat`**（macOS/Linux 运行 `./demo.sh`）。
+- **正式模式（需阿里云百炼 DashScope API Key）**：双击 **`start.bat`**（或 `./start.sh`），在设置页填写 Key 后使用。
+- 浏览器访问：http://127.0.0.1:8765。
+
+---
+
+## 🧪 运行离线测试
+
+```bash
+# 1. Agent Eval Studio 离线测试（0 费用）
+cd "Agent Eval Studio"
+LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e
+
+# 2. Video Agent 离线测试与密钥扫描（0 费用）
+cd "Video agent"
+python -m pytest
+python -m app.tools.scan_secrets
+```
+
+---
+
+## 🤝 协作规范与文档索引
+
+- 角色分工与研发红线：[AI_WORKSPACE_CONTEXT.md](AI_WORKSPACE_CONTEXT.md)
+- 跨项目接口与报告契约：[Shared/INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md)
+- 实时进度与实测证据：[PROJECT_STATUS.md](PROJECT_STATUS.md)
+- Agent Eval Studio 详细文档：[README.zh-CN.md](Agent%20Eval%20Studio/README.zh-CN.md) · [V3_Spec.md](Agent%20Eval%20Studio/docs/V3_Spec.md) · [V3_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V3_Implementation_Notes.md)
+- Video Agent 详细文档：[README.md](Video%20agent/README.md) · [V4_Spec.md](Video%20agent/docs/V4_Spec.md) · [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md)

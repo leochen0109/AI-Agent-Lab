@@ -57,7 +57,7 @@ def classify(s: Session, text: str, parsed: dict) -> tuple[TaxonomyNode, dict]:
     Returns (node, {node_name: score}) so the UI can show why."""
     t = text.lower()
     scores: dict[str, float] = {}
-    leaves = s.scalars(select(TaxonomyNode).where(TaxonomyNode.level == 2)).all()
+    leaves = s.scalars(select(TaxonomyNode).where(TaxonomyNode.level == 2, TaxonomyNode.domain_id == "video_agent")).all()
     for n in leaves:
         sc = sum(1.0 for k in n.keywords if k in t)
         scores[n.name] = sc
@@ -94,9 +94,9 @@ def difficulty(parsed: dict, constraints: dict) -> str:
     return "easy" if pts <= 2 else "medium" if pts <= 5 else "hard"
 
 
-def coverage(s: Session) -> list[dict]:
-    nodes = s.scalars(select(TaxonomyNode)).all()
-    tasks = s.scalars(select(Task)).all()
+def coverage(s: Session, domain_id: str | None = None) -> list[dict]:
+    nodes = s.scalars(select(TaxonomyNode).where(*([TaxonomyNode.domain_id == domain_id] if domain_id else []))).all()
+    tasks = s.scalars(select(Task).where(*([Task.domain_id == domain_id] if domain_id else []))).all()
     out = []
     for n in nodes:
         if n.level == 1:

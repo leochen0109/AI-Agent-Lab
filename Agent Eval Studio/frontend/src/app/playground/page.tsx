@@ -13,6 +13,15 @@ const EXAMPLES: [string, string][] = [
   ["Under-specified", "Make a video of a dog swimming."],
 ];
 
+const CODE_EXAMPLES: [string, string][] = [
+  ["Bug fix", "Fix the off-by-one error in app/pagination.py and run tests/test_pagination.py. No new dependencies."],
+  ["Refactor", "Rename `timeout` to `timeout_s` in app/config.py and app/client.py. Do not touch migrations. Run tests/test_client.py."],
+];
+const DEFAULTS: Record<string, string[]> = {
+  "video_agent|film": ["mock-video-agent@1.0", "mock-video-agent@2.0"], "video_agent|workflow": ["mock-video-agent@1.0", "mock-video-agent@2.0"],
+  "coding_agent|workflow": ["mock-coding-agent@1.0", "mock-coding-agent@2.0"],
+};
+
 const STAGE_HINT = [
   "Structured goal, constraints, missing info", "Taxonomy node, difficulty, capabilities", "Independently checkable subtasks",
   "Weighted acceptance criteria (hard / soft)", "Mock and / or real agents run the task", "Videos, manifests, subtitles",
@@ -28,6 +37,16 @@ export default function Playground() {
   const [text, setText] = useState(EXAMPLES[0][1]);
   const [sel, setSel] = useState<string[]>(["mock-video-agent@1.0", "mock-video-agent@2.0"]);
   const [useLlm, setUseLlm] = useState(true);
+  const [domain, setDomain] = useState("video_agent");
+  const [mode, setMode] = useState<"film" | "workflow">("workflow");
+  const doms = useApi<any[]>("/domains");
+  function choose(d: string, m: "film" | "workflow") {
+    const mm = d === "video_agent" ? m : "workflow";
+    setDomain(d); setMode(mm); setSel(DEFAULTS[`${d}|${mm}`] || []);
+    if (d === "coding_agent") setText(CODE_EXAMPLES[0][1]); else if (domain === "coding_agent") setText(EXAMPLES[0][1]);
+  }
+  const shown = (agents.data || []).filter((a) => (a.domain_id || "video_agent") === domain && (
+    a.selectable && (mode === "film" || a.kind === "mock") || (mode === "workflow" && a.key === "wanjing-workflow@current")));
   const [err, setErr] = useState<Error>();
   const [busy, setBusy] = useState(false);
   const run = useApi<any>(runId ? `/playground/runs/${runId}` : null, (d) => (d && d.status !== "running" ? false : 700));
@@ -36,10 +55,11 @@ export default function Playground() {
   useEffect(() => { if (run.data && run.data.status !== "running") runs.reload(); }, [run.data?.status]); // eslint-disable-line
 
   async function start() {
+    if (sel.includes("wanjing-workflow@current") && !confirm(tr("WF-LIVE calls the agent's real language model (paid) with media mocked. Continue?"))) return;
     if (realAgent && sel.includes(realAgent.key) && !confirm(tr("Start a paid run of the real agent? It is cancelled if the estimated cost passes the cap."))) return;
     setErr(undefined); setBusy(true);
     try {
-      const r = await api<{ id: string }>("/playground/runs", { body: { text, agents: sel, use_llm: useLlm } });
+      const r = await api<{ id: string }>("/playground/runs", { body: { text, agents: sel, use_llm: useLlm, mode, domain_id: domain } });
       setQuery({ run: r.id });
     } catch (e: any) { setErr(e); } finally { setBusy(false); }
   }
@@ -53,21 +73,32 @@ export default function Playground() {
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-3">
         <Card>
           <textarea className="textarea text-[14.5px] leading-relaxed" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr("Describe the video you want…")} />
+          <div className="flex flex-wrap items-center gap-2 mt-2.5" data-testid="playground-mode">
+            <select className="select w-auto" aria-label={tr("Domain")} value={domain} onChange={(e) => choose(e.target.value, mode)}>
+              {(doms.data || []).filter((d) => d.id === "video_agent" || d.id === "coding_agent").map((d) => <option key={d.id} value={d.id}>{tr(d.name)}</option>)}
+            </select>
+            {domain === "video_agent" && <div className="flex gap-1">
+              {(["workflow", "film"] as const).map((m) => <button key={m} className={`btn btn-sm ${mode === m ? "btn-primary" : ""}`} onClick={() => choose(domain, m)}
+                title={tr(m === "workflow" ? "Scores the agent's workflow stages (script, anchors, storyboard, prompts, tools)" : "Legacy film demo: rule checks on the delivered file")}>
+                {tr(m === "workflow" ? "Workflow mode" : "Film demo")}</button>)}
+            </div>}
+            <span className="faint text-[12px]">{tr(mode === "workflow" ? "Runs offline with mock agents by default ($0)." : "Mock film agents run offline; the real agent is paid.")}</span>
+          </div>
           <div className="flex flex-wrap gap-1.5 mt-2.5">
-            {EXAMPLES.map(([l, t]) => (
+            {(domain === "coding_agent" ? CODE_EXAMPLES : EXAMPLES).map(([l, t]) => (
               <button key={l} className="tag hover:border-[var(--line-strong)] cursor-pointer" onClick={() => setText(t)}>{tr(l)}</button>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 pt-3 border-t hair">
             <span className="text-[12px] faint">{tr("Agents")}</span>
-            {(agents.data || []).filter((a) => a.selectable).map((a) => {
+            {shown.map((a) => {
               const off = a.kind === "real" && !a.health?.ok;
               return (
                 <label key={a.key} className={`flex items-center gap-2 text-[13px] ${off ? "opacity-50" : "cursor-pointer"}`} title={off ? tr("Real agent offline ({e}). Start 万镜 Agent first.", { e: a.health?.error || "" }) : tr(a.description || "")}>
                   <input type="checkbox" disabled={off} checked={sel.includes(a.key)} onChange={(e) => setSel(e.target.checked ? [...sel, a.key] : sel.filter((x) => x !== a.key))} />
                   <Agent label={a.label} keyName={a.key} />
-                  <span className="faint text-[12px]">{a.kind === "real" ? `万镜@${a.health?.version_tag || "?"}` : a.key.replace("mock-video-agent@", "mock@")}</span>
-                  <Origin o={a.kind === "real" ? "real" : "mock"} />
+                  <span className="faint text-[12px]">{a.kind === "real" ? `万镜@${a.health?.version_tag || "?"}` : a.key.replace(/mock-(video|coding)-agent@/, "mock@")}</span>
+                  <Origin o={a.kind === "real" ? (a.key.startsWith("wanjing-workflow") ? "workflow" : "real") : "mock"} />
                 </label>
               );
             })}

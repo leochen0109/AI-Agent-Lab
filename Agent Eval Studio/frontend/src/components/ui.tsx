@@ -257,3 +257,56 @@ export function Toast({ msg, onDone }: { msg?: string; onDone: () => void }) {
   if (!msg) return null;
   return <div className="fixed bottom-5 right-5 z-50 card px-4 py-2.5 text-[13px] fade-in">{msg}</div>;
 }
+
+// ------------------------------------------------------------------ spec v3: execution source, evidence role, stages
+const SOURCE: Record<string, { label: string; fg: string; bg: string; title: string; stripe?: boolean }> = {
+  live_workflow: { label: "WORKFLOW", fg: "var(--good)", bg: "var(--good-soft)", title: "Live agent run: real language model, mocked media. Primary evidence for workflow evaluation" },
+  live_full: { label: "REAL", fg: "var(--s7)", bg: "color-mix(in oklab, var(--s7) 13%, transparent)", title: "Live agent run with real external services. Media is still never scored" },
+  imported_report: { label: "IMPORTED", fg: "var(--accent)", bg: "var(--accent-soft)", title: "Imported from the agent's own runner report and re-checked by this platform's rules" },
+  mock: { label: "MOCK", fg: "var(--ink-2)", bg: "var(--panel-2)", title: "Deterministic offline simulator: demo and tests only, never real evidence", stripe: true },
+};
+
+export function Source({ s }: { s?: string }) {
+  const tr = useT();
+  const m = SOURCE[s || ""];
+  if (!m) return null;
+  return (
+    <span title={tr(m.title)} data-testid="execution-source" className={`pill ${m.stripe ? "mock-stripe" : ""}`} style={{ color: m.fg, background: m.bg, borderColor: "color-mix(in oklab, currentColor 22%, transparent)" }}>
+      {m.label}
+    </span>
+  );
+}
+
+export function EvidenceRole({ role }: { role?: string }) {
+  const tr = useT();
+  if (role === "demo_media_non_scoring") return <span className="tag" data-testid="not-scored" title={tr("Rendered media is demonstration evidence only: it never changes the agent's score")} style={{ color: "var(--ink-3)" }}>{tr("not scored")}</span>;
+  if (role === "handoff_deliverable") return <span className="tag" title={tr("Final deliverable: checked for structural integrity only, not for looks")}>{tr("handoff")}</span>;
+  return null;
+}
+
+const STAGE_TONE: Record<string, [string, string, "ok" | "bad" | "warn" | "idle"]> = {
+  pass: ["var(--good)", "var(--good-soft)", "ok"], fail: ["var(--bad)", "var(--bad-soft)", "bad"],
+  needs_review: ["var(--warn)", "var(--warn-soft)", "warn"], not_applicable: ["var(--ink-3)", "var(--panel-2)", "idle"],
+  not_evaluated: ["var(--ink-3)", "var(--panel-2)", "idle"],
+};
+
+/** One chip per workflow stage of the execution's Domain Pack, in workflow order; the first failing stage is ringed. */
+export function StageStrip({ d }: { d: any }) {
+  const tr = useT();
+  if (!d?.stages) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5" data-testid="stage-strip">
+      {d.stages.map((s: any) => {
+        const [fg, bg, k] = STAGE_TONE[s.status] || STAGE_TONE.not_evaluated;
+        const first = d.first_failing_stage === s.id;
+        const rep = s.repair?.status === "provided" ? (s.repair.passed_first_try ? tr("first try") : s.repair.passed_after_repair ? tr("after {n} repair(s)", { n: s.repair.repair_attempts }) : "") : "";
+        return (
+          <span key={s.id} className="pill" title={`${tr(s.name)}: ${tr(s.status)}${s.hard_issues ? ` · ${s.hard_issues} hard issue(s)` : ""}${rep ? ` · ${rep}` : ""}`}
+            style={{ color: fg, background: bg, outline: first ? "2px solid var(--bad)" : undefined, outlineOffset: 1 }}>
+            <Icon k={k} size={11} />{tr(s.name)}{rep && <span className="faint text-[10.5px] ml-1">{rep}</span>}
+          </span>
+        );
+      })}
+    </div>
+  );
+}

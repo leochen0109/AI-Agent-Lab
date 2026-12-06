@@ -18,14 +18,18 @@ class ExecutionResult:
     retry_count: int = 0
     config: dict = field(default_factory=dict)             # what the agent says it ran with
     origin: str = ""                                       # overrides the default origin (e.g. agent in mock media mode)
+    token_usage: dict = field(default_factory=dict)        # spec v3: LLM calls / tokens / cost_usd when the agent reports them
+    stage_logs: dict = field(default_factory=dict)         # spec v3 §5.2: {stage_id: {initial_output, repair_attempts, ...}} (I1)
 
 
 Emit = Callable[[str, str, str, dict], None]   # (stage, kind, message, data)
 
 
 class AgentAdapter:
+    """spec v3 §5.1: every agent (video, coding, customer service, data analysis, mock) connects through this."""
     key: str = ""
-    mode: str = "mock"
+    domain_id: str = "video_agent"
+    mode: str = "mock"                           # "mock" | "workflow" | "real"
     # set by the execution service before run()
     cancelled: Callable[[], bool] = staticmethod(lambda: False)
     on_project: Callable[[str], None] = staticmethod(lambda project_id: None)

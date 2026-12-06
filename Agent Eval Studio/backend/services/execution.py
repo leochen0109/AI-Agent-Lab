@@ -9,6 +9,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import domains
 from ..adapters import wanjing
 from ..adapters.mock_agent import PROFILES, MockVideoAgent
 from ..adapters.wanjing_workflow import PREFIX as WF_PREFIX, WanjingWorkflowAgent
@@ -89,6 +90,9 @@ def seed_agents(s: Session) -> None:
 
 
 def adapter_for(av: AgentVersion):
+    if (av.profile or {}).get("domain") == "coding_agent":
+        from ..adapters.mock_coding import MockCodingAgent
+        return MockCodingAgent(av.key)
     if is_workflow_agent(av):
         return WanjingWorkflowAgent()
     return wanjing.WanjingAgent() if av.kind == "real" else MockVideoAgent(av.key)
@@ -102,11 +106,38 @@ def task_payload(s: Session, task: Task) -> dict:
     wf = (task.input_requirements or {}).get("workflow")
     if wf:
         d["workflow"] = wf
+    code = (task.input_requirements or {}).get("coding")
+    if code:
+        d["coding"] = code
+    d["domain_id"], d["task_kind"] = task.domain_id, task.task_kind
     return d
 
 
 def config_hash(cfg: dict) -> str:
     return sha(json.dumps({k: v for k, v in sorted(cfg.items()) if k not in ("timeout_s", "text_judge")}, sort_keys=True))[:16]
+
+
+def tool_call(s: Session, exe: Execution, seq: int, tc: dict, domain_id: str | None = None) -> ToolCall:
+    """One recorded tool call, tagged with the workflow stage it belongs to and whether it was valid (spec v3 §4.2)."""
+    if domain_id is None:
+        task = s.get(Task, exe.task_id)
+        domain_id = task.domain_id if task else domains.DEFAULT_DOMAIN
+    pack = domains.get(domain_id) if domains.exists(domain_id) else domains.get(None)
+    status = tc.get("status", "")
+    err = (tc.get("result") or {}).get("error", "") if isinstance(tc.get("result"), dict) else ""
+    row = ToolCall(id=new_id("tc"), execution_id=exe.id, seq=seq, name=str(tc["name"])[:60], args=tc.get("args") or {},
+                   result=tc.get("result") or {}, status=status, latency_s=float(tc.get("latency_s") or 0),
+                   stage_id=pack.stage_for_tool(tc["name"]), validation_status=domains.base.tool_validation(status, err))
+    s.add(row)
+    return row
+
+
+def stamp_provenance(exe: Execution) -> None:
+    """execution_source / media_mode / cost_status from what the run says about itself (spec v3 §4.3, §12)."""
+    src, media, cost = domains.base.source_of(exe.mode, exe.origin, exe.context, exe.config or {})
+    exe.execution_source, exe.media_mode = src, media
+    # measured only when the agent reported its own token use or cost; never derived from video seconds (spec v3 §12.3)
+    exe.cost_status = "measured" if domains.base.usage_measured(exe.token_usage or {}) else cost
 
 
 def register_artifact(s: Session, exe: Execution, a: dict) -> Artifact:
@@ -119,7 +150,8 @@ def register_artifact(s: Session, exe: Execution, a: dict) -> Artifact:
     art = Artifact(id=new_id("art"), execution_id=exe.id, kind=a["kind"], label=a.get("label", ""), path=str(path),
                    bytes=size, sha256=media.sha256_file(path) if size and size < 300_000_000 else "",
                    duration_s=info.get("duration_s"), width=info.get("width"), height=info.get("height"),
-                   has_audio=bool(info.get("has_audio")), origin=exe.origin, meta=a.get("meta", {}))
+                   has_audio=bool(info.get("has_audio")), origin=exe.origin, meta=a.get("meta", {}),
+                   evidence_role=a.get("evidence_role") or domains.base.evidence_role(a["kind"], a.get("label", "")))
     s.add(art)
     return art
 
@@ -150,6 +182,7 @@ def prepare(s: Session, task: Task, av: AgentVersion, context: str = "playground
                     origin=("workflow" if is_workflow_agent(av) else "real") if av.kind == "real" else "mock",
                     status="pending", input=task_payload(s, task),
                     config=cfg, config_hash=ch, cache_key=cache_key_for(av, task, ch), context=context)
+    stamp_provenance(exe)
     s.add(exe)
     LIVE[exe.id] = []
     s.commit()
@@ -197,8 +230,7 @@ def run(s: Session, exe: Execution, on_event=None, should_cancel=None) -> Execut
             for ev in res.events:              # full transcript from the real agent
                 emit(ev["stage"], ev["kind"], ev["message"], ev.get("data", {}))
         for i, tc in enumerate(res.tool_calls, 1):
-            s.add(ToolCall(id=new_id("tc"), execution_id=eid, seq=i, name=str(tc["name"])[:60], args=tc.get("args", {}),
-                           result=tc.get("result", {}), status=tc.get("status", ""), latency_s=float(tc.get("latency_s") or 0)))
+            tool_call(s, exe, i, tc)
         if res.origin:
             exe.origin = res.origin
         for a in res.artifacts:
@@ -206,11 +238,20 @@ def run(s: Session, exe: Execution, on_event=None, should_cancel=None) -> Execut
         exe.status, exe.error, exe.output = res.status, res.error, res.output
         exe.config = {**exe.config, **res.config}
         exe.latency_s, exe.est_cost_usd, exe.retry_count = res.latency_s, res.est_cost_usd, res.retry_count
+        if res.token_usage:
+            exe.token_usage = res.token_usage
+        stamp_provenance(exe)
         exe.ended_at = time.time()
         emit("end", "step" if res.status == "succeeded" else "error", f"status={res.status}", {"latency_s": res.latency_s})
         for i, e in enumerate(buf, 1):
             s.add(ExecutionEvent(id=new_id("evt"), execution_id=eid, seq=i, stage=str(e["stage"])[:40], kind=e["kind"],
                                  message=e["message"], data=e["data"]))
+        if res.stage_logs:
+            from .stages import import_stage_logs
+            try:
+                import_stage_logs(s, exe, {"stages": res.stage_logs, "source": "agent traces (I1)"})
+            except ValueError as err:
+                exe.config = {**exe.config, "stage_logs": f"rejected: {err}"[:200]}
         s.commit()
         return exe
     except Exception as err:
@@ -284,14 +325,14 @@ def import_wanjing(s: Session, path: str, copy_media: bool = False) -> Execution
                     latency_s=round((out.get("made_at") or p.get("updated_at", 0)) - (started or 0), 1),
                     est_cost_usd=wanjing._cost(p), output={"project_id": p["id"], "title": p.get("title"), "agent_output": out},
                     context="import")
+    stamp_provenance(exe)
     s.add(exe)
     s.flush()
     for i, e in enumerate(ev, 1):
         s.add(ExecutionEvent(id=new_id("evt"), execution_id=exe.id, seq=i, stage=e["stage"][:40], kind=e["kind"],
                              message=e["message"], data=e.get("data", {})))
     for i, tc in enumerate(calls, 1):
-        s.add(ToolCall(id=new_id("tc"), execution_id=exe.id, seq=i, name=str(tc["name"])[:60], args=tc["args"],
-                       result=tc["result"], status=tc["status"], latency_s=float(tc["latency_s"] or 0)))
+        tool_call(s, exe, i, tc, task.domain_id)
     for a in wanjing.project_artifacts(pdir, p, config.ARTIFACT_DIR / "real" / p["id"], copy_media):
         register_artifact(s, exe, a)
     s.flush()

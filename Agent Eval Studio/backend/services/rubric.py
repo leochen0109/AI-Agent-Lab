@@ -38,6 +38,8 @@ TEMPLATE = {
 def generate(s: Session, task: Task, note: str = "") -> Rubric:
     subs = s.scalars(select(Subtask).where(Subtask.task_id == task.id).order_by(Subtask.order)).all()
     version = (s.scalar(select(func.max(Rubric.version)).where(Rubric.task_id == task.id)) or 0) + 1
+    if (task.domain_id or "video_agent") != "video_agent":
+        return _generate_domain(s, task, version, note)
     wf = bool((task.input_requirements or {}).get("workflow"))
     rb = Rubric(id=new_id("rub"), task_id=task.id, version=version, status="approved",
                 generator=WORKFLOW_RUBRIC if wf else RUBRIC_TEMPLATE,
@@ -50,8 +52,29 @@ def generate(s: Session, task: Task, note: str = "") -> Rubric:
         c = RubricCriterion(id=new_id("crit"), rubric_id=rb.id, code=f"C{i}", dimension=dim, description=st.description,
                             expected=st.expected, verification=ver, weight=round(w * 100.0 / total, 2),
                             threshold=1.0 if typ == "hard" else (0.7 if ver == "wf:semantic" else 0.6),
-                            evidence_required=ev, type=typ)
+                            evidence_required=ev, type=typ, stage_id=ver[3:] if ver.startswith("wf:") else "",
+                            evaluation_scope="agent_workflow")
         s.add(c)
+    rb.total_weight = 100.0
+    s.flush()
+    return rb
+
+
+def _generate_domain(s: Session, task: Task, version: int, note: str) -> Rubric:
+    """spec v3 §3 Stage 3: one hard row per stage of the task's Domain Pack (verification stage:<id>)."""
+    from .. import domains
+    pack = domains.get(task.domain_id)
+    rb = Rubric(id=new_id("rub"), task_id=task.id, version=version, status="approved", generator=pack.rubric_template_version,
+                approved_by=f"template: {pack.id} {pack.version}", note=note)
+    s.add(rb)
+    s.flush()
+    crit = pack.build_rubric_criteria({"task_kind": task.task_kind})
+    total = sum(c["weight"] for c in crit) or 1
+    for i, c in enumerate(crit, 1):
+        s.add(RubricCriterion(id=new_id("crit"), rubric_id=rb.id, code=f"C{i}", dimension=c["dimension"],
+                              description=c["description"], expected="", verification=c["verification"],
+                              weight=round(c["weight"] * 100.0 / total, 2), threshold=1.0, evidence_required="stage snapshot",
+                              type=c["type"], stage_id=c["stage_id"], evaluation_scope=c["evaluation_scope"]))
     rb.total_weight = 100.0
     s.flush()
     return rb
@@ -79,7 +102,19 @@ def as_dict(s: Session, rb: Rubric) -> dict:
 
 
 def save_new_version(s: Session, rb: Rubric, items: list[dict], editor: str, note: str) -> Rubric:
-    """Editing never mutates a rubric that results may already reference: it creates version n+1 (draft)."""
+    """Editing never mutates a rubric that results may already reference: it creates version n+1 (draft).
+    spec v3: an advisory_artifact criterion (e.g. a look at rendered media) is kept as a soft row with zero weight,
+    so it can be shown but can never move the agent's core score."""
+    from .. import domains
+    for it in items:
+        scope = it.get("evaluation_scope") or domains.SCOPE_WORKFLOW
+        if scope not in domains.SCOPES:
+            raise ValueError(f"evaluation_scope must be one of {domains.SCOPES}")
+        if scope == domains.SCOPE_ADVISORY:
+            it["weight"], it["type"] = 0, "soft"
+        if str(it.get("verification", "")).startswith("vlm:") and str(it.get("verification", "")) != "vlm:custom" \
+                and scope != domains.SCOPE_ADVISORY and _is_workflow_rubric(s, rb):
+            raise ValueError("a workflow rubric cannot score rendered media: mark that row advisory_artifact")
     version = (s.scalar(select(func.max(Rubric.version)).where(Rubric.task_id == rb.task_id)) or 0) + 1
     new = Rubric(id=new_id("rub"), task_id=rb.task_id, version=version, status="draft", generator=f"edited:{editor}",
                  note=note)
@@ -93,9 +128,16 @@ def save_new_version(s: Session, rb: Rubric, items: list[dict], editor: str, not
                               verification=it.get("verification", "vlm:custom"),
                               weight=round(float(it.get("weight", 0)) * 100.0 / total, 2),
                               threshold=float(it.get("threshold", 1.0 if typ == "hard" else 0.6)),
-                              evidence_required=it.get("evidence_required", ""), type=typ))
+                              evidence_required=it.get("evidence_required", ""), type=typ,
+                              stage_id=it.get("stage_id") or (str(it.get("verification", ""))[3:]
+                                                              if str(it.get("verification", "")).startswith("wf:") else ""),
+                              evaluation_scope=it.get("evaluation_scope") or "agent_workflow"))
     s.flush()
     return new
+
+
+def _is_workflow_rubric(s: Session, rb: Rubric) -> bool:
+    return rb.generator == WORKFLOW_RUBRIC or any(c.verification.startswith(("wf:", "stage:")) for c in criteria(s, rb.id))
 
 
 def approve(s: Session, rb: Rubric, who: str) -> Rubric:

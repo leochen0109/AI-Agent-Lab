@@ -83,12 +83,34 @@ class Usage:
 
 # ====================================================================== requests
 def create(app_main, brief: str, skill: str, extra: dict | None = None) -> str:
-    pid = app_main.create_project({"brief": brief, "skill": skill})["id"]
+    pid = app_main.create_project({"brief": brief, "skill": skill, "media_mode": "mock"})["id"]
     if extra:
         from app import store
         with store.edit(pid) as p:
             p["settings"].update(extra)
     return pid
+
+
+_SNAP_SETTINGS = ("aspect", "target_duration", "narrative_mode", "language", "style_id", "style_name", "style_prompt",
+                  "negative_prompt")
+_SNAP_ANCHOR = ("type", "name", "variant_of", "description", "visual_prompt", "gender", "age", "voice", "locked",
+                "status", "image")
+_SNAP_SHOT = ("id", "scene", "characters", "props", "shot_size", "angle", "movement", "duration", "action", "beats",
+              "start_state", "end_state", "state_change", "state_changes", "dialogue", "speaker", "narration", "transition",
+              "image_prompt", "video_prompt", "end_image_prompt", "status", "stale_prompts", "keyframe", "end_keyframe",
+              "video", "audio", "narr_audio", "video_has_voice", "video_line", "video_voice_stale", "notes")
+
+
+def snapshot_view(p: dict) -> dict:
+    """Normalised project state for an independent stale-propagation check (contract I4).
+    Asset fields are project-relative paths (equal path = same file); nothing absolute, nothing secret."""
+    out = p.get("output") or {}
+    return {
+        "settings": {k: (p.get("settings") or {}).get(k) for k in _SNAP_SETTINGS},
+        "anchors": [{k: a.get(k) for k in _SNAP_ANCHOR if k in a} for a in p.get("anchors") or []],
+        "shots": [{k: s.get(k) for k in _SNAP_SHOT if k in s} for s in p.get("shots") or []],
+        "output": {"has_film": bool(out.get("video")), "stale": bool(out.get("stale"))},
+    }
 
 
 def tool_cards(p: dict) -> list[dict]:
@@ -114,6 +136,7 @@ def run_request(fx: dict, judge: bool) -> dict:
            "tool_failures": [{"name": c["name"], "error": str((c.get("result") or {}).get("error", ""))[:200]}
                              for c in cards if c["status"] == "failed"],
            "film": bool((p.get("output") or {}).get("video")) and not (p.get("output") or {}).get("stale"),
+           "llm_usage": p.get("llm_usage") or {"calls": 0, "input_tokens": 0, "output_tokens": 0},
            "last_message": next((e["text"] for e in reversed(p["chat"]) if e.get("role") == "assistant"), "")[:400]}
 
     voices = {v["id"] for v in VOICES}
@@ -269,7 +292,8 @@ def run_edit(base_pid: str, conv: dict) -> dict:
     shutil.copytree(src, store.project_dir(pid), ignore=shutil.ignore_patterns("traces", "runs"))
     f = store.project_dir(pid) / "project.json"
     p = json.loads(f.read_text(encoding="utf-8"))
-    p.update(id=pid, chat=[], llm_messages=[])
+    p.update(id=pid, chat=[], llm_messages=[], llm_usage={"calls": 0, "input_tokens": 0, "output_tokens": 0},
+             media_mode_override="mock")
     f.write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
     before = store.snapshot(pid)
     store.chat_add(pid, {"role": "user", "text": conv["message"]})
@@ -285,7 +309,9 @@ def run_edit(base_pid: str, conv: dict) -> dict:
               for c in cards if c["status"] == "failed"]
     return {"id": conv["id"], "message": conv["message"], "tools": [f"{c['name']}:{c['status']}" for c in cards],
             "args": [{"name": c["name"], "args": c.get("args")} for c in cards], "passed": not fails, "failures": fails,
-            "reply": next((e["text"] for e in reversed(after["chat"]) if e.get("role") == "assistant"), "")[:300]}
+            "reply": next((e["text"] for e in reversed(after["chat"]) if e.get("role") == "assistant"), "")[:300],
+            "llm_usage": after.get("llm_usage") or {"calls": 0, "input_tokens": 0, "output_tokens": 0},
+            "before_snapshot": snapshot_view(before), "after_snapshot": snapshot_view(after)}
 
 
 # ====================================================================== report

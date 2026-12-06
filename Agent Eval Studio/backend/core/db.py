@@ -44,5 +44,10 @@ def init_db() -> None:
     from .. import migrate, models  # noqa: F401  (models: register tables)
     if migrate.is_v1(engine):
         migrate.backup(engine)
+    if migrate.is_pre_v3(engine):
+        migrate.backup(engine, ".pre-v3.bak")
     Base.metadata.create_all(engine)
     migrate.upgrade(engine)
+    from .. import domains
+    with session() as s:
+        domains.sync(s)

@@ -102,14 +102,23 @@ def vlm_version() -> str:
     return f"vlm:{config.VLM_MODEL}:p{sha(VLM_PROMPT + PICTURE_CHECK)[:8]}:f{sha(json.dumps(SAMPLING, sort_keys=True))[:6]}"
 
 
+ADVISORY = "~advisory"     # spec v3 §2.3: the VLM reads rendered frames, so its scores are evidence, never the score
+
+
 def judge_version(mode: str, use_vlm_on_mock: bool = False) -> str:
-    """Version of the whole judge bundle used for one execution mode ("mock" / "real")."""
+    """Version of the whole judge bundle used for one execution mode ("mock" / "real").
+    From v3 the VLM part is marked advisory: same model and prompt, but its scores no longer count."""
     parts = [JUDGE_RULE]
     if mode == "mock":
         parts.append(JUDGE_HEURISTIC)
     if mode != "mock" or use_vlm_on_mock:
-        parts.append(vlm_version())
+        parts.append(vlm_version() + ADVISORY)
     return "+".join(parts)
+
+
+def advisory(results: list[dict]) -> list[dict]:
+    """Mark judge results as non-scoring evidence."""
+    return [{**r, "advisory": True} for r in results]
 
 
 def vlm_judge(criteria: list, video_path: str | None, status: str) -> list[dict]:

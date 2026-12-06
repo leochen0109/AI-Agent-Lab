@@ -27,13 +27,15 @@ FAILURE_TAXONOMY = {
     "Edit Consistency": "修改后受影响的内容没有重做或标记过期",
 }
 
-WF_ORDER = ["intake", "script", "anchors", "storyboard", "prompts", "tools", "assembly", "edit"]
+# canonical order (spec v3 §8.2); edit and assembly never apply to the same task, so their relative order is moot
+WF_ORDER = ["intake", "script", "anchors", "storyboard", "prompts", "tools", "edit", "assembly"]
 WF_NAMES = {"intake": "Intake", "script": "Script", "anchors": "Anchors", "storyboard": "Storyboard", "prompts": "Prompts",
             "tools": "Tool Calls", "assembly": "Assembly", "edit": "Edit Consistency"}
 
 
 def is_workflow(rows: list[dict]) -> bool:
-    return any(str(r.get("verification", "")).startswith("wf:") for r in rows)
+    """Workflow scoring (wf-scoring-v1 / stage-scoring-v1): video wf:<stage> rows or any Domain Pack stage:<id> rows."""
+    return any(str(r.get("verification", "")).startswith(("wf:", "stage:")) for r in rows)
 
 
 def _stage(r: dict) -> str:
@@ -62,6 +64,12 @@ def workflow_score(rows: list[dict], exec_status: str) -> dict:
 def workflow_failure(rows: list[dict], exec_status: str, error: dict) -> tuple[str, str]:
     if exec_status != "succeeded":
         return classify_failure([], exec_status, error, None)
+    if any(str(r.get("verification", "")).startswith("stage:") for r in rows):
+        # Domain Pack rubric: rows are written in the pack's stage order, so the first failed hard row is the first stage
+        for r in rows:
+            if r["type"] == "hard" and r["passed"] is False:
+                return r["dimension"], str(r.get("evidence", ""))[:600]
+        return "", ""
     by = {_stage(r): r for r in rows}
     for st in WF_ORDER:
         r = by.get(st)
@@ -77,9 +85,15 @@ def workflow_failure(rows: list[dict], exec_status: str, error: dict) -> tuple[s
     return "", ""
 
 
+def core(rows: list[dict]) -> list[dict]:
+    """Rows that may count toward the agent's core score. advisory_artifact rows never do (spec v3 §3 Stage 3)."""
+    return [r for r in rows if not r.get("advisory")]
+
+
 def merge(criteria: list[dict], judged: list[list[dict]]) -> tuple[list[dict], list[dict]]:
-    """Combine judges per criterion. Primary = first judge with a non-N/A score.
-    Returns (rows, conflicts)."""
+    """Combine judges per criterion. Primary = first non-advisory judge with a non-N/A score.
+    A judge result marked advisory (the VLM reading rendered frames, spec v3 §2.3) is kept as evidence and can still
+    raise a conflict for human review, but never becomes the score. Returns (rows, conflicts)."""
     by_code: dict[str, list[dict]] = {}
     for results in judged:
         for r in results:
@@ -88,10 +102,14 @@ def merge(criteria: list[dict], judged: list[list[dict]]) -> tuple[list[dict], l
     for c in criteria:
         rs = by_code.get(c["code"], [])
         scored = [r for r in rs if r["score"] is not None]
-        main = scored[0] if scored else (rs[0] if rs else {"score": None, "evidence": "not evaluated", "confidence": 0.0,
-                                                          "judge": "none", "judge_version": ""})
+        counted = [r for r in scored if not r.get("advisory")]
+        plain = [r for r in rs if not r.get("advisory")]
+        main = counted[0] if counted else (plain[0] if plain else {
+            "score": None, "confidence": 0.0, "judge": "none", "judge_version": "",
+            "evidence": "only advisory evidence (rendered media is not scored)" if rs else "not evaluated"})
         if len(scored) >= 2 and max(r["score"] for r in scored) - min(r["score"] for r in scored) >= CONFLICT:
             conflicts.append({"code": c["code"], "judges": [(r["judge"], r["score"]) for r in scored]})
+        advisory = c.get("evaluation_scope") == "advisory_artifact"
         score = main["score"]
         if score is None:
             passed = None
@@ -100,14 +118,18 @@ def merge(criteria: list[dict], judged: list[list[dict]]) -> tuple[list[dict], l
         else:
             passed = score >= c["threshold"]
         rows.append({"code": c["code"], "dimension": c["dimension"], "description": c["description"], "type": c["type"],
-                     "weight": c["weight"], "threshold": c["threshold"], "verification": c["verification"],
+                     "weight": 0.0 if advisory else c["weight"], "threshold": c["threshold"], "verification": c["verification"],
+                     "stage_id": c.get("stage_id", ""), "evaluation_scope": c.get("evaluation_scope", "agent_workflow"),
+                     "advisory": advisory,
                      "score": score, "na": score is None, "passed": passed, "evidence": main["evidence"],
                      "confidence": main["confidence"], "judge": main["judge"], "judge_version": main["judge_version"],
-                     "all_judges": [{k: r[k] for k in ("judge", "score", "confidence", "evidence")} for r in rs]})
+                     "all_judges": [{**{k: r[k] for k in ("judge", "score", "confidence", "evidence")},
+                                     **({"advisory": True} if r.get("advisory") else {})} for r in rs]})
     return rows, conflicts
 
 
 def score(rows: list[dict], exec_status: str) -> dict:
+    rows = core(rows)
     if is_workflow(rows):
         return workflow_score(rows, exec_status)
     applicable = [r for r in rows if not r["na"]]
@@ -126,6 +148,7 @@ def score(rows: list[dict], exec_status: str) -> dict:
 
 
 def classify_failure(rows: list[dict], exec_status: str, error: dict, manifest: dict | None) -> tuple[str, str]:
+    rows = core(rows)
     if rows and is_workflow(rows):
         return workflow_failure(rows, exec_status, error)
     if exec_status == "timeout":

@@ -34,8 +34,13 @@ def health() -> dict:
         meta = r.json()
         s = meta.get("settings", {})
         info = meta.get("version") if isinstance(meta.get("version"), dict) else None
+        caps = meta.get("capabilities") if isinstance(meta.get("capabilities"), dict) else {}
+        # contract I2 (planned): the agent can mock media for one project, whatever its global setting
+        project_mm = bool(meta.get("supports_project_media_mode") or (info or {}).get("supports_project_media_mode")
+                          or caps.get("project_media_mode"))
         return {"ok": r.status_code == 200, "url": config.VIDEO_AGENT_URL, "media_mode": s.get("_media_effective"),
-                "llm_ready": s.get("_llm_ready"), "version": info, "version_tag": version_tag(info)}
+                "llm_ready": s.get("_llm_ready"), "version": info, "version_tag": version_tag(info),
+                "supports_project_media_mode": project_mm}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "url": config.VIDEO_AGENT_URL, "error": f"not reachable: {type(e).__name__}"}
 

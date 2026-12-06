@@ -1,6 +1,6 @@
 # V4 Execution Report
 
-Branch `v4`, based on the V3 release (`4682d05`), local only (not pushed, `main` untouched). Status: M0 to M4 done. Automated results are in sections 2 and 4. Nobody has judged the visual quality of any output yet: Leo's spot review (section 7) is still open, so V4 is not signed off.
+Developed on branch `v4` (based on the V3 release `4682d05`, last commit `2684ef8` in the old repository). The project now lives in the AI Agent Lab monorepo (`AI Agent Lab/Video agent/`), where the `v4` commit history is not present: the monorepo has two commits on `main` that contain the V4 files. Nothing from the contract work in section 7 is committed. Status: M0 to M4 done, integration contract extensions I1 to I4 implemented. Automated results are in sections 2 and 4. Nobody has judged the visual quality of any output yet: Leo's spot review (section 7) is still open, so V4 is not signed off.
 
 ## 1. What was built
 
@@ -85,25 +85,40 @@ Goal per spec: prove that the tool calls succeed against the real models. Visual
 | Tool calls | write_script, design_anchors, run_production, plan_storyboard x2 | write_script, design_anchors, run_production: all done, 0 errors |
 | API calls | 4 images | 23, all succeeded: 9 images (18 to 60 s each), 5 keyframe checks, 2 narration voices, 5 clips in one wave (wan3.0-video-prime x2 59 to 74 s, wan3.0-video x3 73 to 106 s), 2 ASR checks |
 
-Spend figures come from the app's unit-price table (`qa.UNIT_COST_CNY`), not from the billing console, and the LLM token cost of the text stages is not included (under about ¥0.5). Check the DashScope console for the real amount. Not exercised by M4: spoken dialogue with lip-sync and planned end frames (no dialogue and no state-change shot in this story). Both were exercised live in V3. Raw record: `reports/V4/m4_live_result.json`. The film is `final_121402.mp4` in the throw-away project `_run/v4live/m4_1206_120754` (not committed).
+Spend figures come from the app's unit-price table (`qa.UNIT_COST_CNY`), not from the billing console, and the LLM token cost of the text stages is not included (under about ¥0.5). Check the DashScope console for the real amount. Not exercised by M4: spoken dialogue with lip-sync and planned end frames (no dialogue and no state-change shot in this story). Both were exercised live in V3. Verified against the raw record `reports/V4/m4_live_result.json` (run started 2026-12-06 12:07:54, brief `做一个20秒的暖心短片…`, `tool_errors: []`, 5 of 5 shots `done`, output 19.2 s, elapsed 378 s, spent ¥9.01 of the ¥40.00 cap). The film is `final_121402.mp4` in the throw-away project `_run/v4live/m4_1206_120754` (not committed).
 
 Finding from attempt 1, fixed: the director had no shot budget, so short targets were over-planned (14 shots for 20 s). With the budget the same brief now plans 4 to 6 shots / 18 to 21 s in three mocked-media tries.
 
 ## 5. Tests
 
-`pytest tests`: 133 passed on commit `ec6c976`. `python -m app.tools.scan_secrets`: 0 findings. These are automated checks of rules and workflow. They say nothing about how the pictures and clips look.
+`pytest tests`: 133 passed on commit `ec6c976`; 145 passed after the contract extensions (12 new tests in `tests/test_contract_extensions.py`), run on a sandbox copy of the monorepo folder because the Windows job runner was not available. `python -m app.tools.scan_secrets`: 0 findings (sandbox copy, 3 locations). These are automated checks of rules and workflow. They say nothing about how the pictures and clips look.
 
 ## 6. Spend (evaluation)
 
 Image, video and voice were mocked in the evaluation, so media cost was ¥0. LLM usage over all evaluation runs and the baseline was about 4 million input and 1 million output tokens. The price of qwen3.7-plus was not checked; at about ¥0.8 per million input and ¥2 per million output tokens this is roughly ¥5. M4 added the ¥9.01 estimate above.
 
-## 7. Open items and sign-off
+## 7. Contract extensions I1 to I4 (offline, no paid calls)
+
+Defined in `Shared/INTEGRATION_CONTRACT.md` section 5, all additive:
+
+| ID | What changed | Where |
+| :--- | :--- | :--- |
+| I1 | `GET /api/projects/{pid}/traces` groups the trace files by stage: `initial_output`, `repair_attempts`, `final_output`, `passed_first_try`, plus `tool_calls` and `video_calls`. `?stage=` and `?detail=full` supported. Output is scrubbed again when served | `app/trace.py` (`view`), `app/main.py` |
+| I2 | `POST /api/projects` accepts `media_mode` (`mock` or `real`, else 400), stored as `media_mode_override`. `Media`, the music step, the agent context and `GET /api/projects/{pid}` use the project mode; global settings are never changed. `/api/meta` version block adds `supports_project_media_mode: true` | `app/settings.py` (`project_media_mode`), `app/pipeline.py`, `app/agents/orchestrator.py`, `app/main.py`, `app/version.py`, `app/store.py` |
+| I3 | `llm_usage` (`calls`, `input_tokens`, `output_tokens`) on the project, counted through a context scope around agent turns, text stages and render workers. Every request and edit item in `eval_<label>.json` has it | `app/llm.py` (`usage_scope`), `app/store.py`, `app/agents/crew.py`, `app/pipeline.py`, `app/tools/eval_workflow.py` |
+| I4 | Edit items in `eval_<label>.json` carry `before_snapshot` and `after_snapshot` (settings, anchors, shot fields and statuses, asset paths relative to the project, output stale flag). The evaluation runner also creates its projects with `media_mode: mock` | `app/tools/eval_workflow.py` (`snapshot_view`) |
+
+Also fixed: the workspace-level `.gitignore` ignores every `data/` folder, which silently excluded `app/data/style_presets.json` from the monorepo. `Video agent/.gitignore` now re-includes `app/data/`. The file is shown as untracked until it is committed.
+
+Not covered by I3: LLM calls from a UI button outside an agent turn that are not text stages (for example a manual QA re-check). The old reports (`eval_baseline` to `eval_v4_final2`) do not have the new fields; they appear in reports produced from now on.
+
+## 8. Open items and sign-off
 
 1. Leo's spot review: `reports/V4/spot_review.md` (30 shots from `v4_release`, text only). My own pre-screen found 7 doubtful shots (numbers 3, 6, 9, 10, 12, 24, 27 in the review order); this is the same model family as the agents and is not a verdict. Record the verdict below.
 2. Visual review of the M4 film (optional, not part of the V4 targets).
-3. Push of branch `v4`: not pushed, per the spec.
+3. Push: nothing from this work is committed or pushed. The `v4` branch of the old repository is not in the monorepo; Leo to decide where V4 is committed.
 4. Known remaining issues: contradictions not at 0 (judge noise plus script continuity), `change_outfit` flaky, plans far below target length (news 30 s for 45 s) still stop and ask.
 
-## 8. Spot review verdict (Leo)
+## 9. Spot review verdict (Leo)
 
 Pending.

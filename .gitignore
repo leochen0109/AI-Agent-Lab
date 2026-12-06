@@ -17,7 +17,8 @@ frontend/next-env.d.ts
 APIKEY.txt
 *.key
 settings.json
-data/
+/Video agent/data/
+/Agent Eval Studio/data/
 _run/
 _to_delete/
 *.part

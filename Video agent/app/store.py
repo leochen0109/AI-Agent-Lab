@@ -64,6 +64,8 @@ def new_project(brief: str = "", skill: str = "", title: str = "") -> dict:
         "quick": [],
         "bgm": "",
         "output": {},
+        "media_mode_override": "",   # "", "mock" or "real": this project only (contract I2)
+        "llm_usage": {"calls": 0, "input_tokens": 0, "output_tokens": 0},   # contract I3
         "chat": [],            # display transcript
         "llm_messages": [],    # raw conversation for the orchestrator
     }
@@ -81,6 +83,15 @@ def get(pid: str) -> dict:
     p = json.loads(f.read_text(encoding="utf-8"))
     _cache[pid] = p
     return p
+
+
+def add_llm_usage(pid: str, input_tokens: int, output_tokens: int) -> None:
+    """Add one LLM call to the project's running total (contract I3)."""
+    with edit(pid) as p:
+        u = p.setdefault("llm_usage", {"calls": 0, "input_tokens": 0, "output_tokens": 0})
+        u["calls"] = int(u.get("calls", 0)) + 1
+        u["input_tokens"] = int(u.get("input_tokens", 0)) + int(input_tokens or 0)
+        u["output_tokens"] = int(u.get("output_tokens", 0)) + int(output_tokens or 0)
 
 
 def snapshot(pid: str) -> dict:

@@ -34,14 +34,25 @@ FAST = os.getenv("LDPS_FAST", "0") == "1"
 OFFLINE = os.getenv("LDPS_OFFLINE", "0") == "1"
 
 
+def _video_agent_dir() -> Path:
+    """LDPS_VIDEO_AGENT_DIR (relative paths are relative to this project), else the parallel sibling layout
+    AI Agent Lab/Video agent (spec v3, PROJECT_STATUS §1), else the legacy nested layout (this folder's parent)."""
+    env = os.getenv("LDPS_VIDEO_AGENT_DIR")
+    if env:
+        p = Path(env)
+        return (p if p.is_absolute() else ROOT / p).resolve()
+    sibling = ROOT.parent / "Video agent"
+    return (sibling if sibling.is_dir() else ROOT.parent).resolve()
+
+
 def dashscope_key() -> str:
-    """DASHSCOPE_API_KEY env, else the sibling 万镜 Agent's saved settings (same machine, same owner)."""
+    """DASHSCOPE_API_KEY env, else the video agent's saved settings (same machine, same owner). Never stored."""
     if OFFLINE:
         return ""
     k = os.getenv("DASHSCOPE_API_KEY", "")
     if k:
         return k
-    sib = ROOT.parent / "data" / "settings.json"
+    sib = VIDEO_AGENT_DIR / "data" / "settings.json"
     if sib.exists():
         try:
             return json.loads(sib.read_text(encoding="utf-8")).get("dashscope_api_key", "") or ""
@@ -68,7 +79,7 @@ REAL_COST_PER_S_USD = float(os.getenv("LDPS_REAL_COST_PER_S_USD", "0.17"))
 
 # spec v2.1: workflow evaluation
 # The video agent's folder: its fixtures (eval/) and evaluation reports (reports/V4/) are read from here.
-VIDEO_AGENT_DIR = Path(os.getenv("LDPS_VIDEO_AGENT_DIR") or ROOT.parent).resolve()
+VIDEO_AGENT_DIR = _video_agent_dir()
 # The text judge should not be the model the agent itself uses (qwen3.7-plus in V4). Proposed, not confirmed.
 TEXT_JUDGE_MODEL = os.getenv("LDPS_TEXT_JUDGE_MODEL", "qwen-max")
 SPOT_REVIEW_SIZE = int(os.getenv("LDPS_SPOT_REVIEW_SIZE", "30"))

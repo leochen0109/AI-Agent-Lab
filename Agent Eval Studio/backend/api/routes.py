@@ -8,6 +8,7 @@ from fastapi import APIRouter, Body, HTTPException, Query
 from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import func, select
 
+from .. import domains
 from ..adapters import wanjing
 from ..core import config
 from ..core.db import session
@@ -49,6 +50,8 @@ def _visible(s, task_id: str) -> None:
 def meta():
     with session() as s:
         return {"versions": {k: v for k, v in vars(versions).items() if k.isupper()},
+                "domains": [{"id": p.id, "name": p.name, "version": p.version, "status": p.status} for p in domains.all_packs()],
+                "provenance": domains.EXECUTION_SOURCES,
                 "judge_versions": {"mock": judges.judge_version("mock"), "real": judges.judge_version("real")},
                 "llm_available": llm.available(), "offline": config.OFFLINE,
                 "limits": {"repeat_n": config.REPEAT_N, "real_cost_cap_usd": config.REAL_COST_CAP_USD}, "video_agent": wanjing.health(),
@@ -56,10 +59,49 @@ def meta():
                 "database": config.DATABASE_URL.split(":")[0]}
 
 
-@api.get("/overview")
-def overview():
+@api.get("/domains")
+def domain_list():
+    """spec v3 §11.4: the registered Domain Packs and how much data each one has."""
     with session() as s:
-        return analysis.overview(s)
+        out = []
+        for p in domains.all_packs():
+            d = p.describe()
+            d["tasks"] = s.scalar(select(func.count()).select_from(Task).where(Task.domain_id == p.id))
+            d["datasets"] = s.scalar(select(func.count()).select_from(Dataset).where(Dataset.domain_id == p.id))
+            d["default"] = p.id == domains.DEFAULT_DOMAIN
+            out.append(d)
+        return out
+
+
+@api.get("/domains/{domain_id}/stages")
+def domain_stages(domain_id: str):
+    if not domains.exists(domain_id):
+        raise HTTPException(404, "unknown domain")
+    p = domains.get(domain_id)
+    return {"domain_id": p.id, "version": p.version, "rules_version": p.rules_version,
+            "stages": [st.to_dict() for st in p.stages], "tool_stages": p.tool_stages}
+
+
+@api.post("/domains/{domain_id}/fixtures/import")
+def domain_fixtures(domain_id: str):
+    """Offline fixture dataset of a domain: video_agent reads the video agent's eval/, coding_agent ships its own."""
+    with session() as s:
+        if domain_id == "coding_agent":
+            from ..services import coding
+            return coding.import_fixtures(s)
+        if domain_id == "video_agent":
+            workflow.ensure_agent(s)
+            try:
+                return workflow.import_fixtures(s)
+            except FileNotFoundError as e:
+                raise HTTPException(404, str(e))
+        raise HTTPException(404 if not domains.exists(domain_id) else 409, "this domain has no fixtures yet (skeleton pack)")
+
+
+@api.get("/overview")
+def overview(domain_id: str | None = None):
+    with session() as s:
+        return analysis.overview(s, domain_id)
 
 
 @api.get("/agents")
@@ -85,14 +127,30 @@ def pg_start(body: dict = Body(...)):
     text = (body.get("text") or "").strip()
     if not text:
         raise HTTPException(400, "requirement text is empty")
-    keys = body.get("agents") or ["mock-video-agent@1.0", "mock-video-agent@2.0"]
+    mode, dom = body.get("mode") or "film", body.get("domain_id") or domains.DEFAULT_DOMAIN
+    try:
+        playground.check_mode(dom, mode)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    keys = body.get("agents") or playground.DEFAULT_AGENTS[(dom, mode)]
     with session() as s:
+        if dom == "coding_agent":
+            from ..services import coding
+            coding.ensure_agents(s)
         valid = {a.key: a for a in s.scalars(select(AgentVersion))}
         bad = [k for k in keys if k not in valid]
         if bad:
             raise HTTPException(400, f"unknown agents {bad}")
-        keys = list(dict.fromkeys(_agent(s, k).key for k in keys))
-        run = playground.start(s, text, keys, use_llm=bool(body.get("use_llm", True)))
+        avs = [_agent(s, k) for k in keys]
+        wrong = [a.label for a in avs if (a.domain_id or domains.DEFAULT_DOMAIN) != dom]
+        if wrong:
+            raise HTTPException(400, f"{wrong} do not belong to the {dom} domain")
+        if mode == "workflow" and dom == "video_agent":
+            film = [a.label for a in avs if a.kind == "real" and not execution.is_workflow_agent(a)]
+            if film:
+                raise HTTPException(400, f"workflow mode runs mock agents or WF-LIVE, not the film agent {film}")
+        keys = list(dict.fromkeys(a.key for a in avs))
+        run = playground.start(s, text, keys, use_llm=bool(body.get("use_llm", True)), mode=mode, domain_id=dom)
         return {"id": run.id}
 
 
@@ -151,9 +209,17 @@ def req_parse(body: dict = Body(...)):
 @api.post("/requirements")
 def req_create(body: dict = Body(...)):
     text = (body.get("text") or "").strip()
+    draft = bool(body.get("draft"))
+    if body.get("conversation") is not None:
+        with session() as s:
+            try:
+                r = reqsvc.create_conversation(s, text, body["conversation"], source=body.get("source", "expert"), draft=draft)
+                tasks = [reqsvc.conversation_task(s, r)] if not draft else []
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            return {"requirement": r.to_dict(), "tasks": [t.to_dict() for t in tasks], "similar": []}
     if not text:
         raise HTTPException(400, "requirement text is empty")
-    draft = bool(body.get("draft"))
     with session() as s:
         r = reqsvc.create_requirement(s, text, source=body.get("source", "real"), use_llm=bool(body.get("use_llm", True)),
                                       provenance={"entered_in": "requirements page"}, status="draft" if draft else "published")
@@ -175,6 +241,8 @@ def req_patch(rid: str, body: dict = Body(...)):
     with session() as s:
         r = _requirement(s, rid)
         try:
+            if body.get("conversation") is not None:
+                return reqsvc.edit_conversation(s, r, body["conversation"], body.get("text")).to_dict()
             return reqsvc.edit_requirement(s, r, body).to_dict()
         except dssvc.StateError as e:
             raise HTTPException(409, str(e))
@@ -219,7 +287,8 @@ def req_gen(rid: str, body: dict = Body(default={})):
 # ------------------------------------------------------------------ tasks
 @api.get("/tasks")
 def task_list(category: str | None = None, difficulty: str | None = None, source: str | None = None, origin: str | None = None,
-              q: str | None = None, requirement_id: str | None = None):
+              q: str | None = None, requirement_id: str | None = None, domain_id: str | None = None,
+              task_kind: str | None = None):
     with session() as s:
         hidden = visibility.hidden_task_ids(s)
         rows = []
@@ -232,8 +301,11 @@ def task_list(category: str | None = None, difficulty: str | None = None, source
                 continue
             if requirement_id and t.requirement_id != requirement_id:
                 continue
+            if domain_id and t.domain_id != domain_id or task_kind and t.task_kind != task_kind:
+                continue
             d = {k: getattr(t, k) for k in ("id", "title", "prompt", "parent_category", "subcategory", "difficulty", "source", "origin",
-                                            "generation_method", "constraints", "scenario", "created_at", "requirement_id", "status")}
+                                            "generation_method", "constraints", "scenario", "created_at", "requirement_id", "status",
+                                            "domain_id", "task_kind")}
             d["hidden"] = t.id in hidden
             if d["hidden"]:
                 d.update(title=visibility.MASK, prompt="", constraints={}, scenario="")
@@ -275,9 +347,9 @@ def task_patch(tid: str, body: dict = Body(...)):
 
 # ------------------------------------------------------------------ taxonomy
 @api.get("/taxonomy")
-def tax():
+def tax(domain_id: str | None = None):
     with session() as s:
-        return taxonomy.coverage(s)
+        return taxonomy.coverage(s, domain_id)
 
 
 @api.post("/taxonomy/nodes")
@@ -333,7 +405,10 @@ def rub_save(rid: str, body: dict = Body(...)):
     with session() as s:
         rb = _404(s.get(Rubric, rid))
         _visible(s, rb.task_id)
-        new = rubsvc.save_new_version(s, rb, body["criteria"], body.get("editor", "editor"), body.get("note", ""))
+        try:
+            new = rubsvc.save_new_version(s, rb, body["criteria"], body.get("editor", "editor"), body.get("note", ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         return rubsvc.as_dict(s, new)
 
 
@@ -388,10 +463,13 @@ def exe_rescore(eid: str, body: dict = Body(default={})):
         e = _404(s.get(Execution, eid))
         if e.mode != "real":
             raise HTTPException(409, "repeat scoring is for real executions: mock scoring is deterministic")
-        if not llm.available():
-            raise HTTPException(409, "the VLM judge is not available (no key or offline mode): there is nothing to repeat")
+        if not workflow.is_workflow_execution(e):
+            raise HTTPException(409, "repeat scoring measures the text judge on workflow runs (spec v3 §6.4); rendered "
+                                     "media is not scored, so there is no visual score to repeat")
+        if not text_judge.available():
+            raise HTTPException(409, "the text judge is not available (no key or offline mode): there is nothing to repeat")
         if not body.get("confirm_paid"):
-            raise HTTPException(400, f"this calls the paid VLM judge {n} times; pass confirm_paid=true")
+            raise HTTPException(400, f"this calls the paid text judge ({text_judge.model()}) {n} times; pass confirm_paid=true")
         try:
             return annotation.rescore(s, e, n)
         except ValueError as err:
@@ -400,7 +478,7 @@ def exe_rescore(eid: str, body: dict = Body(default={})):
 
 @api.get("/executions")
 def exe_list(agent: str | None = None, status: str | None = None, mode: str | None = None, task_id: str | None = None,
-             failure: str | None = None, limit: int = 200):
+             failure: str | None = None, limit: int = 200, domain_id: str | None = None):
     with session() as s:
         hidden = visibility.hidden_task_ids(s)
         avs = {a.id: a for a in s.scalars(select(AgentVersion))}
@@ -414,7 +492,10 @@ def exe_list(agent: str | None = None, status: str | None = None, mode: str | No
             if failure and (not fin or (fin.get("failure_category") or "Unclassified") != failure or fin.get("success")):
                 continue
             t = s.get(Task, e.task_id)
-            rows.append({"id": e.id, "agent": av.label, "agent_key": av.key, "mode": e.mode, "origin": e.origin, "status": e.status,
+            if domain_id and (t.domain_id if t else "") != domain_id:
+                continue
+            rows.append({"domain_id": t.domain_id if t else "", "id": e.id, "agent": av.label, "agent_key": av.key, "mode": e.mode, "origin": e.origin, "status": e.status,
+                         "execution_source": e.execution_source, "media_mode": e.media_mode, "cost_status": e.cost_status,
                          "context": e.context, "task_id": e.task_id,
                          "title": visibility.MASK if e.task_id in hidden else (t.title if t else ""),
                          "subcategory": t.subcategory if t else "", "latency_s": e.latency_s, "cost": e.est_cost_usd,
@@ -461,7 +542,7 @@ def access_logs(limit: int = 200):
 def exe_import(body: dict = Body(default={})):
     path = body.get("path")
     if not path:
-        cands = sorted((config.ROOT.parent / "data" / "projects").glob("*/project.json"))
+        cands = sorted((config.VIDEO_AGENT_DIR / "data" / "projects").glob("*/project.json"))
         cands = [c for c in cands if '"video"' in c.read_text(encoding="utf-8", errors="ignore")]
         if not cands:
             raise HTTPException(404, "no finished 万镜 project found next to this folder")
@@ -524,8 +605,12 @@ def rev_submit(eid: str, body: dict = Body(...)):
             visibility.log_access(s, who, "hidden_review", eid, e.task_id)
         if not annotation.annotations(s, eid):
             raise HTTPException(409, "this execution has not been evaluated yet")
-        hr = annotation.submit_review(s, eid, who or "reviewer", body.get("decision", "confirm"),
-                                      body.get("overrides", []), body.get("notes", ""), body.get("failure_category"))
+        try:
+            hr = annotation.submit_review(s, eid, who or "reviewer", body.get("decision", "confirm"),
+                                          body.get("overrides", []), body.get("notes", ""), body.get("failure_category"),
+                                          stage_overrides=body.get("stage_overrides"))
+        except ValueError as err:
+            raise HTTPException(400, str(err))
         dssvc.relabel_for(s, eid)
         return visibility.mask_review(hr.to_dict()) if hidden else hr.to_dict()
 
@@ -544,7 +629,11 @@ def ds_list():
 @api.post("/datasets")
 def ds_create(body: dict = Body(...)):
     with session() as s:
-        ds = dssvc.create_dataset(s, body["name"], body.get("purpose", ""))
+        try:
+            ds = dssvc.create_dataset(s, body["name"], body.get("purpose", ""), tier=body.get("dataset_tier") or "release",
+                                      domain_id=body.get("domain_id") or domains.DEFAULT_DOMAIN)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         if body.get("task_ids"):
             try:
                 dssvc.create_version(s, ds, body["task_ids"], body.get("changelog", "initial version"))
@@ -636,11 +725,12 @@ def bench_create(body: dict = Body(...)):
 
 
 @api.get("/benchmarks")
-def bench_list():
+def bench_list(domain_id: str | None = None):
     with session() as s:
         avs = {a.id: a for a in s.scalars(select(AgentVersion))}
         return [{**r.to_dict(), "label": avs[r.agent_version_id].label, "agent_key": avs[r.agent_version_id].key}
-                for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()))]
+                for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()))
+                if not domain_id or (r.domain_id or domains.DEFAULT_DOMAIN) == domain_id]
 
 
 @api.get("/benchmarks/compare")
@@ -684,16 +774,19 @@ def bench_cancel(bid: str):
 
 
 @api.get("/benchmarks/{bid}")
-def bench_get(bid: str):
+def bench_get(bid: str, category: str | None = None, difficulty: str | None = None, split: str | None = None,
+              origin: str | None = None, failure_category: str | None = None):
     with session() as s:
-        return benchmark.detail(s, _404(s.get(BenchmarkRun, bid)))
+        return benchmark.detail(s, _404(s.get(BenchmarkRun, bid)), {"category": category, "difficulty": difficulty,
+                                                                     "split": split, "origin": origin,
+                                                                     "failure_category": failure_category})
 
 
 # ------------------------------------------------------------------ failures & improvements
 @api.get("/failures")
-def fail(agent: str | None = None, runs: str | None = None):
+def fail(agent: str | None = None, runs: str | None = None, domain_id: str | None = None, group_by: str | None = None):
     with session() as s:
-        return analysis.failures(s, agent, [r for r in (runs or "").split(",") if r] or None)
+        return analysis.failures(s, agent, [r for r in (runs or "").split(",") if r] or None, domain_id, group_by)
 
 
 @api.get("/improvements")
@@ -785,6 +878,26 @@ def wf_view(eid: str):
         if not workflow.is_workflow_execution(e):
             raise HTTPException(404, "not a workflow run")
         return workflow.view(s, e)
+
+
+@api.get("/executions/{eid}/stages")
+def exe_stages(eid: str):
+    """spec v3 §11.4: per-stage verdicts, issues, tool calls, repair logs and artifact roles, for any domain."""
+    from ..services import stages
+    with session() as s:
+        return stages.view(s, _visible_execution(s, eid))
+
+
+@api.post("/executions/{eid}/import-stage-logs")
+def exe_stage_logs(eid: str, body: dict = Body(...)):
+    """spec v3 §5.2 / contract I1: an agent's per-stage outputs and self-repair attempts (append-only)."""
+    from ..services import stages
+    with session() as s:
+        e = _visible_execution(s, eid)
+        try:
+            return stages.import_stage_logs(s, e, body)
+        except ValueError as err:
+            raise HTTPException(400, str(err))
 
 
 @api.post("/executions/{eid}/text-judge")

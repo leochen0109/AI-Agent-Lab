@@ -126,7 +126,7 @@ LABELS = {
 def state_summary(p: dict) -> dict:
     sc = p.get("script") or {}
     return {
-        "title": p.get("title"), "settings": p["settings"], "media_mode": settings.media_mode(),
+        "title": p.get("title"), "settings": p["settings"], "media_mode": settings.project_media_mode(p),
         "script": {"title": sc.get("title"), "logline": sc.get("logline"), "scenes": len(sc.get("scenes") or []),
                    "lines": sum(len(s.get("lines") or []) for s in sc.get("scenes") or [])} if sc else None,
         "anchors": [{"id": a["id"], "type": a["type"], "name": a["name"], "has_image": bool(a.get("image")),
@@ -533,7 +533,7 @@ def _user_context(p: dict, text: str, mode: str, skill: str, attachments: list[d
     if s:
         lines.append(f"[技能：/{s['name']}]")
     lines.append(f"[项目设置：画幅 {st['aspect']}，目标时长 {st['target_duration']}s，叙事 {st['narrative_mode']}，风格 {st.get('style_name') or '未定'}；"
-                 f"生成模式：{'真实模型' if settings.media_mode() == 'real' else '模拟（未配置 DashScope Key，画面为占位图）'}]")
+                 f"生成模式：{'真实模型' if settings.project_media_mode(p) == 'real' else '模拟（未配置 DashScope Key，画面为占位图）'}]")
     for a in attachments:
         lines.append(f"[附件：{a['kind']} {a['name']} → upload_path={a['path']}]")
     lines.append(text)
@@ -541,6 +541,11 @@ def _user_context(p: dict, text: str, mode: str, skill: str, attachments: list[d
 
 
 def run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attachments: list[dict] | None = None) -> None:
+    with llm.usage_scope(pid):
+        _run_turn(pid, text, mode, skill, attachments)
+
+
+def _run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attachments: list[dict] | None = None) -> None:
     rt = store.runtime(pid)
     rt.update(running=True, cancel=False)
     runner = Runner(pid)

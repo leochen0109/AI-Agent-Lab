@@ -233,26 +233,25 @@ def test_restart_closes_runs_left_open(client, fake):
         assert s.get(BenchmarkRun, "bench_stale").status == "failed"
 
 
-# ------------------------------------------------------------------ §4.3
-def test_repeat_scoring_reports_agreement_and_queues_unstable_verdicts(client, fake, monkeypatch):
+# ------------------------------------------------------------------ §4.3 (changed by spec v3 §2.3 / §6.4)
+def test_film_runs_have_no_visual_score_to_repeat_and_vlm_never_sets_a_score(client, fake, monkeypatch):
+    """v2 repeated the VLM film score. In v3 rendered media is evidence only: the VLM still looks (and can disagree
+    with the rule judge), but its numbers never become the score, so there is nothing to re-score on a film run.
+    Repeat scoring moved to the text judge on workflow runs (tests/integration/test_v3_platform.py)."""
     eid = run_real(client, task("rs"))
     evaluated(eid)
-    assert client.post(f"/api/executions/{eid}/rescore", json={"confirm_paid": True}).status_code == 409   # no VLM offline
 
-    scores = iter([1.0, 1.0, 0.0, 1.0, 1.0])
-
-    def flaky(criteria, video, status):
-        s = next(scores)
-        return [judges._r(c["code"], s, f"run {s}", 0.9, "vlm", judges.vlm_version()) for c in criteria if c["type"] == "soft"]
+    def generous(criteria, video, status):
+        return [judges._r(c["code"], 1.0, "looks great", 0.95, "vlm", judges.vlm_version()) for c in criteria if c["type"] == "soft"]
     monkeypatch.setattr(llm, "available", lambda: True)
-    monkeypatch.setattr(judges, "vlm_judge", flaky)
-    assert client.post(f"/api/executions/{eid}/rescore", json={}).status_code == 400           # costs money: confirm
-    before = len(client.get(f"/api/executions/{eid}").json()["annotations"])
-    r = client.post(f"/api/executions/{eid}/rescore", json={"confirm_paid": True}).json()
-    assert r["n"] == 5 and r["scored"] == 5 and r["agreement"] == 0.8 and r["unstable"] and r["score_std"] > 0
-    assert len(client.get(f"/api/executions/{eid}").json()["annotations"]) == before + 5
-    item = next(i for i in client.get("/api/reviews?status=open").json() if i["execution_id"] == eid)
-    assert "unstable_verdict" in item["reasons"]
+    monkeypatch.setattr(judges, "vlm_judge", generous)
+    r = client.post(f"/api/executions/{eid}/rescore", json={"confirm_paid": True})
+    assert r.status_code == 409 and "rendered media is not scored" in r.json()["detail"]
+    ann = client.post(f"/api/executions/{eid}/evaluate", json={}).json()
+    soft = [x for x in ann["results"] if x["type"] == "soft"]
+    assert soft and all(x["score"] is None for x in soft)                    # the VLM's 1.0 did not become the score
+    assert all(j.get("advisory") for x in soft for j in x["all_judges"] if j["judge"] == "vlm")
+    assert ann["verdict"] == "needs_review" and "~advisory" in ann["judge_version"]
 
 
 def test_live_events_are_visible_while_running(client, fake):

@@ -15,3 +15,10 @@ JUDGE_HEURISTIC = "heuristic-judge-v1"
 LEGACY_JUDGES = "judges-v1"         # records written before v2: model, prompt and frame sampling not recorded
 WORKFLOW_RUBRIC = "wf-rubric-v1"      # stage rubric from the video agent's V4 §2 contract (spec v2.1 §4.4)
 WORKFLOW_SCORING = "wf-scoring-v1"    # all hard stage rules pass and the text judge score >= 0.70
+# spec v3.0
+SCORING_VERSION_NOTE = "scoring-v1 is unchanged for mock film runs; real-film VLM scores are advisory from v3 (judge bundle '+advisory')"
+DOMAIN_PACK_VIDEO = "video-pack-v1"   # video_agent Domain Pack: wf-rules-v1 + text judge + wf-rubric-v1 + wf-scoring-v1
+DOMAIN_PACK_SKELETON = "skeleton-pack-v0"   # coding / customer service / data analysis reference packs (generic rules)
+SCHEMA_VERSION = "ldps-schema-v3"
+DOMAIN_PACK_CODING = "coding-pack-v1"   # coding_agent reference pack: code-rules-v1 + code-rubric-v1 + stage-scoring-v1
+STAGE_SCORING = "stage-scoring-v1"      # generic Domain Pack scoring: the run finished and every applicable hard stage passed

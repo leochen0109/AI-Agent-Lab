@@ -15,3 +15,6 @@ _run/
 # raw media evidence stays local
 reports/**/*.mp4
 reports/**/*.wav
+
+# the workspace-level .gitignore ignores every data/ folder; this one holds shipped presets
+!app/data/

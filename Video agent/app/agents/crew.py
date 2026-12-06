@@ -39,7 +39,8 @@ def _ask(stage: str, project: dict, system: str, user: str, temperature: float, 
     meta: list = []
     error, data, issues = "", None, []
     try:
-        data = llm.chat_json(system, user, temperature=temperature, meta=meta)
+        with llm.usage_scope(project.get("id")):
+            data = llm.chat_json(system, user, temperature=temperature, meta=meta)
         if check:
             try:
                 issues = check(data)

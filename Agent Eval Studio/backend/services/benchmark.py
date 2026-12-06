@@ -64,6 +64,24 @@ def create(s: Session, dataset_version_id: str, agent_version_id: str, splits: l
     dv = s.get(DatasetVersion, dataset_version_id)
     if dv.status == "draft":
         raise ValueError("benchmark needs a published or frozen dataset version")
+    from ..models import Dataset
+    ds = s.get(Dataset, dv.dataset_id)
+    dom = (ds.domain_id if ds else None) or "video_agent"
+    if (av.domain_id or "video_agent") != dom:
+        raise ValueError(f"this dataset belongs to the {dom} domain and {av.label} is a {av.domain_id} agent: "
+                         "domains are never mixed in one benchmark")
+    if dom != "video_agent":
+        from .. import domains
+        from .annotation import domain_versions
+        pack = domains.get(dom)
+        jv, sv = domain_versions(pack)
+        run = BenchmarkRun(id=new_id("bench"), name=name or f"{av.label} on v{dv.version}", dataset_version_id=dv.id,
+                           agent_version_id=av.id, rubric_version=pack.rubric_template_version, judge_version=jv,
+                           scoring_version=sv, splits=splits or ["dev", "val", "hidden"], config=config or {},
+                           status="pending", baseline_run_id=baseline_run_id, progress={"done": 0, "total": 0}, domain_id=dom)
+        s.add(run)
+        s.flush()
+        return run
     wf = is_workflow_dataset(s, dv.id)
     if (wf and not (execution.is_workflow_agent(av) or av.kind == "mock")) or (not wf and execution.is_workflow_agent(av)):
         raise ValueError("workflow fixtures run only with a workflow agent version (WF-LIVE or a mock), and film tasks "
@@ -73,7 +91,8 @@ def create(s: Session, dataset_version_id: str, agent_version_id: str, splits: l
                        judge_version=judges.workflow_version() if wf else judges.judge_version(av.kind),
                        scoring_version=WORKFLOW_SCORING if wf else SCORING_VERSION, splits=splits or ["dev", "val", "hidden"],
                        config=config or {},
-                       status="pending", baseline_run_id=baseline_run_id, progress={"done": 0, "total": 0})
+                       status="pending", baseline_run_id=baseline_run_id, progress={"done": 0, "total": 0},
+                       domain_id=dom)
     s.add(run)
     s.flush()
     return run
@@ -97,6 +116,30 @@ def _close(run_id: str, status: str, error: str = "", skipped: list | None = Non
         if skipped:
             m["skipped_tasks"] = skipped
         r.metrics, r.status, r.ended_at = m, status, time.time()
+        stamp_v3(s, r)
+
+
+def stamp_v3(s: Session, run: BenchmarkRun) -> None:
+    """spec v3 §4.2: stage metrics and where the executions came from, stored on the run."""
+    m = run.metrics or {}
+    wf = m.get("workflow") or {}
+    run.stage_metrics = {k: wf[k] for k in ("stage_pass_rate", "stage_counts", "first_failing_stage") if k in wf}
+    run.execution_source_summary = source_summary(s, run.id, run.config or {})
+
+
+def source_summary(s: Session, run_id: str, run_config: dict | None = None) -> dict:
+    """How many executions of each source, media mode and cost status, plus any token totals the agent reported."""
+    from ..models import Execution
+    ids = [r.execution_id for r in results(s, run_id)]
+    out: dict = {"sources": {}, "media_modes": {}, "cost_status": {}}
+    for e in s.scalars(select(Execution).where(Execution.id.in_(ids))) if ids else []:
+        for key, val in (("sources", e.execution_source), ("media_modes", e.media_mode), ("cost_status", e.cost_status)):
+            out[key][val or "unknown"] = out[key].get(val or "unknown", 0) + 1
+    usage = (run_config or {}).get("usage") or {}
+    if usage:
+        out["reported_usage"] = {k: usage[k] for k in ("calls", "prompt_tokens", "completion_tokens", "models") if k in usage}
+    out["mixed_sources"] = len(out["sources"]) > 1
+    return out
 
 
 def _execute_run(run_id: str) -> None:
@@ -234,7 +277,27 @@ def metrics(s: Session, run_id: str) -> dict:
     return m
 
 
-def detail(s: Session, run: BenchmarkRun) -> dict:
+FILTERS = ("category", "difficulty", "split", "origin", "failure_category")
+
+
+def summary(rows: list[dict]) -> dict:
+    """Summary KPIs over a (filtered) set of result rows, so the cards match the table (spec v3 Stage 7)."""
+    n = len(rows)
+    if not n:
+        return {"tasks": 0}
+    fails: dict[str, int] = {}
+    for r in rows:
+        if not r["success"]:
+            fails[r["failure_category"] or "Unclassified"] = fails.get(r["failure_category"] or "Unclassified", 0) + 1
+    return {"tasks": n, "success_rate": round(sum(r["success"] for r in rows) / n, 4),
+            "hard_pass_rate": round(sum(r["hard_pass"] for r in rows) / n, 4),
+            "avg_quality": round(statistics.mean(r["weighted_score"] for r in rows), 4),
+            "avg_latency_s": round(statistics.mean(r["latency_s"] for r in rows), 1),
+            "cost_per_task_usd": round(statistics.mean(r["cost_usd"] for r in rows), 3),
+            "failure_categories": dict(sorted(fails.items(), key=lambda kv: -kv[1]))}
+
+
+def detail(s: Session, run: BenchmarkRun, filters: dict | None = None) -> dict:
     d = run.to_dict()
     d["agent"] = s.get(AgentVersion, run.agent_version_id).to_dict()
     dv = s.get(DatasetVersion, run.dataset_version_id)
@@ -248,18 +311,56 @@ def detail(s: Session, run: BenchmarkRun) -> dict:
                      "subcategory": t.subcategory, "parent_category": t.parent_category, "difficulty": t.difficulty,
                      "origin": t.origin})
     d["results"] = rows
+    f = {k: v for k, v in (filters or {}).items() if k in FILTERS and v}
+    if f:
+        keep = [r for r in rows if all(str(r.get("subcategory" if k == "category" else k) or "") == str(v)
+                                       or (k == "category" and r.get("parent_category") == v) for k, v in f.items())]
+        d["filters"], d["filtered_metrics"] = f, summary(keep)
+    else:
+        d["filtered_metrics"] = summary(rows)
+    if not run.execution_source_summary:
+        d["execution_source_summary"] = source_summary(s, run.id, run.config)
     return d
 
 
-def comparability(runs: list[BenchmarkRun]) -> list[dict]:
-    """Reasons why score differences between these runs may not be caused by the agent."""
+def comparability(runs: list[BenchmarkRun], s: Session | None = None) -> list[dict]:
+    """Reasons why score differences between these runs may not be caused by the agent (spec v3 §8.3)."""
     out = []
     for kind, field, text in (("judge_version", "judge_version", "These runs were scored by different judge versions."),
                               ("scoring_version", "scoring_version", "These runs used different scoring rules."),
-                              ("dataset_version", "dataset_version_id", "These runs used different dataset versions.")):
+                              ("dataset_version", "dataset_version_id", "These runs used different dataset versions."),
+                              ("rubric_version", "rubric_version", "These runs used different rubric templates.")):
         values = sorted({getattr(r, field) for r in runs})
         if len(values) > 1:
             out.append({"type": kind, "message": text, "values": values})
+    # the workflow judge bundle is "<rules>+<text judge>": say which half differs
+    parts = [str(r.judge_version).split("+", 1) for r in runs if str(r.judge_version).startswith("wf-rules")]
+    if len(parts) == len(runs) and len(runs) > 1:
+        if len({p[0] for p in parts}) > 1:
+            out.append({"type": "rules_version", "message": "These runs used different rule sets.", "values": sorted({p[0] for p in parts})})
+        if len({p[-1] for p in parts}) > 1:
+            out.append({"type": "text_judge_version", "message": "These runs used different text judges.",
+                        "values": sorted({p[-1] for p in parts})})
+    doms = sorted({r.domain_id or "video_agent" for r in runs})
+    if len(doms) > 1:
+        out.append({"type": "domain", "message": "These runs belong to different domains: their scores are not comparable.",
+                    "values": doms})
+    splits = sorted({",".join(sorted(r.splits or [])) for r in runs})
+    if len(splits) > 1:
+        out.append({"type": "splits", "message": "These runs evaluated different splits.", "values": splits})
+    if s is not None:
+        srcs = [tuple(sorted((r.execution_source_summary or source_summary(s, r.id, r.config)).get("sources", {}))) for r in runs]
+        if len(set(srcs)) > 1:
+            out.append({"type": "execution_source",
+                        "message": "These runs come from different execution sources (mock, live workflow, imported report "
+                                   "or full live): compare them only with that in mind.",
+                        "values": sorted({"+".join(x) or "none" for x in srcs})})
+        gaps = sorted({"state fields provided" if (r.metrics or {}).get("workflow", {}).get("state_fields_provided")
+                       else "state fields not provided" for r in runs if (r.metrics or {}).get("workflow")})
+        if len(gaps) > 1:
+            out.append({"type": "capability_gap", "message": "Some agent versions do not provide start/end state fields; "
+                                                             "those checks are not_provided and excluded from deltas.",
+                        "values": gaps})
     return out
 
 
@@ -284,6 +385,27 @@ def compare(s: Session, ids: list[str]) -> dict:
                                                  "difficulty": t.difficulty, "origin": t.origin, "split": e.split, "scores": {}})
             row["scores"][label] = {"success": e.success, "score": e.weighted_score, "execution_id": e.execution_id,
                                     "failure_category": e.failure_category}
-    return {"runs": [{**r.to_dict(), "label": l} for r, l in zip(runs, labels)], "labels": labels,
-            "warnings": comparability(runs),
+    from .. import domains
+    doms = sorted({r.domain_id or "video_agent" for r in runs})
+    pack = domains.get(doms[0]) if len(doms) == 1 and domains.exists(doms[0]) else None
+    stage_ids: list[str] = []
+    for r in runs:
+        for st in ((r.metrics or {}).get("workflow") or {}).get("stage_pass_rate", {}):
+            if st not in stage_ids:
+                stage_ids.append(st)
+    order = pack.stage_ids() if pack else []
+    stage_ids.sort(key=lambda x: order.index(x) if x in order else 99)
+
+    def first_fail(r, st):
+        wf = (r.metrics or {}).get("workflow") or {}
+        if "first_failing_by_stage" in wf:
+            return wf["first_failing_by_stage"].get(st, 0)
+        return wf.get("first_failing_stage", {}).get(pack.stage_name(st) if pack else st, 0)
+    matrix = [{"stage": st, "name": pack.stage_name(st) if pack else st,
+               "rates": {l: ((r.metrics or {}).get("workflow") or {}).get("stage_pass_rate", {}).get(st) for r, l in zip(runs, labels)},
+               "first_fail": {l: first_fail(r, st) for r, l in zip(runs, labels)}} for st in stage_ids]
+    return {"domain_ids": doms, "runs": [{**r.to_dict(), "label": l, "execution_source_summary": r.execution_source_summary or source_summary(s, r.id, r.config)}
+                     for r, l in zip(runs, labels)], "labels": labels,
+            "stage_matrix": matrix,
+            "warnings": comparability(runs, s),
             "tasks": sorted(by_task.values(), key=lambda x: (x["subcategory"], x["title"]))}

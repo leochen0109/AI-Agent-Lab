@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from ..core import config
 from ..core.ids import new_id, sha
 from ..core.versions import WORKFLOW_RUBRIC, WORKFLOW_SCORING
+from ..domains.base import llm_usage
 from ..evaluation import judges, workflow_rules
 from ..models import (Agent, AgentVersion, Annotation, BenchmarkRun, Dataset, DatasetSample, EvaluationResult, Execution,
                       ShotReview, Task, ToolCall)
@@ -90,7 +91,23 @@ def snapshot_from_report_request(r: dict, label: str) -> dict:
             "agent_judge": r.get("judge"), "agent_rule_issues": r.get("rule_issues") or []}
 
 
+def _i4_project(snap: dict) -> dict:
+    """An I4 snapshot reports the film as output {has_film, stale}; snapshot_from_project reads output.video."""
+    out = dict(snap.get("output") or {})
+    if "has_film" in out and "video" not in out:
+        out["video"] = "film" if out.get("has_film") else ""
+    return {**snap, "output": out}
+
+
 def snapshot_from_report_edit(e: dict, label: str) -> dict:
+    if isinstance(e.get("before_snapshot"), dict) and isinstance(e.get("after_snapshot"), dict):
+        # contract I4: full before / after snapshots, so this platform checks the edit itself
+        snap = snapshot_from_project(_i4_project(e["after_snapshot"]), "edit")
+        snap.update(source=f"report:{label}", tools=_tools_from_report(e.get("tools"), [], e.get("args")) or snap["tools"],
+                    last_message=str(e.get("reply") or snap.get("last_message") or "")[:1500],
+                    edit={"before": snapshot_from_project(_i4_project(e["before_snapshot"]), "request"),
+                          "agent_reported": {"passed": bool(e.get("passed")), "failures": e.get("failures") or []}})
+        return snap
     return {"kind": "edit", "source": f"report:{label}", "tools": _tools_from_report(e.get("tools"), [], e.get("args")),
             "last_message": str(e.get("reply") or "")[:1500],
             "edit": {"imported": {"passed": bool(e.get("passed")), "failures": e.get("failures") or []}}}
@@ -193,13 +210,14 @@ def _fixture_tasks(s: Session) -> dict[str, Task]:
     return out
 
 
-def _make_task(s: Session, spec: dict, source_file: str) -> Task:
+def _make_task(s: Session, spec: dict, source_file: str, req=None, source: str = "expert") -> Task:
     from . import decomposition, requirement as reqsvc, rubric
     digest = sha(json.dumps({k: spec[k] for k in ("kind", "prompt", "skill", "settings", "expect")}, sort_keys=True,
                             ensure_ascii=False))[:16]
-    req = reqsvc.create_requirement(s, spec["prompt"], source="expert", use_llm=False,
-                                    provenance={"fixture_id": spec["fixture_id"], "fixture_file": source_file,
-                                                "fixture_sha": digest})
+    if req is None:
+        req = reqsvc.create_requirement(s, spec["prompt"], source=source, use_llm=False,
+                                        provenance={"fixture_id": spec["fixture_id"], "fixture_file": source_file,
+                                                    "fixture_sha": digest})
     st = spec["settings"]
     cons = {k: v for k, v in (("duration_s", st.get("target_duration")), ("aspect_ratio", st.get("aspect"))) if v}
     kind = spec["kind"]
@@ -208,9 +226,11 @@ def _make_task(s: Session, spec: dict, source_file: str) -> Task:
              prompt=spec["prompt"], parent_category=PARENT, subcategory=spec["skill"] or ("edit" if kind == "edit" else "unspecified"),
              taxonomy_version="wf", scenario=kind, difficulty="hard" if len(spec["prompt"]) > 200 else "medium",
              input_requirements={"workflow": {**spec, "fixture_sha": digest}, "parsed": {}},
-             expected_deliverables={"type": "workflow"}, constraints=cons, source="expert", origin="expert",
-             generation_method="fixture", fingerprint=reqsvc.fingerprint(f"wf|{kind}|{spec['fixture_id']}|{digest}"),
-             group_key=sha(f"wf|{spec['fixture_id']}")[:32])
+             expected_deliverables={"type": "workflow"}, constraints=cons, source=source,
+             origin=source if source in ("real", "expert", "synthetic", "edge_case") else "expert",
+             generation_method="fixture" if source_file.startswith("eval/") else "manual", fingerprint=reqsvc.fingerprint(f"wf|{kind}|{spec['fixture_id']}|{digest}"),
+             group_key=sha(f"wf|{spec['fixture_id']}")[:32], domain_id="video_agent",
+             task_kind="multi_turn_edit" if kind == "edit" else "single_turn")
     s.add(t)
     s.flush()
     decomposition.decompose(s, t)
@@ -235,7 +255,8 @@ def import_fixtures(s: Session, agent_dir: str | Path | None = None) -> dict:
         tasks.append(t)
     ds = s.scalar(select(Dataset).where(Dataset.name == DATASET_NAME))
     if not ds:
-        ds = dssvc.create_dataset(s, DATASET_NAME, "视频 Agent V4 的固定用例：10 条需求 + 8 组编辑对话。回归集，全部可见，不冻结（spec v2.1 §4.6）。")
+        ds = dssvc.create_dataset(s, DATASET_NAME, "视频 Agent V4 的固定用例：10 条需求 + 8 组编辑对话。回归集，全部可见，不冻结（spec v2.1 §4.6）。",
+                                  tier="regression")
     v = dssvc.latest_version(s, ds.id)
     ids = sorted(t.id for t in tasks)
     if not v or sorted(dssvc.tasks_of(s, v.id)[0]) != ids:
@@ -342,11 +363,17 @@ def import_report(s: Session, file: str, agent_dir: str | Path | None = None) ->
                         ended_at=_started(r) + float(item.get("seconds") or 0), latency_s=float(item.get("seconds") or 0),
                         error={"type": "agent_error", "message": str(err)[:500]} if err else {},
                         output={"workflow": snap, "report": label, "project_id": item.get("pid")}, context="import")
+        usage = llm_usage(item.get("llm_usage") or item.get("usage"))      # contract I3: per-item llm_usage
+        if usage:
+            exe.token_usage = usage
+            if usage.get("cost_usd") is not None:
+                exe.est_cost_usd = float(usage["cost_usd"])
+        execution.stamp_provenance(exe)          # imported_report, mock media, cost unknown per task unless reported
         s.add(exe)
         s.flush()
         for i, tc in enumerate(snap.get("tools") or [], 1):
-            s.add(ToolCall(id=new_id("tc"), execution_id=exe.id, seq=i, name=str(tc["name"])[:60], args=tc.get("args") or {},
-                           result={"error": tc["error"]} if tc.get("error") else {}, status=tc.get("status") or "", latency_s=0.0))
+            execution.tool_call(s, exe, i, {"name": tc["name"], "args": tc.get("args") or {}, "status": tc.get("status") or "",
+                                            "result": {"error": tc["error"]} if tc.get("error") else {}}, task.domain_id)
         s.flush()
         annotation.evaluate(s, exe, rubric_id=smp.rubric_id)
         benchmark._record(s, run.id, smp, task, exe)
@@ -356,6 +383,7 @@ def import_report(s: Session, file: str, agent_dir: str | Path | None = None) ->
     if missing:
         run.metrics["not_in_report"] = missing
     run.status, run.ended_at = "done", time.time()
+    benchmark.stamp_v3(s, run)
     s.flush()
     return run
 
@@ -416,22 +444,54 @@ def scoring_order() -> list[str]:
 
 # ------------------------------------------------------------------ metrics per stage (spec v2.1 §4.5, E10)
 def stage_metrics(s: Session, execution_ids: list[str]) -> dict:
+    """Per-stage hard-rule pass rate and first-failing-stage counts (spec v2.1 §4.5, v3 §8). Works for the video pack
+    (wf:<stage> rubric rows) and for any other Domain Pack (Annotation.stage_verdicts). A person's stage verdicts and
+    final failure category take precedence over the AI annotation (spec v3 §6.5), as everywhere else in reporting."""
+    from .. import domains
+    from ..models import HumanReview
+    from .annotation import final_verdict
+
+    def human_stages(eid: str) -> dict:
+        hr = s.scalar(select(HumanReview).where(HumanReview.execution_id == eid).order_by(HumanReview.created_at.desc()).limit(1))
+        return {o["stage"]: o.get("to") == 1.0 for o in (hr.overrides if hr else []) or [] if o.get("stage")}
     stages: dict[str, list] = {}
     first: dict[str, int] = {}
+    first_ids: dict[str, int] = {}
     shots = clean = unknown = pending = 0
     edits = edits_ok = 0
+    state_provided = False
+    order: list[str] = []
     for eid in execution_ids:
         ann = latest_annotation(s, eid)
         if not ann:
             continue
         rows = stage_rows(ann)
+        exe = s.get(Execution, eid)
+        task = s.get(Task, exe.task_id) if exe else None
+        pack = domains.get(task.domain_id) if task and domains.exists(task.domain_id) else domains.get(None)
+        order = order or pack.stage_ids()
+        human = human_stages(eid)
+        fin = final_verdict(s, eid) or {}
+        category = fin.get("failure_category") if not fin.get("success") else ""
+        if category:
+            first[category] = first.get(category, 0) + 1
+            sid = next((k for k in pack.stage_ids() if pack.stage_name(k) == category), None)
+            if sid:
+                first_ids[sid] = first_ids.get(sid, 0) + 1
         if not rows:
+            verdicts = ann.stage_verdicts or {}
+            if not verdicts:
+                continue
+            for st, v in verdicts.items():
+                if st in human:
+                    stages.setdefault(st, []).append(human[st])
+                elif v.get("status") in ("pass", "fail"):
+                    stages.setdefault(st, []).append(v["status"] == "pass")
             continue
         for st, r in rows.items():
             if r.get("type") == "hard" and not r.get("na"):
-                stages.setdefault(st, []).append(bool(r.get("passed")))
-        if ann.failure_category:
-            first[ann.failure_category] = first.get(ann.failure_category, 0) + 1
+                stages.setdefault(st, []).append(human.get(st, bool(r.get("passed"))))
+        state_provided = state_provided or ("state" in rows and not rows["state"].get("na"))
         sm = (ann.results and next((r.get("shot_summary") for r in ann.results if r.get("shot_summary")), None)) or {}
         shots += sm.get("shots", 0)
         clean += sm.get("shots_clean", 0)
@@ -443,10 +503,15 @@ def stage_metrics(s: Session, execution_ids: list[str]) -> dict:
             pending += 1
     if not stages:
         return {}
-    return {"stage_pass_rate": {k: round(sum(v) / len(v), 4) for k, v in stages.items()},
-            "stage_counts": {k: len(v) for k, v in stages.items()}, "first_failing_stage": first,
+    from .stages import repair_metrics
+    ordered = sorted(stages, key=lambda k: order.index(k) if k in order else 99)
+    return {"repair": repair_metrics(s, execution_ids), "stage_order": ordered,
+            "stage_pass_rate": {k: round(sum(stages[k]) / len(stages[k]), 4) for k in ordered},
+            "stage_counts": {k: len(stages[k]) for k in ordered}, "first_failing_stage": first,
+            "first_failing_by_stage": first_ids,
             "shots": shots, "shots_clean": clean, "shots_clean_rate": round(clean / shots, 4) if shots else None,
-            "unknown_refs": unknown, "edits": edits, "edits_passed": edits_ok, "text_judge_pending": pending}
+            "unknown_refs": unknown, "edits": edits, "edits_passed": edits_ok, "text_judge_pending": pending,
+            "state_fields_provided": state_provided}
 
 
 # ------------------------------------------------------------------ spot review (E9)
@@ -545,3 +610,47 @@ def spot_markdown(d: dict) -> str:
         lines.append(f"{i}. {r['fixture_id']} {r['shot_id']}: {v}" + (f" ({rv['reviewer']})" if rv else ""))
     return "\n".join(lines) + "\n"
 
+
+
+# ------------------------------------------------------------------ spec v3: authored workflow tasks
+BASE_REFS = ("fixture:edits.base", "none")
+
+
+def resolve_base(ref: str | dict | None) -> dict:
+    """The project an edit conversation starts from: the fixture base project, an inline snapshot, or nothing."""
+    if isinstance(ref, dict):
+        return ref
+    if ref in (None, "", "none"):
+        return {}
+    if ref == "fixture:edits.base":
+        try:
+            return (load_fixtures()[1] or {}).get("base") or {}
+        except FileNotFoundError:
+            return {}
+    raise ValueError(f"base_state_ref must be one of {BASE_REFS} or an inline project snapshot")
+
+
+def conversation_spec(conv: dict, req_id: str) -> dict:
+    """Workflow task spec for a multi-turn edit requirement (spec v3 Stage 1): turns, base state, expected tools and
+    stale targets. Expectations use the same declarative shape as workflow_rules.check_edit."""
+    turns = [str(x).strip() for x in conv.get("turns") or [] if str(x).strip()]
+    tools = conv.get("expected_tools") or {}
+    expect = {"require": list(tools.get("require") or []),
+              "forbid": list(tools["forbid"]) if "forbid" in tools else list(workflow_rules.DEFAULT_FORBID_ON_EDIT),
+              "renewed": list(conv.get("expected_stale") or []), "untouched": list(conv.get("untouched") or []),
+              "changed": list(conv.get("changed") or []), "film_renewed": bool(conv.get("film_renewed", True))}
+    return {"kind": "edit", "fixture_id": f"conv:{req_id}", "prompt": turns[-1], "skill": "", "settings": {},
+            "base": resolve_base(conv.get("base_state_ref", "fixture:edits.base")), "expect": expect, "turns": turns,
+            "base_state_ref": conv.get("base_state_ref", "fixture:edits.base") if not isinstance(conv.get("base_state_ref"), dict) else "inline",
+            "should_ask_clarification": bool(conv.get("should_ask_clarification", False))}
+
+
+def request_spec(text: str, parsed: dict) -> dict:
+    """Workflow task spec for a single-turn request typed into the Playground (workflow mode)."""
+    st = {}
+    if parsed.get("duration_s"):
+        st["target_duration"] = int(round(float(parsed["duration_s"])))
+    if parsed.get("aspect_ratio") in ("16:9", "9:16", "1:1"):
+        st["aspect"] = parsed["aspect_ratio"]
+    return {"kind": "request", "fixture_id": f"pg:{sha(text)[:10]}", "prompt": text, "skill": "", "settings": st,
+            "expect": {}, "turns": []}

@@ -41,10 +41,12 @@ backend/
 │   ├── config.py                # Env vars > .env > defaults (VIDEO_AGENT_URL, LDPS_VIDEO_AGENT_DIR, LDPS_OFFLINE)
 │   ├── versions.py              # Version tuples (tax-v1, split-v2, review-policy-v2, wf-rules-v1, wf-rubric-v1, wf-scoring-v1)
 │   └── db.py, ids.py, media.py  # SQLite WAL + 30s busy timeout, prefixed IDs, ffmpeg helpers
+├── domains/                     # [V3] Domain Packs: video_agent (full), coding_agent (reference + fixtures/), cs/data (skeletons)
 ├── adapters/
 │   ├── base.py                  # Unified AgentAdapter interface
 │   ├── mock_agent.py            # Deterministic Mock V1/V2/V3 (film mode)
 │   ├── mock_workflow.py         # Deterministic Mock V1/V2/V3 with deliberate workflow faults
+│   ├── mock_coding.py           # [V3] Deterministic Mock Coding Agent CODE-V1 (faults) / CODE-V2 (clean)
 │   ├── wanjing.py               # Legacy full film adapter (non-scoring media)
 │   └── wanjing_workflow.py      # WF-LIVE adapter (enforces media_mode == "mock", raw prompt fidelity)
 ├── evaluation/
@@ -70,13 +72,15 @@ docs/                            # V3_Spec.md, legacy specs, architecture.md, da
 5. **Immutability & Traceability:** Raw `Execution`, `ExecutionEvent`, `ToolCall`, `Artifact`, `Annotation`, `HumanReview`, and `ShotReview` rows are append-only. Published/frozen `DatasetVersion` records are immutable. Every score pins exact rubric, rules, judge, scoring, and agent versions.
 6. **Hidden Test Integrity:** Hidden samples are masked at the API layer (`services/visibility.py`) everywhere except `/api/hidden-review/{eid}`, which writes an `AccessLog`. Freeze requires `hidden >= 10` AND `hidden >= 15%` + human-reviewed reference execution for every hidden sample + named approver.
 7. **Offline-First & Zero-Surprise Paid Calls:** `LDPS_OFFLINE=1` must run all demos and tests at $0 cost. Paid calls (Text Judge, LLM parser/taskgen, `WF-LIVE`, `REAL`) require explicit user confirmation and cost preview; `WF-LIVE` aborts if `media_mode != "mock"`.
-8. **In-Place DB Upgrades:** Schema changes in V3 must ship with `backend/migrate.py` preserving existing `data/ldps.db` records.
+8. **Advisory Media (V3):** VLM / rendered-media judgements are `advisory` evidence; `advisory_artifact` criteria weigh 0. Every execution carries `execution_source`, `media_mode`, `cost_status`.
+9. **In-Place DB Upgrades:** Schema changes in V3 must ship with `backend/migrate.py` preserving existing `data/ldps.db` records.
 
 ---
 
 ## 5. Local Commands & Verification
 
 - **One-Command Start:** `start.bat` / `./start.sh` → `http://127.0.0.1:8790`
+- **V3 progress:** `docs/V3_Implementation_Notes.md` (what is built, behaviour changes awaiting Leo, remaining scope).
 - **Offline Test Suite:** `python -m pytest` (runs on temp DB, offline, $0 cost)
 - **Rebuild Static UI:** `cd frontend && npm run build` (outputs to `../web`)
 - **Offline Seed:** `LDPS_FAST=1 LDPS_OFFLINE=1 python -m backend.seed`

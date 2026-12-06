@@ -28,7 +28,8 @@ export default function Datasets() {
           <div className="py-1 mt-1">
             {(list.data || []).map((d) => (
               <div key={d.id} className="px-2 pb-2">
-                <div className="px-2 pt-2 text-[13px] font-semibold">{d.name}</div>
+                <div className="px-2 pt-2 text-[13px] font-semibold flex items-center gap-1.5">{d.name}
+                  <span className="tag" data-testid="dataset-tier" title={tr(d.dataset_tier === "regression" ? "Regression / fixture set: all visible, never frozen" : "Release benchmark: hidden split, frozen behind the gates")}>{tr(d.dataset_tier === "regression" ? "regression" : "release")}</span></div>
                 <div className="px-2 text-[11.5px] faint mb-1 line-clamp-2">{d.purpose}</div>
                 {d.versions.map((v: any) => (
                   <button key={v.id} onClick={() => { setCreating(false); setQuery({ v: v.id }); }} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-[12.5px] hover:bg-[var(--panel-2)]"

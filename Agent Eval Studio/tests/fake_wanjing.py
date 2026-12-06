@@ -1,6 +1,8 @@
 """A stand-in for the 万镜 video agent's HTTP API, for tests. No models, no cost.
 
 It mimics only what the adapter uses: /api/meta, project creation, chat, action, polling, cancel and files.
+Contract extensions (Shared/INTEGRATION_CONTRACT.md §5) are off by default: per-project media mode (I2), /traces (I1),
+llm_usage (I3).
 """
 from __future__ import annotations
 
@@ -31,6 +33,10 @@ class FakeWanjing:
         self.workflow = False             # True: chat produces script, anchors, storyboard and prompts (spec v2.1)
         self.bodies: list[dict] = []      # every create / chat body, to check what the platform sent
         self.mark_stale = True            # edit turns mark the changed shot's voice and clip stale
+        self.supports_project_media_mode = False   # I2: meta advertises it, create honours "media_mode"
+        self.ignore_project_media_mode = False     # I2 misbehaving agent: advertises it but creates real-media projects
+        self.traces: dict | list | None = None     # I1: body of GET /api/projects/{pid}/traces (None: 404)
+        self.usage: dict | None = None             # I3: "llm_usage" on the project
 
     # ------------------------------------------------------------ project simulation
     def create(self, body: dict) -> dict:
@@ -40,6 +46,10 @@ class FakeWanjing:
         self.projects[pid] = {"id": pid, "title": "fake film", "brief": body.get("brief"), "running": False, "polls": 0,
                               "chat": [], "shots": [], "anchors": [], "output": {}, "skill": body.get("skill", ""),
                               "settings": {"aspect": body.get("aspect") or "16:9", "target_duration": body.get("target_duration") or 10}}
+        if self.supports_project_media_mode:
+            self.projects[pid]["media_mode"] = "real" if self.ignore_project_media_mode else (body.get("media_mode") or self.media_mode)
+        if self.usage is not None:
+            self.projects[pid]["llm_usage"] = dict(self.usage)
         return {"id": pid}
 
     def workflow_chat(self, pid: str, text: str) -> None:
@@ -136,9 +146,13 @@ class FakeWanjing:
                 parts = self.path.strip("/").split("/")
                 if self.path == "/api/meta":
                     meta = {"settings": {"_media_effective": fake.media_mode, "_llm_ready": True}}
-                    if fake.version is not None:
+                    if fake.supports_project_media_mode and fake.version is not None:
+                        meta["version"] = {**fake.version, "supports_project_media_mode": True}
+                    if fake.version is not None and "version" not in meta:
                         meta["version"] = fake.version
                     return self._json(meta)
+                if parts[:2] == ["api", "projects"] and len(parts) == 4 and parts[3] == "traces" and parts[2] in fake.projects:
+                    return self._json(fake.traces) if fake.traces is not None else self._json({"detail": "not found"}, 404)
                 if parts[:2] == ["api", "projects"] and len(parts) == 3 and parts[2] in fake.projects:
                     return self._json(fake.view(parts[2]))
                 if parts[0] == "files":

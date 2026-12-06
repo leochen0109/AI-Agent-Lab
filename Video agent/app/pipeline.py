@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Callable
 
-from . import consistency, media, qa, runs, settings, store, trace, validate
+from . import consistency, llm, media, qa, runs, settings, store, trace, validate
 from .agents import crew
 from .agents import skills as sk
 from .providers.dashscope import DashScope, DashScopeError, VOICES
@@ -44,7 +44,11 @@ class Media:
     def __init__(self, pid: str):
         self.pid = pid
         self.s = settings.load()
-        self.mode = settings.media_mode(self.s)
+        try:
+            project = store.get(pid)
+        except KeyError:
+            project = None
+        self.mode = settings.project_media_mode(project, self.s)
         self._tl = threading.local()     # per-thread: workers share one Media, each call has its own cost/key
         self.ds = DashScope(self.s, audit_hook=self._on_audit, task_hook=self._on_task) if self.mode == "real" else None
 
@@ -436,7 +440,10 @@ def _parallel(pid: str, items: list, fn, workers: int, progress: Progress, label
     done = 0
     progress(0, total, label)
     with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-        futs = {ex.submit(fn, it): it for it in items}
+        def scoped(it):
+            with llm.usage_scope(pid):
+                return fn(it)
+        futs = {ex.submit(scoped, it): it for it in items}
         for f in as_completed(futs):
             done += 1
             try:
@@ -2017,7 +2024,7 @@ def _choose_bgm(pid: str, seconds: float, d: Path, stamp: str) -> tuple[Path | N
         return None, "", ""
     note = ""
     if src == "ai":
-        if settings.media_mode(s0) != "real":
+        if settings.project_media_mode(p, s0) != "real":
             note = "模拟模式不调用配乐模型，已用程序合成配乐"
         else:
             try:

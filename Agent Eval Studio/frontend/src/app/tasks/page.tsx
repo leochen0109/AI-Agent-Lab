@@ -16,9 +16,12 @@ function TaskList({ q }: { q: URLSearchParams }) {
   const tr = useT();
   const router = useRouter();
   const params = new URLSearchParams();
-  for (const k of ["category", "difficulty", "origin", "q", "requirement_id"]) if (q.get(k)) params.set(k, q.get(k)!);
+  for (const k of ["category", "difficulty", "origin", "q", "requirement_id", "task_kind"]) if (q.get(k)) params.set(k, q.get(k)!);
+  const domain = q.get("domain") || (q.get("requirement_id") ? "" : "video_agent");
+  if (domain) params.set("domain_id", domain);
   const { data, error } = useApi<any[]>(`/tasks?${params}`);
-  const tax = useApi<any[]>("/taxonomy");
+  const tax = useApi<any[]>(`/taxonomy${domain ? `?domain_id=${domain}` : ""}`);
+  const doms = useApi<any[]>("/domains");
   const [search, setSearch] = useState(q.get("q") || "");
   const f = (k: string, v: string) => setQuery({ [k]: v || null }, true);
   const leaves = (tax.data || []).filter((n) => n.level === 2);
@@ -29,6 +32,12 @@ function TaskList({ q }: { q: URLSearchParams }) {
         <form onSubmit={(e) => { e.preventDefault(); f("q", search); }} className="flex gap-2">
           <input className="input w-[260px]" placeholder={tr("Search title or prompt…")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </form>
+        <select className="select w-auto" data-testid="tasks-domain" value={domain} onChange={(e) => setQuery({ domain: e.target.value || null, category: null }, true)}>
+          {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}</option>)}
+        </select>
+        <select className="select w-auto" value={q.get("task_kind") || ""} onChange={(e) => f("task_kind", e.target.value)}>
+          <option value="">{tr("All task kinds")}</option><option value="single_turn">{tr("single turn")}</option><option value="multi_turn_edit">{tr("multi-turn edit")}</option>
+        </select>
         <select className="select w-auto" value={q.get("category") || ""} onChange={(e) => f("category", e.target.value)}>
           <option value="">{tr("All categories")}</option>
           {leaves.map((n) => <option key={n.id} value={n.name}>{tr(n.name)}</option>)}
@@ -99,7 +108,7 @@ function TaskDetail({ id }: { id: string }) {
             <button className="btn btn-sm btn-primary" onClick={() => setStatus("published")}>{tr("Publish task")}</button>
             {t.status !== "rejected" && <button className="btn btn-sm" onClick={() => setStatus("rejected")}>{tr("Reject task")}</button>}
           </>}
-          {(agents.data || []).filter((a) => a.selectable).map((a) => (
+          {(agents.data || []).filter((a) => a.selectable && (a.domain_id || "video_agent") === (t.domain_id || "video_agent")).map((a) => (
             <button key={a.key} className="btn" disabled={!!busy || (a.kind === "real" && !a.health?.ok)} onClick={() => run(a.key)} title={a.kind === "real" && !a.health?.ok ? tr("real agent offline") : tr("Run {k}", { k: a.key })}>
               {busy === a.key ? <Icon k="run" className="spin" /> : "▶"} <Agent label={a.label} />
             </button>

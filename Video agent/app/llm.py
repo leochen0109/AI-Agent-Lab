@@ -7,15 +7,46 @@
 from __future__ import annotations
 
 import base64
+import contextvars
 import json
 import mimetypes
 import re
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from . import settings
 
 _override = None   # tests can inject a fake backend with .chat(messages, tools, json_mode, model)
+
+
+_scope: contextvars.ContextVar = contextvars.ContextVar("llm_usage_project", default=None)
+
+
+@contextmanager
+def usage_scope(pid: str | None):
+    """LLM calls made inside this block (and in threads that copy the context) are counted on
+    project `pid` (contract I3). A missing pid leaves any enclosing scope in place."""
+    if not pid:
+        yield
+        return
+    token = _scope.set(pid)
+    try:
+        yield
+    finally:
+        _scope.reset(token)
+
+
+def _note_usage(result: dict) -> dict:
+    pid = _scope.get()
+    if pid:
+        u = (result or {}).get("usage") or {}
+        try:
+            from . import store
+            store.add_llm_usage(pid, u.get("prompt_tokens") or 0, u.get("completion_tokens") or 0)
+        except Exception as e:  # noqa: BLE001  (a counter must never break a call)
+            print(f"[llm] usage not recorded: {e}")
+    return result
 
 
 def set_backend(fake) -> None:
@@ -57,7 +88,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
          temperature: float = 0.7, model: str | None = None, vision: bool = False) -> dict:
     """Returns {"content": str, "tool_calls": [{"id","name","arguments"}]}"""
     if _override is not None:
-        return _override.chat(messages, tools=tools, json_mode=json_mode, model=model)
+        return _note_usage(_override.chat(messages, tools=tools, json_mode=json_mode, model=model))
     s = settings.load()
     if vision:
         chain = _model_chain(model or s["vl_model"], s.get("vl_fallback_models", []))
@@ -99,7 +130,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
             calls.append({"id": tc.id, "name": tc.function.name, "arguments": tc.function.arguments or "{}"})
         u = getattr(r, "usage", None)
         usage = {"prompt_tokens": u.prompt_tokens, "completion_tokens": u.completion_tokens} if u else {}
-        return {"content": msg.content or "", "tool_calls": calls, "model": m, "usage": usage}
+        return _note_usage({"content": msg.content or "", "tool_calls": calls, "model": m, "usage": usage})
     raise LLMError(f"所有候选模型都不可用：{chain}，最后错误：{last}")
 
 

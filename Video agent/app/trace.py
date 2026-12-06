@@ -45,6 +45,62 @@ def record(pid: str | None, stage: str, **data) -> None:
         print(f"[trace] {stage} not recorded: {e}")
 
 
+def _clean(rec: dict, full: bool) -> dict:
+    out = {k: v for k, v in rec.items() if full or k not in ("system", "input", "replies")}
+    return out
+
+
+def view(pid: str, stage: str = "", full: bool = False) -> dict:
+    """Group the trace files of one project by stage (contract I1).
+
+    A stage that ran more than once (a re-plan, a second prompt batch) appears as `name`, `name#2`, ...
+    Attempt 1 is `initial_*`, later attempts are `repair_attempts`. `final_output` is the attempt the
+    pipeline kept: the repair, unless it failed or has more rule violations than the first answer.
+    Everything is scrubbed again on the way out."""
+    stages: dict[str, dict] = {}
+    runs_: dict[str, str] = {}
+    counts: dict[str, int] = {}
+    tool_calls: list[dict] = []
+    video_calls: list[dict] = []
+    for rec in read(pid):
+        st = rec.get("stage") or ""
+        if st == "tool":
+            tool_calls.append(_clean(rec, full))
+            continue
+        if st == "video_call":
+            video_calls.append(_clean(rec, full))
+            continue
+        if stage and st != stage:
+            continue
+        attempt = int(rec.get("attempt") or 1)
+        if attempt <= 1 or st not in runs_:
+            counts[st] = counts.get(st, 0) + 1
+            key = st if counts[st] == 1 else f"{st}#{counts[st]}"
+            runs_[st] = key
+            issues = rec.get("validation") or []
+            entry = {"stage": st, "run": counts[st], "model": rec.get("model", ""),
+                     "prompt_version": rec.get("prompt_version", ""), "ts": rec.get("ts"),
+                     "initial_output": rec.get("output"), "initial_validation": issues,
+                     "initial_error": rec.get("error", ""), "repair_attempts": [],
+                     "final_output": rec.get("output"), "final_validation": issues,
+                     "passed_first_try": not issues and not rec.get("error")}
+            if full:
+                entry["initial"] = _clean(rec, True)
+            stages[key] = entry
+        else:
+            entry = stages[runs_[st]]
+            entry["repair_attempts"].append({"attempt": attempt, "model": rec.get("model", ""), "ts": rec.get("ts"),
+                                             "output": rec.get("output"), "validation": rec.get("validation") or [],
+                                             "error": rec.get("error", ""),
+                                             **({"input": rec.get("input"), "replies": rec.get("replies")} if full else {})})
+            issues = rec.get("validation") or []
+            if (not rec.get("error") and rec.get("output") is not None
+                    and len(issues) <= len(entry["initial_validation"])):
+                entry["final_output"], entry["final_validation"] = rec.get("output"), issues
+    body = {"project_id": pid, "stages": stages, "tool_calls": tool_calls, "video_calls": video_calls}
+    return json.loads(scrub(json.dumps(body, ensure_ascii=False, default=str)))
+
+
 def read(pid: str, stage: str = "") -> list[dict]:
     d = store.project_dir(pid) / "traces"
     if not d.exists():

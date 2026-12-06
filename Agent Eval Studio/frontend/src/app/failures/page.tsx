@@ -11,8 +11,10 @@ export default function Failures() {
   const tr = useT();
   const q = useQuery();
   const agent = q.get("agent") || "";
+  const domain = q.get("domain") || "video_agent";
+  const doms = useApi<any[]>("/domains");
   const router = useRouter();
-  const { data: d, error } = useApi<any>(q.ready ? `/failures${agent ? `?agent=${agent}` : ""}` : null);
+  const { data: d, error } = useApi<any>(q.ready ? `/failures?group_by=stage_rule&domain_id=${domain}${agent ? `&agent=${agent}` : ""}` : null);
   const [cat, setCat] = useState<string>();
   if (error) return <ErrorBox error={error} />;
   if (!d) return <Loading />;
@@ -25,9 +27,31 @@ export default function Failures() {
   return (
     <div className="fade-in">
       <PageHead title={tr("Failure Analysis")} sub={tr("{a} of {b} executions fail ({p}). Final verdicts: human review overrides AI.", { a: d.failed, b: d.total, p: pct(d.failed / Math.max(1, d.total)) })}
-        right={<select className="select w-auto" value={agent} onChange={(e) => setQuery({ agent: e.target.value || null }, true)}>
-          <option value="">{tr("All agent versions")}</option>{["V1", "V2", "V3", "REAL"].map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>} />
+        right={<>
+          <select className="select w-auto" data-testid="failures-domain" value={domain} onChange={(e) => setQuery({ domain: e.target.value, agent: null }, true)}>
+            {(doms.data || []).map((x) => <option key={x.id} value={x.id}>{tr(x.name)}</option>)}
+          </select>
+          <select className="select w-auto" value={agent} onChange={(e) => setQuery({ agent: e.target.value || null }, true)}>
+            <option value="">{tr("All agent versions")}</option>{(domain === "coding_agent" ? ["CODE-V1", "CODE-V2"] : ["V1", "V2", "V3", "REAL"]).map((a) => <option key={a} value={a}>{a}</option>)}
+          </select></>} />
+
+      {d.stage_rule_clusters?.length > 0 && (
+        <Card className="mb-3" pad={false} title={tr("Root causes: first failing stage × rule")}
+          sub={tr("Only the earliest failing stage of each run counts, so one cause is not counted again for its downstream symptoms")}>
+          <table className="tbl" data-testid="stage-rule-clusters">
+            <thead><tr><th>{tr("Stage")}</th><th>{tr("Rule")}</th><th className="text-right">{tr("Runs")}</th><th>{tr("By version")}</th><th>{tr("Examples")}</th></tr></thead>
+            <tbody>
+              {d.stage_rule_clusters.slice(0, 15).map((c: any) => (
+                <tr key={c.key}>
+                  <td>{tr(c.stage_name)}</td><td className="mono text-[12px]">{c.rule_code}</td><td className="text-right num">{c.count}</td>
+                  <td className="text-[12px] muted">{Object.entries<number>(c.agents).map(([a, n]) => `${a} ${n}`).join(" · ")}</td>
+                  <td className="text-[12px]">{c.execution_ids.slice(0, 3).map((e: string) => <Link key={e} className="mono hover:underline mr-2" href={`/executions/?id=${e}`}>{e.slice(-6)}</Link>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
         <Card title={tr("Failure reasons")} sub={tr("Failure taxonomy · click to see cases")}>

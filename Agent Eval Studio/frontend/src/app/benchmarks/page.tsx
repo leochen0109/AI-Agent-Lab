@@ -1,19 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Chart, agentHex, base, heatInk } from "@/components/Chart";
-import { Agent, Card, Empty, ErrorBox, Icon, Kpi, Loading, Origin, PageHead, Score, Status, Tabs, Toast, useJudgeLabel, Verdict } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, Icon, Kpi, Loading, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
 import { agentFamily, api, ago, fx, pct, secs, setQuery, short, usd, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 
 export default function Benchmarks() {
   const q = useQuery();
   const id = q.get("id");
-  const runs = useApi<any[]>("/benchmarks", (d) => (d?.some((r) => r.status === "running" || r.status === "pending") ? 1500 : 10000));
+  const domain = q.get("domain") || "video_agent";
+  const runs = useApi<any[]>(q.ready ? `/benchmarks?domain_id=${domain}` : null, (d) => (d?.some((r) => r.status === "running" || r.status === "pending") ? 1500 : 10000));
   if (runs.error) return <ErrorBox error={runs.error} />;
   if (!runs.data || !q.ready) return <Loading />;
-  return id ? <RunDetail id={id} /> : <Compare runs={runs.data} ids={q.get("ids")} />;
+  return id ? <RunDetail id={id} /> : <Compare key={domain} runs={runs.data} ids={q.get("ids")} domain={domain} />;
 }
 
 function pickDefault(runs: any[]): string[] {
@@ -22,11 +23,27 @@ function pickDefault(runs: any[]): string[] {
   const dv = done[0].dataset_version_id; // newest first
   const latest: Record<string, any> = {};
   for (const r of done.filter((r) => r.dataset_version_id === dv)) if (!latest[r.label]) latest[r.label] = r;
-  const order = ["V1", "V2", "V3", "REAL"];
+  const order = ["V1", "V2", "V3", "REAL", "CODE-V1", "CODE-V2"];
   return Object.values(latest).sort((a: any, b: any) => order.indexOf(agentFamily(a.label)) - order.indexOf(agentFamily(b.label))).map((r: any) => r.id);
 }
 
-function Compare({ runs, ids }: { runs: any[]; ids: string | null }) {
+/** spec v3 Stage 7: the summary cards follow the same filters as the per-task table (server-side filtered_metrics). */
+function useFilteredMetrics(ids: string[], f: { category: string; difficulty: string; origin: string }) {
+  const [out, setOut] = useState<Record<string, any>>({});
+  const key = ids.join(",") + "|" + JSON.stringify(f);
+  useEffect(() => {
+    if (!f.category && !f.difficulty && !f.origin) { setOut({}); return; }
+    let live = true;
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+    Promise.all(ids.map((rid) => api(`/benchmarks/${rid}?${qs}`).then((d: any) => [rid, d.filtered_metrics] as const)))
+      .then((rows) => { if (live) setOut(Object.fromEntries(rows)); }).catch(() => {});
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line
+  return out;
+}
+
+function Compare({ runs, ids, domain }: { runs: any[]; ids: string | null; domain: string }) {
+  const doms = useApi<any[]>("/domains");
   const tr = useT();
   const router = useRouter();
   const sel = ids ? ids.split(",") : pickDefault(runs);
@@ -47,6 +64,7 @@ function Compare({ runs, ids }: { runs: any[]; ids: string | null }) {
     (!filters.category || t.parent_category === filters.category || t.subcategory === filters.category) &&
     (!filters.difficulty || t.difficulty === filters.difficulty) && (!filters.origin || t.origin === filters.origin)), [c, filters]);
   const filtered = !!(filters.category || filters.difficulty || filters.origin);
+  const fm = useFilteredMetrics(sel, filters);
   const rows = useMemo(() => {
     return pool.filter((t: any) => {
       const v = labels.map((l) => t.scores[l]?.success);
@@ -59,7 +77,11 @@ function Compare({ runs, ids }: { runs: any[]; ids: string | null }) {
 
   return (
     <div className="fade-in">
-      <PageHead title={tr("Benchmark Comparison")} sub={tr("Agent versions on the same frozen dataset, rubric, judges and scoring version. Differences are attributable to the agent.")} right={<Link className="btn" href="/datasets/">{tr("Run a new benchmark")}</Link>} />
+      <PageHead title={tr("Benchmark Comparison")} sub={tr("Agent versions on the same frozen dataset, rubric, judges and scoring version. Differences are attributable to the agent.")} right={<>
+        <select className="select w-auto" data-testid="bench-domain" value={domain} onChange={(e) => setQuery({ domain: e.target.value, ids: null }, true)}>
+          {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}</option>)}
+        </select>
+        <Link className="btn" href="/datasets/">{tr("Run a new benchmark")}</Link></>} />
 
       <Card title={tr("Runs")} sub={tr("Tick runs to compare (default: latest run of each version on the newest dataset version)")} pad={false}>
         <div className="max-h-[220px] overflow-auto scroll-thin mt-2">
@@ -95,20 +117,34 @@ function Compare({ runs, ids }: { runs: any[]; ids: string | null }) {
               ))}
             </div>
           )}
+          {c.stage_matrix?.length > 0 && (
+            <Card className="mt-3" pad={false} title={tr("Stage-by-stage comparison")} sub={tr("Hard-rule pass rate per workflow stage · first-failure counts in brackets")}>
+              <table className="tbl" data-testid="stage-matrix">
+                <thead><tr><th>{tr("Stage")}</th>{c.labels.map((l: string, i: number) => <th key={l} className="text-right"><span className="inline-flex items-center gap-1">{l}{Object.keys(c.runs[i]?.execution_source_summary?.sources || {}).map((s) => <Source key={s} s={s} />)}</span></th>)}</tr></thead>
+                <tbody>
+                  {c.stage_matrix.map((row: any) => (
+                    <tr key={row.stage}><td>{tr(row.name || row.stage)}</td>
+                      {c.labels.map((l: string) => <td key={l} className="text-right num">{pct(row.rates[l], 0)}<span className="faint text-[11px] ml-1">{row.first_fail[l] ? `(${row.first_fail[l]})` : ""}</span></td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
           <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, R.length)}, minmax(0, 1fr))` }}>
-            {R.map((r: any) => (
-              <div key={r.id} className="card p-4">
+            {R.map((r: any) => { const m = (filtered && fm[r.id]) || r.metrics; return (
+              <div key={r.id} className="card p-4" data-testid="run-kpis">
                 <div className="flex items-center gap-2"><Agent label={r.label} /><span className="faint text-[12px] truncate">{r.name}</span><Link href={`/benchmarks/?id=${r.id}`} className="ml-auto faint text-[12px] hover:underline">{tr("details →")}</Link></div>
+                {filtered && fm[r.id] && <div className="text-[11.5px] mt-1" style={{ color: "var(--accent)" }} data-testid="kpis-filtered">{tr("Filtered: {n} of {t} tasks", { n: fm[r.id].tasks, t: r.metrics.tasks })}</div>}
                 <div className="grid grid-cols-3 gap-2 mt-3">
-                  <Metric l={tr("Success")} v={pct(r.metrics.success_rate, 1)} />
-                  <Metric l={tr("Quality")} v={fx(r.metrics.avg_quality)} />
-                  <Metric l={tr("Hard pass")} v={pct(r.metrics.hard_pass_rate, 0)} />
-                  <Metric l={tr("Latency")} v={secs(r.metrics.avg_latency_s)} />
-                  <Metric l={tr("Cost / task")} v={usd(r.metrics.cost_per_task_usd)} />
+                  <Metric l={tr("Success")} v={m.tasks === 0 ? "–" : pct(m.success_rate, 1)} />
+                  <Metric l={tr("Quality")} v={fx(m.avg_quality)} />
+                  <Metric l={tr("Hard pass")} v={pct(m.hard_pass_rate, 0)} />
+                  <Metric l={tr("Latency")} v={secs(m.avg_latency_s)} />
+                  <Metric l={tr("Cost / task")} v={usd(m.cost_per_task_usd)} />
                   <Metric l={tr("Regression")} v={r.metrics.regression_rate === undefined ? "–" : pct(r.metrics.regression_rate)} bad={!!r.metrics.regression_rate} />
                 </div>
               </div>
-            ))}
+            ); })}
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3">

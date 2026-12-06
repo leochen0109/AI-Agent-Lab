@@ -98,13 +98,79 @@ Used by `Agent Eval Studio/backend/services/workflow.py` (`POST /api/workflow/fi
 
 ---
 
-## 5. Planned Contract Evolution (Open Interface Requests)
+## 5. Contract Evolution (I1 to I4)
 
-These extensions are tracked for future milestones and are **not yet implemented** on Video Agent's HTTP API:
+**Status: implemented in Video Agent on 2026-12-06 (offline-tested, not yet committed or released).** All four are additive: no existing field, endpoint or report key changed. Tests: `Video agent/tests/test_contract_extensions.py`.
 
-| ID | Requested Capability | Owner | Impact on Agent Eval Studio |
-|---|---|---|---|
-| **I1** | `GET /api/projects/{pid}/traces` exposing per-stage inputs, raw LLM outputs, validation results, and repair attempts (already written to `data/projects/<id>/traces/` by W1). | Video Agent (Claude) | Enables LDPS to distinguish **"Passed First Try"** vs. **"Passed After 1 Repair"** and inspect pre-repair failures. |
-| **I2** | Per-project `media_mode` override in `POST /api/projects` (e.g., `{"media_mode": "mock"}`) instead of relying solely on global settings. | Video Agent (Claude) | Eliminates manual global mode switching before running `WF-LIVE` benchmarks. |
-| **I3** | Token / LLM call count summary in `GET /api/projects/{pid}` and `eval_*.json` per task. | Video Agent (Claude) | Replaces `cost_known: false` with measured LLM token/cost telemetry in LDPS benchmarks. |
-| **I4** | Before/after project snapshots in `eval_*.json` for edit conversations. | Video Agent (Claude) | Allows LDPS to independently verify edit stale-propagation rules instead of relying on `imported-agent-check`. |
+### I1. Stage traces: `GET /api/projects/{pid}/traces`
+
+Query: `stage=<name>` (only that stage), `detail=full` (adds each stage's `system` prompt, `input` and raw `replies`). Unknown project: 404.
+
+```json
+{
+  "project_id": "20261206-120754-cadb",
+  "stages": {
+    "storyboard": {
+      "stage": "storyboard", "run": 1, "model": "qwen3.7-plus", "prompt_version": "<10 hex>", "ts": 1796530192.8,
+      "initial_output": {}, "initial_validation": [{"code": "shot_enum", "where": "S02", "message": "..."}],
+      "initial_error": "",
+      "repair_attempts": [{"attempt": 2, "model": "...", "ts": 0, "output": {}, "validation": [], "error": ""}],
+      "final_output": {}, "final_validation": [],
+      "passed_first_try": false
+    },
+    "storyboard#2": {"run": 2}
+  },
+  "tool_calls": [{"stage": "tool", "name": "write_script", "raw_arguments": "...", "arguments": {}}],
+  "video_calls": [{"stage": "video_call", "model": "...", "mode": "..."}]
+}
+```
+
+- Stage ids are the text-stage names: `script`, `anchors`, `storyboard`, `storyboard_review`, `prompts`. A stage that ran again (a re-plan, another prompt batch) is `name#2`, `name#3`, and so on, in order.
+- `initial_*` is attempt 1. `repair_attempts` holds the later attempts (the pipeline makes at most one). `passed_first_try` is true when attempt 1 had no rule violations and no error.
+- `final_output` is the attempt the pipeline kept: the repair, unless it errored or has more violations than attempt 1. `final_validation` is that attempt's violations.
+- Each `validation` item is `{code, where, message}` as produced by `app/validate.py`.
+- Secrets are scrubbed when a trace is written and again when it is served (configured keys, `sk-...` strings, `Bearer ...` tokens become `[redacted]`).
+- Not text-stage traces: `tool_calls` (one per Agent tool call) and `video_calls` (one per video request, with its model and mode).
+
+### I2. Per-project media mode: `POST /api/projects`
+
+- New optional body field `"media_mode": "mock" | "real"`. Any other value: 400. Omitted or empty: the project follows the global setting.
+- Stored as `media_mode_override` on the project. Order of precedence for a project: the offline demo switch, then `media_mode_override`, then global `media_mode` (and global `auto`). Global settings are never changed.
+- `GET /api/projects/{pid}` returns `media_mode` (the effective mode for that project) and `media_mode_override`.
+- `GET /api/meta` keeps `version.media_mode` as the global mode and adds `version.supports_project_media_mode: true`. A platform that does not see this field must fall back to the global-mode pre-flight in section 2.1.
+- Image, voice, video and music steps of a project use the project's mode. LDPS `WF-LIVE` should send `"media_mode": "mock"` and may then skip the global `media_not_mock` refusal; it should still verify `GET /api/projects/{pid}` reports `media_mode == "mock"`.
+
+### I3. LLM usage per project: `GET /api/projects/{pid}` and `eval_<label>.json`
+
+```json
+"llm_usage": {"calls": 12, "input_tokens": 18420, "output_tokens": 5310}
+```
+
+- Cumulative over the life of the project. Counts every completed chat or JSON call made by the Agent turn, the text stages (script, anchors, storyboard, reviewer, prompts) and the render workers (keyframe checks). A failed call is not counted. A backend that reports no usage counts the call with 0 tokens.
+- Not counted: calls started from a UI button outside an Agent turn that are not text stages (for example a manual QA re-check).
+- Existing projects without the field read as zeros.
+- In `reports/V4/eval_<label>.json` every item under `requests` and `edits` has `llm_usage` with the same shape (edit conversations start from zero). The report-level `usage` object is unchanged.
+
+### I4. Edit snapshots: `eval_<label>.json`, `edits[*]`
+
+Each edit item gains `before_snapshot` and `after_snapshot` (state before and after the edit turn). Existing keys (`id`, `message`, `tools`, `args`, `passed`, `failures`, `reply`) are unchanged.
+
+```json
+{
+  "settings": {"aspect": "9:16", "target_duration": 60, "narrative_mode": "dialogue", "language": "zh",
+               "style_id": "", "style_name": "", "style_prompt": "", "negative_prompt": ""},
+  "anchors": [{"type": "character", "name": "...", "variant_of": "", "description": "", "visual_prompt": "", "gender": "",
+               "age": "", "voice": "", "locked": false, "status": {"image": "done"}, "image": "anchors/x.png"}],
+  "shots": [{"id": "S01", "scene": "", "characters": [], "props": [], "shot_size": "", "angle": "", "movement": "",
+             "duration": 4, "action": "", "beats": [], "start_state": "", "end_state": "", "state_change": false,
+             "state_changes": [], "dialogue": "", "speaker": "", "narration": "", "transition": "",
+             "image_prompt": "", "video_prompt": "", "end_image_prompt": "",
+             "status": {"prompts": "done", "keyframe": "done", "video": "done", "audio": "done"}, "stale_prompts": [],
+             "keyframe": "keyframes/S01.png", "end_keyframe": "", "video": "videos/S01.mp4", "audio": "", "narr_audio": "",
+             "video_has_voice": false, "video_line": "", "video_voice_stale": false, "notes": []}],
+  "output": {"has_film": true, "stale": false}
+}
+```
+
+- Keys with no value in the project are left out. Asset fields are project-relative paths: the same path before and after means the same file, a different path means it was redone, `status.<stage> == "stale"` means marked stale. No absolute paths and no secrets.
+- Together with the edit `message` and `tools`/`args`, this lets a platform check stale propagation without relying on the agent's own `passed` flag.

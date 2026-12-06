@@ -44,5 +44,6 @@ def info() -> dict:
     s = settings.load()
     return {"app_version": APP_VERSION, "code": CODE, "qa_version": qa.QA_VERSION,
             "media_mode": settings.media_mode(s),
+            "supports_project_media_mode": True,
             "models": {k: s.get(k) for k in settings.MODEL_KEYS},
             "settings": {k: s.get(k) for k in BEHAVIOUR_KEYS}}

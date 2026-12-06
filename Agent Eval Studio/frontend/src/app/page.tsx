@@ -2,13 +2,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Chart, base, agentHex } from "@/components/Chart";
-import { Agent, Card, ErrorBox, Kpi, Loading, Origin, PageHead, Score, Verdict } from "@/components/ui";
-import { ago, fx, pct, useApi } from "@/lib/api";
+import { Agent, Card, ErrorBox, Kpi, Loading, Origin, PageHead, Score, Source, Verdict } from "@/components/ui";
+import { ago, fx, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 
 export default function Overview() {
   const tr = useT();
-  const { data, error } = useApi<any>("/overview", 8000);
+  const q = useQuery();
+  const domain = q.get("domain") || "video_agent";            // Video Agent stays the default domain (spec v3 §1.1)
+  const { data, error } = useApi<any>(q.ready ? `/overview${domain ? `?domain_id=${domain}` : ""}` : null, 8000);
+  const doms = useApi<any[]>("/domains");
   const router = useRouter();
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
@@ -20,8 +23,19 @@ export default function Overview() {
 
   return (
     <div className="fade-in">
-      <PageHead title={tr("Overview")} sub={tr("Is the video agent getting better, where does it fail, and what should we fix next?")}
-        right={<><Link className="btn" href="/benchmarks/">{tr("Compare versions")}</Link><Link className="btn btn-primary" href="/playground/">{tr("▶ Run live evaluation")}</Link></>} />
+      <PageHead title={tr("Overview")} sub={tr("Is the agent's workflow getting better, where does it first fail, and what should we fix next?")}
+        right={<>
+          <select className="select w-auto" data-testid="domain-select" value={domain} onChange={(e) => setQuery({ domain: e.target.value || null }, true)}>
+            {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}{d.status === "skeleton" ? ` (${tr("skeleton")})` : ""}</option>)}
+          </select>
+          <Link className="btn" href="/benchmarks/">{tr("Compare versions")}</Link><Link className="btn btn-primary" href="/playground/">{tr("▶ Run live evaluation")}</Link></>} />
+      {data.by_execution_source && Object.keys(data.by_execution_source).length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-3 text-[12.5px]" data-testid="source-mix">
+          <span className="faint">{tr("Scored executions by source")}:</span>
+          {Object.entries<number>(data.by_execution_source).map(([s, n]) => <span key={s} className="inline-flex items-center gap-1"><Source s={s} /><span className="num">{n}</span></span>)}
+          <span className="faint">· {tr("MOCK runs are demo and test data, never evidence about the real agent.")}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi label={tr("Total tasks")} value={k.total_tasks} sub={tr("from requirements, variants & edge cases")} href="/tasks/" />

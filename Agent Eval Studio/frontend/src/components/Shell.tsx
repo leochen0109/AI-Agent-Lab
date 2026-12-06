@@ -16,7 +16,7 @@ const NAV: { group: string; items: [string, string, string][] }[] = [
   ] },
   { group: "Observe", items: [
     ["/executions/", "Executions", "M3 8h3l2-4 2 8 2-4h1"],
-    ["/reviews/", "Video Review", "M2.5 4h8v8h-8zM10.5 7l3-2v6l-3-2"],
+    ["/reviews/", "Human QA", "M2.5 4h8v8h-8zM10.5 7l3-2v6l-3-2"],
   ] },
   { group: "Benchmark", items: [
     ["/datasets/", "Datasets", "M3 4.5c0-1 2.2-1.8 5-1.8s5 .8 5 1.8v7c0 1-2.2 1.8-5 1.8s-5-.8-5-1.8zM3 4.5c0 1 2.2 1.8 5 1.8s5-.8 5-1.8M3 8c0 1 2.2 1.8 5 1.8S13 9 13 8"],
@@ -74,7 +74,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
                   style={active(href) ? { background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 } : { color: "var(--ink-2)" }}>
                   <NavIcon d={d} />
                   <span className="flex-1">{tr(label)}</span>
-                  {label === "Video Review" && (reviews.data?.length ?? 0) > 0 && (
+                  {label === "Human QA" && (reviews.data?.length ?? 0) > 0 && (
                     <span className="text-[11px] num px-1.5 rounded-full" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>{reviews.data!.length}</span>
                   )}
                 </Link>

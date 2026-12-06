@@ -13,8 +13,16 @@ from ..models import (AgentVersion, Annotation, BenchmarkRun, DatasetVersion, Ex
                       ImprovementRecord, ReviewItem, Task)
 from . import annotation, llm, visibility
 
+WF_STAGE_NAMES = {"Intake", "Script", "Anchors", "Storyboard", "Prompts", "Tool Calls", "Edit Consistency", "Assembly"}
 
-def _final_rows(s: Session, context: str | None = None) -> list[dict]:
+
+def stage_names() -> set[str]:
+    """Stage display names of every registered Domain Pack (failure categories that are stages)."""
+    from .. import domains
+    return {st.name for p in domains.all_packs() for st in p.stages}
+
+
+def _final_rows(s: Session, context: str | None = None, domain_id: str | None = None) -> list[dict]:
     q = select(Execution)
     if context:
         q = q.where(Execution.context == context)
@@ -27,7 +35,9 @@ def _final_rows(s: Session, context: str | None = None) -> list[dict]:
         if not fin:
             continue
         t = tasks.get(e.task_id)
-        rows.append({"execution_id": e.id, "agent": avs[e.agent_version_id].label, "mode": e.mode, "origin": e.origin,
+        if domain_id and (t.domain_id if t else "") != domain_id:
+            continue
+        rows.append({"execution_source": e.execution_source, "domain_id": t.domain_id if t else "", "execution_id": e.id, "agent": avs[e.agent_version_id].label, "mode": e.mode, "origin": e.origin,
                      "status": e.status, "success": fin["success"], "score": fin["weighted_score"],
                      "failure_category": fin.get("failure_category") or "", "category": t.subcategory if t else "",
                      "parent": t.parent_category if t else "", "difficulty": t.difficulty if t else "",
@@ -37,16 +47,18 @@ def _final_rows(s: Session, context: str | None = None) -> list[dict]:
     return rows
 
 
-def overview(s: Session) -> dict:
-    rows = _final_rows(s)
-    runs = list(s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at)))
+def overview(s: Session, domain_id: str | None = None) -> dict:
+    rows = _final_rows(s, domain_id=domain_id)
+    runs = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
+            if not domain_id or (r.domain_id or "video_agent") == domain_id]
     avs = {a.id: a for a in s.scalars(select(AgentVersion))}
     trend = []
     for r in runs:
         trend.append({"run_id": r.id, "label": avs[r.agent_version_id].label, "name": r.name, "created_at": r.created_at,
                       "success_rate": r.metrics.get("success_rate"), "avg_quality": r.metrics.get("avg_quality")})
     cats: dict = {}
-    for t in s.scalars(select(Task)):
+    task_q = select(Task).where(Task.domain_id == domain_id) if domain_id else select(Task)
+    for t in s.scalars(task_q):
         cats.setdefault(t.parent_category or "Other", {}).setdefault(t.subcategory, 0)
         cats[t.parent_category or "Other"][t.subcategory] += 1
     fails: dict = {}
@@ -58,9 +70,10 @@ def overview(s: Session) -> dict:
     recent = sorted(rows, key=lambda r: -r["created_at"])[:12]
     return {
         "kpi": {
-            "total_tasks": s.scalar(select(func.count()).select_from(Task)),
-            "total_executions": s.scalar(select(func.count()).select_from(Execution)),
-            "real_executions": s.scalar(select(func.count()).select_from(Execution).where(Execution.mode == "real")),
+            "total_tasks": s.scalar(select(func.count()).select_from(Task).where(*([Task.domain_id == domain_id] if domain_id else []))),
+            "total_executions": len(rows) if domain_id else s.scalar(select(func.count()).select_from(Execution)),
+            "real_executions": sum(1 for r in rows if r["mode"] == "real") if domain_id
+            else s.scalar(select(func.count()).select_from(Execution).where(Execution.mode == "real")),
             "task_success_rate": round(sum(r["success"] for r in rows) / n, 4),
             "avg_quality": round(sum(r["score"] for r in rows) / n, 4),
             "pending_reviews": s.scalar(select(func.count()).select_from(ReviewItem).where(ReviewItem.status == "open")),
@@ -72,6 +85,11 @@ def overview(s: Session) -> dict:
         "failures": fails,
         "recent": recent,
         "by_origin": {o: sum(1 for r in rows if r["origin"] == o) for o in sorted({r["origin"] for r in rows})},
+        # spec v3 §10.1: provenance badges and the first failing workflow stage across all scored runs
+        "by_execution_source": {o: sum(1 for r in rows if r["execution_source"] == o)
+                                for o in sorted({r["execution_source"] for r in rows})},
+        "first_failing_stage": {k: v for k, v in fails.items() if k in stage_names()},
+        "domain_id": domain_id,
     }
 
 
@@ -80,8 +98,39 @@ def same_agent(label: str, wanted: str) -> bool:
     return label == wanted or label.split("·")[0] == wanted
 
 
-def failures(s: Session, agent: str | None = None, run_ids: list[str] | None = None) -> dict:
-    rows = _final_rows(s)
+def stage_rule_clusters(s: Session, failed: list[dict]) -> list[dict]:
+    """spec v3 §3 Stage 8: failures grouped by (first failing stage, rule code), e.g. storyboard:line_too_long.
+    Only the first failing stage counts, so one root cause is not counted again for every downstream symptom.
+    Works for every Domain Pack: the stage comes from the pack of the run's task."""
+    from .. import domains
+    clusters: dict[str, dict] = {}
+    for r in failed:
+        pack = domains.get(r.get("domain_id")) if domains.exists(r.get("domain_id")) else domains.get(None)
+        stage = next((k for k in pack.stage_ids() if pack.stage_name(k) == r["failure_category"]), None)
+        if not stage:
+            continue
+        ann = s.scalar(select(Annotation).where(Annotation.execution_id == r["execution_id"])
+                       .order_by(Annotation.created_at.desc()).limit(1))
+        row = next((x for x in (ann.results if ann else []) or [] if x.get("verification") in (f"wf:{stage}", f"stage:{stage}")), None)
+        codes = sorted({i["code"] for i in (row or {}).get("issues") or [] if i.get("hard")})
+        if not codes:   # failed on the text judge, or overridden by a person
+            sem = next((x for x in (ann.results if ann else []) or [] if x.get("verification") == "wf:semantic"), None)
+            codes = ["text_judge"] if sem and sem.get("passed") is False else ["unclassified"]
+        for code in codes:
+            key = f"{stage}:{code}"
+            c = clusters.setdefault(key, {"key": key, "domain_id": pack.id, "stage": stage, "stage_name": pack.stage_name(stage),
+                                          "order": pack.stage_ids().index(stage), "rule_code": code, "count": 0, "agents": {},
+                                          "execution_ids": []})
+            c["count"] += 1
+            c["agents"][r["agent"]] = c["agents"].get(r["agent"], 0) + 1
+            if len(c["execution_ids"]) < 8:
+                c["execution_ids"].append(r["execution_id"])
+    return sorted(clusters.values(), key=lambda c: (-c["count"], c["order"], c["rule_code"]))
+
+
+def failures(s: Session, agent: str | None = None, run_ids: list[str] | None = None, domain_id: str | None = None,
+             group_by: str | None = None) -> dict:
+    rows = _final_rows(s, domain_id=domain_id)
     if run_ids:
         from ..models import EvaluationResult
         ex_ids = {e.execution_id for e in s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id.in_(run_ids)))}
@@ -111,6 +160,7 @@ def failures(s: Session, agent: str | None = None, run_ids: list[str] | None = N
                           for d in ("easy", "medium", "hard") if any(r["difficulty"] == d for r in rows)},
         "heatmap": {"agents": agents, "categories": cats, "cells": heat},
         "examples": {k: sorted(v, key=lambda r: r["score"])[:5] for k, v in by_fc.items()},
+        **({"stage_rule_clusters": stage_rule_clusters(s, failed)} if group_by == "stage_rule" else {}),
     }
 
 
@@ -163,12 +213,27 @@ def verify(s: Session, rec: ImprovementRecord, after_run_id: str, who: str) -> I
     delta = {c: round(ma.get("category_success", {}).get(c, 0) - mb.get("category_success", {}).get(c, 0), 4) for c in cats}
     rec.after_run_id = after_run_id
     rec.after_agent_version = s.get(AgentVersion, after.agent_version_id).key
+    from .benchmark import results as bench_results
+    b = {r.task_id: r.success for r in bench_results(s, before.id)}
+    a = {r.task_id: r.success for r in bench_results(s, after.id)}
+    common = sorted(set(b) & set(a))
+    fixed = [t for t in common if not b[t] and a[t]]
+    regressed = [t for t in common if b[t] and not a[t]]
+    persistent = [t for t in common if not b[t] and not a[t]]
+    sb = ((mb.get("workflow") or {}).get("stage_pass_rate") or {})
+    sa = ((ma.get("workflow") or {}).get("stage_pass_rate") or {})
+    stage_delta = {k: round(sa.get(k, 0) - sb.get(k, 0), 4) for k in sorted(set(sb) | set(sa))}
     rec.outcome = {"success_rate": [mb.get("success_rate"), ma.get("success_rate")],
                    "avg_quality": [mb.get("avg_quality"), ma.get("avg_quality")],
                    "improved_categories": {c: d for c, d in delta.items() if d > 0.001},
                    "regressed_categories": {c: d for c, d in delta.items() if d < -0.001},
                    "regression_rate": ma.get("regression_rate"), "regressed_tasks": ma.get("regressed_tasks", []),
-                   "verified_at": time.time()}
+                   "verified_at": time.time(),
+                   # spec v3 §3 Stage 8 / §9: the regression gate across the same tasks
+                   "gate": "regressions_detected" if regressed else ("safe_to_release" if common else "not_comparable"),
+                   "same_dataset": before.dataset_version_id == after.dataset_version_id,
+                   "fixed_tasks": fixed, "newly_regressed_tasks": regressed, "persistent_failures": persistent,
+                   "stage_delta": stage_delta}
     rec.status, rec.decided_by = "verified", who
     s.flush()
     return rec
@@ -191,7 +256,8 @@ def agreement(s: Session) -> dict:
         ann, exe = s.get(Annotation, hr.annotation_id), s.get(Execution, eid)
         if hr.decision == "reject_sample" or not ann or not exe:
             continue
-        key = (ann.judge_version, "real" if exe.mode == "real" and exe.origin == "real" else "mock")
+        # spec v3: live workflow, imported and full live runs are real evidence; only the simulator is not
+        key = (ann.judge_version, "mock" if exe.mode == "mock" or exe.origin == "mock" else "real")
         groups.setdefault(key, [])
         if ann.verdict == "needs_review" or not annotation.reusable(ann):
             no_verdict[key] = no_verdict.get(key, 0) + 1
@@ -214,7 +280,12 @@ def agreement(s: Session) -> dict:
                 by_dim.setdefault(dim, []).append(d)
         rate = sum(same for same, _ in items) / n if n else None
         conclusive = origin == "real" and n >= config.AGREEMENT_MIN_SAMPLES
+        parts = str(judge_version).split("+", 1)
         rows.append({"judge_version": judge_version, "origin": origin, "n": n,
+                     "rules_version": parts[0] if str(judge_version).startswith("wf-rules") else "",
+                     "text_judge_version": parts[1] if str(judge_version).startswith("wf-rules") and len(parts) > 1 else "",
+                     "kind": "workflow" if str(judge_version).startswith("wf-rules") else
+                             ("domain" if "@" in str(judge_version) else "film"),
                      "agreement": round(rate, 4) if n else None, "no_verdict": no_verdict.get((judge_version, origin), 0),
                      "score_diff": {k: round(sum(v) / len(v), 4) for k, v in sorted(by_dim.items())},
                      "conclusive": conclusive, "meets_target": rate >= config.AGREEMENT_TARGET if conclusive else None})

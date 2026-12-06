@@ -24,7 +24,7 @@ export default function Reviews() {
 
   return (
     <div className="fade-in">
-      <PageHead title={tr("Video Review")} sub={tr("Human review of routed executions. Confirm or correct the AI scores; the human verdict becomes the final result (VERIFIED).")} />
+      <PageHead title={tr("Human QA & Review")} sub={tr("Human review of routed executions, stage by stage. Confirm or correct the AI verdicts; the human verdict becomes the final result (VERIFIED).")} />
       <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 items-start">
         <Card pad={false} title={<Tabs value={status} onChange={setStatus} items={[["open", status === "open" && queue.data ? tr("Queue · {n}", { n: queue.data.length }) : tr("Queue")], ["done", "Reviewed"]]} />}>
           <div className="max-h-[calc(100vh-200px)] overflow-auto scroll-thin py-1 mt-2">
@@ -62,6 +62,11 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string>();
   const ann = d?.annotations?.[d.annotations.length - 1];
+  // spec v3 §5 Stage 5: workflow runs are reviewed stage by stage; media is demonstration evidence only
+  const stages = useApi<any>(plain && !plain.hidden ? `/executions/${id}/stages` : null);   // hidden samples: 403 by design
+  const stageRows = (stages.data?.stages || []).filter((x: any) => x.status === "pass" || x.status === "fail");
+  const stageFirst = stageRows.length > 0;
+  const [stageOv, setStageOv] = useState<Record<string, { verdict: string; reason: string }>>({});
 
   async function openHidden() {
     setOpenError(undefined);
@@ -99,7 +104,7 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
   );
   const video = d.artifacts.find((a: any) => a.kind === "video");
   const reasons: string[] = ann?.review_reasons || [];
-  const changed = Object.keys(scores).length > 0;
+  const changed = Object.keys(scores).length > 0 || Object.keys(stageOv).length > 0;
 
   async function submit(decision: "confirm" | "override" | "reject_sample") {
     setBusy(true);
@@ -107,7 +112,9 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
       localStorage.setItem("ldps-reviewer", who);
       if (opened && who.trim() !== opened.opened_by) { setToast(tr("Review under the name you opened the sample with: {n}", { n: opened.opened_by })); return; }
       const overrides = decision === "override" ? Object.entries(scores).map(([code, score]) => ({ code, score, reason: notes })) : [];
-      await api(`/reviews/${id}`, { body: { reviewer: who, decision, overrides, notes, failure_category: cat } });
+      const stage_overrides = decision === "override" ? Object.entries(stageOv).map(([stage, v]) => ({ stage, verdict: v.verdict, reason: v.reason || notes })) : [];
+      await api(`/reviews/${id}`, { body: { reviewer: who, decision, overrides, stage_overrides, notes, failure_category: cat } });
+      setStageOv({}); stages.reload();
       setToast(tr(decision === "confirm" ? "AI verdict confirmed." : decision === "override" ? "Override saved; the human verdict is now final." : "Sample rejected."));
       reload(); onDone();
     } catch (e: any) { setToast(e.message); } finally { setBusy(false); }
@@ -118,11 +125,42 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
       <div className="space-y-3 min-w-0">
         <Card title={d.task?.title} sub={<span className="flex items-center gap-2 mt-1"><Agent label={d.agent.label} /><Origin o={d.origin} /><span>{d.context} · {ago(d.created_at)}</span>
           <Link className="underline ml-1" href={`/executions/?id=${id}`}>{tr("trace")}</Link></span>}>
-          <Video artifact={video} />
+          {stageFirst ? (video ? <details className="rounded-lg" data-testid="demo-video" style={{ border: "1px dashed var(--line-strong)" }}>
+            <summary className="px-3 py-2 text-[12.5px] faint cursor-pointer">{tr("Demonstration Artifact — Not Scored")}</summary>
+            <div className="p-2"><Video artifact={video} /></div></details> : null) : <Video artifact={video} />}
           <div className="mt-3 text-[13px] rounded-lg p-3" style={{ background: "var(--panel-2)", border: "1px solid var(--line)" }}>
             <div className="faint text-[11.5px] mb-0.5">{tr("Requirement")}</div>{d.input?.prompt}
           </div>
         </Card>
+        {stageFirst && (
+          <Card title={tr("Stage verdicts")} sub={tr("Pass or fail a whole workflow stage. The first failing stage becomes the failure category; the AI record is kept.")}>
+            <div className="space-y-2" data-testid="stage-review">
+              {stageRows.map((s: any) => {
+                const ov = stageOv[s.id];
+                const cur = ov?.verdict || s.status;
+                return (
+                  <div key={s.id} className="rounded-lg p-2.5" style={{ border: "1px solid var(--line)", background: ov ? "var(--accent-soft)" : "var(--panel)" }}>
+                    <div className="flex items-center gap-2 text-[12.5px]">
+                      <span className="font-medium">{tr(s.name)}</span>
+                      <span className="faint text-[11px]">{tr(s.by === "human" ? "human: {r}" : "rules", { r: s.human_reason || "" })}</span>
+                      {stages.data?.first_failing_stage === s.id && <span className="tag" style={{ color: "var(--bad)" }}>{tr("first failure")}</span>}
+                      <span className="ml-auto flex gap-1">
+                        {(["pass", "fail"] as const).map((v) => (
+                          <button key={v} className="btn btn-sm" style={cur === v ? { background: v === "pass" ? "var(--good)" : "var(--bad)", color: "white", borderColor: "transparent" } : undefined}
+                            onClick={() => setStageOv((o) => { const n = { ...o }; if (v === s.status) delete n[s.id]; else n[s.id] = { verdict: v, reason: o[s.id]?.reason || "" }; return n; })}>
+                            {tr(v)}</button>
+                        ))}
+                      </span>
+                    </div>
+                    {s.issues?.filter((i: any) => i.hard).slice(0, 3).map((i: any, k: number) => <div key={k} className="text-[11.5px] faint mt-0.5">[{i.where}] {tr(i.message)}</div>)}
+                    {ov && <input className="input mt-1.5" placeholder={tr("Why? (required to fail a stage)")} value={ov.reason}
+                      onChange={(e) => setStageOv((o) => ({ ...o, [s.id]: { ...o[s.id], reason: e.target.value } }))} />}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        )}
         {reasons.length > 0 && (
           <div className="card p-3 text-[12.5px] flex flex-wrap gap-x-4 gap-y-1" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>
             <b className="font-semibold">{tr("Why this is here:")}</b>{reasons.map((r) => <span key={r}><Icon k="warn" size={11} /> {tr(REASON[r] || r)}</span>)}
@@ -203,11 +241,13 @@ function Agreement() {
       sub={tr("Per judge version; the human review is the reference. Target {t} on real runs, conclusive from {n} samples.", { t: pct(data.target, 0), n: data.min_samples })}>
       {!data.rows.length ? <Empty>{tr("No human reviews yet.")}</Empty> : (
         <table className="tbl mt-2">
-          <thead><tr><th>{tr("Judge")}</th><th>{tr("Data")}</th><th className="text-right">{tr("Reviews")}</th><th className="text-right">{tr("Verdict agreement")}</th><th>{tr("Mean score difference")}</th><th>{tr("Conclusion")}</th></tr></thead>
+          <thead><tr><th>{tr("Judge")}</th><th>{tr("Text judge")}</th><th>{tr("Data")}</th><th className="text-right">{tr("Reviews")}</th><th className="text-right">{tr("Verdict agreement")}</th><th>{tr("Mean score difference")}</th><th>{tr("Conclusion")}</th></tr></thead>
           <tbody>
             {data.rows.map((r: any) => (
               <tr key={r.judge_version + r.origin}>
-                <td className="mono text-[11.5px]">{judge(r.judge_version)}</td><td><Origin o={r.origin} /></td>
+                <td className="mono text-[11.5px]">{r.kind === "workflow" ? r.rules_version : judge(r.judge_version)}</td>
+                <td className="mono text-[11.5px]" data-testid="text-judge-version">{r.text_judge_version || <span className="faint">{tr(r.kind === "domain" ? "rules only" : "–")}</span>}</td>
+                <td><Origin o={r.origin} /></td>
                 <td className="text-right num">{r.n}{r.no_verdict > 0 && <div className="faint text-[11.5px]">{tr("+{n} without an AI verdict, not counted", { n: r.no_verdict })}</div>}</td>
                 <td className="text-right num">{r.agreement == null ? "–" : pct(r.agreement, 0)}</td>
                 <td className="text-[12px] muted">{Object.entries<number>(r.score_diff).map(([k, v]) => `${tr(k)} ${fx(v)}`).join(" · ") || "–"}</td>

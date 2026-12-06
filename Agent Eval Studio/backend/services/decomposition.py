@@ -41,6 +41,19 @@ WORKFLOW_ASPECTS = {
 def decompose(s: Session, task: Task) -> list[Subtask]:
     p = (task.input_requirements or {}).get("parsed", {})
     s.execute(delete(Subtask).where(Subtask.task_id == task.id))
+    if (task.domain_id or "video_agent") != "video_agent":
+        # spec v3: any other Domain Pack decomposes into one checkable subtask per workflow stage
+        from .. import domains
+        out = []
+        for i, st in enumerate(domains.get(task.domain_id).stages, 1):
+            if task.task_kind not in st.applies_to:
+                continue
+            sub = Subtask(id=new_id("sub"), task_id=task.id, order=i, aspect=st.id[:24], check_type="rule",
+                          description=st.description or st.name, expected="")
+            s.add(sub)
+            out.append(sub)
+        s.flush()
+        return out
     wf = (task.input_requirements or {}).get("workflow")
     if wf:
         out = []

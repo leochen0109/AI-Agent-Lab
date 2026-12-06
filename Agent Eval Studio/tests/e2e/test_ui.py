@@ -82,11 +82,28 @@ def test_all_pages_render(server, page):
 
 def test_playground_demo_from_ui(server, page):
     page.goto(server + "/playground/", wait_until="networkidle")
+    page.get_by_role("button", name="Film demo").click()          # v3 opens in workflow mode; the film demo is one click
     page.get_by_role("button", name="Beach demo").click()
     page.get_by_role("button", name="Run evaluation").click()
     page.wait_for_selector("#stage-7", timeout=90_000)
     assert page.locator("text=Constraint Violation").count() >= 1
     assert page.locator("text=PASS").count() >= 1
+
+
+def test_playground_workflow_mode_and_coding_domain_from_ui(server, page):
+    """spec v3 §10.2: workflow mode with mock agents by default, and a second domain, offline."""
+    page.goto(server + "/playground/", wait_until="networkidle")
+    page.get_by_role("button", name="Run evaluation").click()
+    page.wait_for_selector("#stage-7", timeout=90_000)
+    assert page.locator("text=Storyboard").count() + page.locator("text=Intake").count() >= 1
+    page.goto(server + "/playground/", wait_until="networkidle")
+    page.get_by_label("Domain").select_option("coding_agent")
+    page.get_by_role("button", name="Run evaluation").click()
+    page.wait_for_selector("#stage-7", timeout=90_000)
+    assert page.locator("text=CODE-V2").count() >= 1
+    page.goto(server + "/benchmarks/?domain=coding_agent", wait_until="networkidle")
+    assert page.get_by_test_id("bench-domain").input_value() == "coding_agent"
+    assert page.errors == []
 
 
 def test_language_switch(server, page):
@@ -144,7 +161,7 @@ def test_rubric_regenerate_from_ui(server, ui):
     ui.goto(f"{server}/rubrics/?task={tid}", wait_until="networkidle")
     ui.get_by_role("button", name="Regenerate from template").click()
     ui.wait_for_selector("text=Rubric v2")
-    ui.locator("tbody tr").first.locator("input[type=number]").fill("40")
+    ui.locator("tbody tr:has(input[type=number])").first.locator("input[type=number]").fill("40")   # rows grouped by stage
     ui.get_by_role("button", name="Save as v3").click()
     ui.wait_for_selector("text=This draft is not used for scoring until it is approved.")
 

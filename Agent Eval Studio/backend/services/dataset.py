@@ -64,8 +64,14 @@ def split_for(group_key: str) -> str:
     return "dev" if b < 60 else "val" if b < 80 else "hidden"
 
 
-def create_dataset(s: Session, name: str, purpose: str) -> Dataset:
-    ds = Dataset(id=new_id("ds"), name=name, purpose=purpose)
+def create_dataset(s: Session, name: str, purpose: str, tier: str = "release", domain_id: str = "video_agent") -> Dataset:
+    """spec v3 §7.1: a regression / fixture set stays visible and unfrozen; a release set is frozen behind the gates."""
+    from .. import domains
+    if tier not in domains.TIERS:
+        raise ValueError(f"dataset_tier must be one of {domains.TIERS}")
+    if not domains.exists(domain_id):
+        raise ValueError(f"unknown domain {domain_id!r}")
+    ds = Dataset(id=new_id("ds"), name=name, purpose=purpose, dataset_tier=tier, domain_id=domain_id)
     s.add(ds)
     s.flush()
     return ds
@@ -299,6 +305,10 @@ def freeze(s: Session, v: DatasetVersion, who: str, unfreeze: bool = False) -> D
     else:
         if v.status != "published":
             raise StateError("publish before freezing" if v.status == "draft" else "this version is already frozen")
+        ds = s.get(Dataset, v.dataset_id)
+        if ds and ds.dataset_tier == "regression":
+            raise StateError("this is a regression / fixture set: it stays visible and unfrozen (spec v3 §7.1). "
+                             "Build a release dataset to freeze a benchmark")
         gate = hidden_gate(s, v)
         problems = [p for p in hidden_review_status(s, v) if p["problem"]]
         reasons = []

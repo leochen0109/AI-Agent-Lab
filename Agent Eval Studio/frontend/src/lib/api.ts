@@ -120,7 +120,7 @@ export function ago(ts?: number) {
 export const when = (ts?: number) => (ts ? new Date(ts * 1000).toLocaleString(currentLang() === "zh" ? "zh-CN" : "en-US") : "–");
 export const short = (id?: string) => (id ? id.replace(/^[a-z]+_/, "").slice(-8) : "");
 
-export const AGENT_COLOR: Record<string, string> = { V1: "var(--s1)", V2: "var(--s2)", V3: "var(--s3)", REAL: "var(--s7)" };
+export const AGENT_COLOR: Record<string, string> = { V1: "var(--s1)", V2: "var(--s2)", V3: "var(--s3)", REAL: "var(--s7)", "CODE-V1": "var(--s1)", "CODE-V2": "var(--s2)" };
 /** "REAL·1a2b3c #2" → "REAL": every real build shares the family colour and order. */
 export const agentFamily = (label: string = "") => label.split(" ")[0].split("·")[0];
 export const agentColor = (label: string) => AGENT_COLOR[agentFamily(label)] || "var(--ink-3)";

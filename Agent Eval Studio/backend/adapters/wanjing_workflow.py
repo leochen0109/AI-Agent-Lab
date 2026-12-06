@@ -35,9 +35,11 @@ class WanjingWorkflowAgent(AgentAdapter):
             res.status, res.error = "failed", {"type": "unavailable", "message": h.get("error", "video agent not reachable")}
             emit("connect", "error", res.error["message"], {})
             return res
-        if h.get("media_mode") != "mock":
+        project_mock = bool(h.get("supports_project_media_mode"))      # contract I2
+        if h.get("media_mode") != "mock" and not project_mock:
             msg = (f"the video agent reports media mode {h.get('media_mode')!r}: workflow evaluation runs only against "
-                   "mock media, so no image or video is ever paid for. Switch the agent to demo/mock media first.")
+                   "mock media, so no image or video is ever paid for. Switch the agent to demo/mock media first "
+                   "(or update it to accept a per-project media mode).")
             res.status, res.error = "failed", {"type": "media_not_mock", "message": msg}
             emit("connect", "error", msg, {})
             return res
@@ -67,13 +69,31 @@ class WanjingWorkflowAgent(AgentAdapter):
             if k in ("aspect", "target_duration", "narrative_mode"):
                 body[k] = v
                 sent.append(k)
+        if project_mock:
+            body["media_mode"] = "mock"
+            sent.append("media_mode")
         res.config["sent_by_platform"] = sent
+        res.config["media_mode_scope"] = "project" if project_mock else "global"
         harness = str(cfg.get("harness_note") or "")
         if harness:
             res.config["harness_note"] = harness          # part of the config hash, so it versions the runs
         t0 = time.time()
         pid = requests.post(f"{B}/api/projects", json=body, timeout=30).json()["id"]
         self.on_project(pid)
+        if project_mock:
+            # trust, but verify: the project itself must say mock (or, if it says nothing, the global mode must)
+            try:
+                p0 = requests.get(f"{B}/api/projects/{pid}", timeout=30).json()
+            except (requests.RequestException, ValueError):
+                p0 = {}
+            eff = p0.get("media_mode") or (p0.get("settings") or {}).get("media_mode")
+            if (eff or h.get("media_mode")) != "mock":
+                wanjing.cancel_project(pid)
+                msg = (f"the project was created with media mode {eff!r} (global {h.get('media_mode')!r}), not mock: "
+                       "stopped before any generation")
+                res.status, res.error = "failed", {"type": "media_not_mock", "message": msg}
+                emit("connect", "error", msg, {})
+                return res
         emit("create_project", "step", f"video agent project {pid} (platform sent: {', '.join(sent) or 'text only'})",
              {"project_id": pid})
         timeout = float(cfg.get("timeout_s", 1800))
@@ -133,5 +153,72 @@ class WanjingWorkflowAgent(AgentAdapter):
             res.status = "succeeded"
         res.output = {"project_id": pid, "workflow": snap, "title": p.get("title")}
         res.config["project_settings"] = p.get("settings") or {}
-        res.est_cost_usd = 0.0           # LLM only; the agent does not report its token use over HTTP (spec v2.1 E11)
+        res.est_cost_usd = 0.0           # LLM only; unless the agent reports its own usage (I3), the price is unknown
+        from ..domains.base import llm_usage, usage_measured
+        usage = llm_usage(p.get("llm_usage") or p.get("usage"))       # contract I3
+        if usage:
+            res.token_usage = usage
+            if usage.get("cost_usd") is not None:
+                res.est_cost_usd = float(usage["cost_usd"])
+            res.config["cost_known"] = usage_measured(usage)
+        res.stage_logs, unmapped = fetch_stage_logs(B, pid)     # contract I1
+        res.config["stage_logs"] = "provided" if res.stage_logs else "not_provided_by_agent"
+        if unmapped:
+            res.config["stage_logs_unmapped"] = unmapped
         return res
+
+
+# Text-stage trace names (contract I1) onto the video pack's workflow stages. storyboard_review is the agent's own
+# reviewer pass, not a workflow stage of ours: it is reported as unmapped, never merged into storyboard.
+STAGE_ALIASES = {"intake": "intake", "settings": "intake", "script": "script", "anchor": "anchors", "anchors": "anchors",
+                 "storyboard": "storyboard", "shots": "storyboard", "prompt": "prompts", "prompts": "prompts",
+                 "tool": "tools", "tools": "tools", "edit": "edit", "assembly": "assembly", "film": "assembly"}
+
+
+def _run_no(key: str) -> int:
+    base, _, n = str(key).partition("#")
+    return int(n) if n.isdigit() else 1
+
+
+def traces_to_stage_logs(payload) -> tuple[dict, list]:
+    """Contract I1 (Shared/INTEGRATION_CONTRACT.md §5): {"stages": {"storyboard": rec, "storyboard#2": rec, ...}}.
+    A stage that ran again is "name#2", "name#3": the last run is the one that stands, and the number of runs is kept.
+    A list form and older field spellings are tolerated. Returns (stage_logs, unmapped stage names)."""
+    items = payload.get("stages") if isinstance(payload, dict) else payload
+    if isinstance(items, dict):
+        items = [{**(v if isinstance(v, dict) else {}), "_key": k} for k, v in items.items()]
+    out, runs, unmapped = {}, {}, []
+    for rec in items or []:
+        if not isinstance(rec, dict):
+            continue
+        key = str(rec.get("_key") or rec.get("stage") or rec.get("name") or "").lower()
+        base = key.split("#", 1)[0] or str(rec.get("stage") or "").lower()
+        sid = STAGE_ALIASES.get(base)
+        if not sid:
+            if base not in unmapped:
+                unmapped.append(base)
+            continue
+        n = _run_no(key)
+        runs[sid] = runs.get(sid, 0) + 1
+        if sid in out and out[sid]["run"] > n:
+            continue
+        out[sid] = {"run": n, "initial_output": rec.get("initial_output", rec.get("raw_output", rec.get("initial"))),
+                    "initial_validation": rec.get("initial_validation") or [],
+                    "repair_attempts": rec.get("repair_attempts") or rec.get("repairs") or rec.get("attempts") or [],
+                    "final_output": rec.get("final_output", rec.get("final", rec.get("output"))),
+                    "final_validation": rec.get("final_validation") or [],
+                    "passed_first_try": rec.get("passed_first_try")}
+    for sid in out:
+        out[sid]["runs"] = runs[sid]
+    return out, unmapped
+
+
+def fetch_stage_logs(base: str, pid: str) -> tuple[dict, list]:
+    """GET /api/projects/{pid}/traces when the agent has it; any other answer means "not provided"."""
+    try:
+        r = requests.get(f"{base}/api/projects/{pid}/traces", timeout=30)
+        if r.status_code != 200:
+            return {}, []
+        return traces_to_stage_logs(r.json())
+    except (requests.RequestException, ValueError):
+        return {}, []

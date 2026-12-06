@@ -140,6 +140,24 @@ def seed(force: bool = False, benchmarks: bool = True) -> dict:
             r.status = "accepted"
         if recs2:
             analysis.verify(s, recs2[0], out["runs"]["V3"], "seed-reviewer")
+
+    # spec v3 Phase 3: a second domain through the same pipeline (all MOCK, offline, $0)
+    from .services import coding
+    with session() as s:
+        fx = coding.import_fixtures(s)
+    code_prev = None
+    for av in ("av_code_v1", "av_code_v2"):
+        with session() as s:
+            rid = benchmark.create(s, fx["version_id"], av, baseline_run_id=code_prev,
+                                   name=f"{av[-7:].upper().replace('_', '-')} · Coding Agent fixtures").id
+        benchmark.start(rid, background=False)
+        with session() as s:
+            log(f"coding benchmark {av}: success={s.get(BenchmarkRun, rid).metrics.get('success_rate')}")
+        out["runs"][av] = code_prev = rid
+    with session() as s:
+        for r in analysis.suggest(s, out["runs"]["av_code_v1"])[:1]:
+            r.status = "accepted"
+            analysis.verify(s, r, out["runs"]["av_code_v2"], "seed-reviewer")
     log(f"done in {time.time() - t0:.1f}s")
     return out
 

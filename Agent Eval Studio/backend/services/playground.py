@@ -22,13 +22,48 @@ STAGES = ["Requirement Parsing", "Taxonomy Classification", "Task Decomposition"
           "Agent Execution", "Artifact Generation", "AI Evaluation", "Final Report"]
 
 
-def start(s: Session, text: str, agent_keys: list[str], use_llm: bool = True) -> PipelineRun:
+MODES = ("film", "workflow")
+DEFAULT_AGENTS = {("video_agent", "film"): ["mock-video-agent@1.0", "mock-video-agent@2.0"],
+                  ("video_agent", "workflow"): ["mock-video-agent@1.0", "mock-video-agent@2.0"],
+                  ("coding_agent", "workflow"): ["mock-coding-agent@1.0", "mock-coding-agent@2.0"]}
+
+
+def check_mode(domain_id: str, mode: str) -> None:
+    """spec v3 §10.1: the Playground runs the video film demo, the video workflow evaluation, or another domain's
+    workflow. Domains with only a skeleton pack have no agent to run yet."""
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}")
+    if (domain_id, mode) not in DEFAULT_AGENTS:
+        raise ValueError(f"the Playground cannot run {domain_id} in {mode} mode yet")
+
+
+def start(s: Session, text: str, agent_keys: list[str], use_llm: bool = True, mode: str = "film",
+          domain_id: str = "video_agent") -> PipelineRun:
+    check_mode(domain_id, mode)
     run = PipelineRun(id=new_id("run"), text=text, agent_versions=agent_keys, status="running",
-                      stages=[{"name": n, "status": "pending", "output": {}} for n in STAGES])
+                      stages=[{"name": n, "status": "pending", "output": {}} for n in STAGES],
+                      report={"mode": mode, "domain_id": domain_id})
     s.add(run)
     s.commit()     # the worker opens its own session, so the run must be visible before it starts
-    threading.Thread(target=_work, args=(run.id, use_llm), daemon=True).start()
+    threading.Thread(target=_work, args=(run.id, use_llm, mode, domain_id), daemon=True).start()
     return run
+
+
+def _make_task(s: Session, req, mode: str, domain_id: str):
+    """(task, classification) for a Playground run, by domain and mode."""
+    if domain_id == "coding_agent":
+        from . import coding
+        req.domain_id = domain_id
+        t = coding.make_task(s, coding.spec_from_text(req.text), req=req, source="real")
+        node = s.get(TaxonomyNode, t.taxonomy_node_id) if t.taxonomy_node_id else None
+        return t, {"parent": "Coding", "subcategory": t.subcategory, "scores": {}, "capabilities": node.capabilities if node else [],
+                   "difficulty": t.difficulty, "taxonomy_version": t.taxonomy_version}
+    if mode == "workflow":
+        from . import workflow
+        t = workflow._make_task(s, workflow.request_spec(req.text, req.parsed), "playground", req=req, source="real")
+        return t, {"parent": "Workflow", "subcategory": t.subcategory, "scores": {}, "capabilities": [],
+                   "difficulty": t.difficulty, "taxonomy_version": t.taxonomy_version}
+    return None, None
 
 
 def _stage(run_id: str, i: int, status: str, output: dict | None = None):
@@ -50,7 +85,7 @@ def _pause(sec: float):
         time.sleep(sec)
 
 
-def _work(run_id: str, use_llm: bool):
+def _work(run_id: str, use_llm: bool, mode: str = "film", domain_id: str = "video_agent"):
     try:
         with session() as s:
             run = s.get(PipelineRun, run_id)
@@ -68,25 +103,36 @@ def _work(run_id: str, use_llm: bool):
         _stage(run_id, 1, "running")
         with session() as s:
             req = s.get(reqsvc.Requirement, out["requirement_id"])
-            node, scores = taxonomy.classify(s, req.text, req.parsed)
-            parent = s.get(TaxonomyNode, node.parent_id)
-            fp = reqsvc.fingerprint(req.text)
-            task = s.scalar(select(Task).where(Task.fingerprint == fp, Task.status == "published")
-                            .order_by(Task.created_at.desc()).limit(1))
-            hidden_ids = visibility.hidden_task_ids(s)
-            if task and task.id in hidden_ids:
-                task = None   # never expose a hidden-test task in the playground (spec §5.9.3)
-            if not task:
-                task = reqsvc.make_task(s, req, req.text, req.parsed, "real", "manual", sha(req.id)[:16])
-            s.get(PipelineRun, run_id).task_id = task.id
-            cls = {"parent": parent.name if parent else "", "subcategory": node.name, "scores": scores,
-                   "capabilities": node.capabilities, "difficulty": task.difficulty, "taxonomy_version": node.taxonomy_version,
-                   "task_id": task.id, "reused_existing_task": task.requirement_id != req.id}
-            subs = [x.to_dict() for x in s.scalars(select(Subtask).where(Subtask.task_id == task.id).order_by(Subtask.order))]
-            rb = rubsvc.latest_approved(s, task.id)
-            s.get(PipelineRun, run_id).rubric_id = rb.id
-            rbd = rubsvc.as_dict(s, rb)
-            task_id = task.id
+            task, cls = _make_task(s, req, mode, domain_id)
+            if task is not None:
+                s.get(PipelineRun, run_id).task_id = task.id
+                cls.update(task_id=task.id, reused_existing_task=False, mode=mode, domain_id=domain_id)
+                subs = [x.to_dict() for x in s.scalars(select(Subtask).where(Subtask.task_id == task.id).order_by(Subtask.order))]
+                rb = rubsvc.latest_approved(s, task.id)
+                s.get(PipelineRun, run_id).rubric_id = rb.id
+                rbd, task_id = rubsvc.as_dict(s, rb), task.id
+        if task is None:
+            with session() as s:
+                req = s.get(reqsvc.Requirement, out["requirement_id"])
+                node, scores = taxonomy.classify(s, req.text, req.parsed)
+                parent = s.get(TaxonomyNode, node.parent_id)
+                fp = reqsvc.fingerprint(req.text)
+                task = s.scalar(select(Task).where(Task.fingerprint == fp, Task.status == "published")
+                                .order_by(Task.created_at.desc()).limit(1))
+                hidden_ids = visibility.hidden_task_ids(s)
+                if task and task.id in hidden_ids:
+                    task = None   # never expose a hidden-test task in the playground (spec §5.9.3)
+                if not task:
+                    task = reqsvc.make_task(s, req, req.text, req.parsed, "real", "manual", sha(req.id)[:16])
+                s.get(PipelineRun, run_id).task_id = task.id
+                cls = {"parent": parent.name if parent else "", "subcategory": node.name, "scores": scores,
+                       "capabilities": node.capabilities, "difficulty": task.difficulty, "taxonomy_version": node.taxonomy_version,
+                       "task_id": task.id, "reused_existing_task": task.requirement_id != req.id}
+                subs = [x.to_dict() for x in s.scalars(select(Subtask).where(Subtask.task_id == task.id).order_by(Subtask.order))]
+                rb = rubsvc.latest_approved(s, task.id)
+                s.get(PipelineRun, run_id).rubric_id = rb.id
+                rbd = rubsvc.as_dict(s, rb)
+                task_id = task.id
         _pause(0.7)
         _stage(run_id, 1, "done", cls)
         _stage(run_id, 2, "running")
@@ -151,7 +197,7 @@ def _work(run_id: str, use_llm: bool):
         # 8 report
         _stage(run_id, 7, "running")
         with session() as s:
-            rep = report(s, run_id)
+            rep = {**report(s, run_id), "mode": mode, "domain_id": domain_id}
             s.get(PipelineRun, run_id).report = rep
             s.get(PipelineRun, run_id).status = "done"
         _stage(run_id, 7, "done", {"summary": rep["summary"]})
@@ -193,7 +239,7 @@ def report(s: Session, run_id: str) -> dict:
 def add_to_dataset(s: Session, run_id: str, dataset_name: str = "Playground additions") -> dict:
     run = s.get(PipelineRun, run_id)
     ds = s.scalar(select(Dataset).where(Dataset.name == dataset_name)) or dssvc.create_dataset(
-        s, dataset_name, "Tasks confirmed from the Live Evaluation Playground")
+        s, dataset_name, "Tasks confirmed from the Live Evaluation Playground", tier="regression")
     latest = s.scalar(select(DatasetVersion).where(DatasetVersion.dataset_id == ds.id).order_by(DatasetVersion.version.desc()).limit(1))
     ids = [x.task_id for x in s.scalars(select(DatasetSample).where(DatasetSample.version_id == latest.id))] if latest else []
     if run.task_id in ids:

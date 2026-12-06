@@ -14,7 +14,7 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import ab, calibration, consistency, eval_bridge, llm, pipeline, qa, runs, settings, store, version
+from . import ab, calibration, consistency, eval_bridge, llm, pipeline, qa, runs, settings, store, trace, version
 from .agents import orchestrator as orch
 from .agents import skills as sk
 from .providers.dashscope import VOICES, DashScope
@@ -138,9 +138,13 @@ def projects():
 
 @app.post("/api/projects")
 def create_project(body: dict = Body(default={})):
+    override = body.get("media_mode") or ""
+    if override not in ("", "mock", "real"):
+        raise HTTPException(400, "media_mode 只能是 mock 或 real")
     p = store.new_project(body.get("brief", ""), body.get("skill", ""), body.get("title", ""))
     skill = sk.SKILL_MAP.get(body.get("skill", ""))
     with store.edit(p["id"]) as px:
+        px["media_mode_override"] = override
         if skill:
             px["settings"].update({k: v for k, v in skill["defaults"].items() if k != "style_id"})
             st = sk.style(skill["defaults"].get("style_id", ""))
@@ -167,9 +171,17 @@ def get_project(pid: str, rev: int = -1):
         return {"unchanged": True, "rev": rev, "running": False}
     out = {k: v for k, v in p.items() if k != "llm_messages"}
     out["running"] = rt.get("running", False)
-    out["media_mode"] = settings.media_mode()
+    out["media_mode"] = settings.project_media_mode(p)
+    out.setdefault("llm_usage", {"calls": 0, "input_tokens": 0, "output_tokens": 0})
     out["runs"] = runs.list_runs(pid, 8)
     return out
+
+
+@app.get("/api/projects/{pid}/traces")
+def project_traces(pid: str, stage: str = "", detail: str = ""):
+    """Per-stage trace view (contract I1). `detail=full` adds each stage's system prompt, input and raw replies."""
+    _p(pid)
+    return trace.view(pid, stage, full=(detail == "full"))
 
 
 @app.delete("/api/projects/{pid}")

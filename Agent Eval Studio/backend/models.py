@@ -39,6 +39,7 @@ class Requirement(Entity, Base):
     parser_version: Mapped[str] = mapped_column(String(40), default="")
     provenance: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(16), default="published")
+    domain_id: Mapped[str] = mapped_column(String(24), default="video_agent", index=True)       # spec v3
 
 
 class TaxonomyNode(Entity, Base):
@@ -50,6 +51,7 @@ class TaxonomyNode(Entity, Base):
     keywords: Mapped[list] = mapped_column(JSON, default=list)
     description: Mapped[str] = mapped_column(Text, default="")
     taxonomy_version: Mapped[str] = mapped_column(String(16), default="tax-v1")
+    domain_id: Mapped[str] = mapped_column(String(24), default="video_agent", index=True)       # spec v3
 
 
 class Task(Entity, Base):
@@ -74,6 +76,8 @@ class Task(Entity, Base):
     fingerprint: Mapped[str] = mapped_column(String(64), index=True)
     group_key: Mapped[str] = mapped_column(String(64), index=True)
     status: Mapped[str] = mapped_column(String(16), default="published")
+    domain_id: Mapped[str] = mapped_column(String(24), default="video_agent", index=True)       # spec v3
+    task_kind: Mapped[str] = mapped_column(String(16), default="single_turn")    # single_turn / multi_turn_edit
 
 
 class Subtask(Entity, Base):
@@ -109,6 +113,8 @@ class RubricCriterion(Entity, Base):
     threshold: Mapped[float] = mapped_column(Float, default=0.6)
     evidence_required: Mapped[str] = mapped_column(Text, default="")
     type: Mapped[str] = mapped_column(String(8))              # hard / soft
+    stage_id: Mapped[str] = mapped_column(String(32), default="")                 # spec v3: workflow stage it checks
+    evaluation_scope: Mapped[str] = mapped_column(String(20), default="agent_workflow")   # agent_workflow / advisory_artifact
 
 
 class Agent(Entity, Base):
@@ -128,6 +134,8 @@ class AgentVersion(Entity, Base):
     profile: Mapped[dict] = mapped_column(JSON, default=dict)
     description: Mapped[str] = mapped_column(Text, default="")
     released_at: Mapped[float] = mapped_column(Float, default=_now)
+    domain_id: Mapped[str] = mapped_column(String(24), default="video_agent", index=True)       # spec v3
+    model_config: Mapped[dict] = mapped_column(JSON, default=dict)               # LLM model per stage, when known
 
 
 class Execution(Entity, Base):
@@ -149,6 +157,11 @@ class Execution(Entity, Base):
     error: Mapped[dict] = mapped_column(JSON, default=dict)
     output: Mapped[dict] = mapped_column(JSON, default=dict)
     context: Mapped[str] = mapped_column(String(24), default="playground")   # playground / benchmark / import
+    # spec v3 §4.2 / §12: where the run came from, whether media was real, and how well its cost is known
+    execution_source: Mapped[str] = mapped_column(String(20), default="mock", index=True)  # live_workflow / live_full / mock / imported_report
+    media_mode: Mapped[str] = mapped_column(String(8), default="none")          # mock / real / none
+    cost_status: Mapped[str] = mapped_column(String(12), default="unknown")     # measured / estimated / unknown
+    token_usage: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class ExecutionEvent(Entity, Base):
@@ -171,6 +184,8 @@ class ToolCall(Entity, Base):
     result: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(12))
     latency_s: Mapped[float] = mapped_column(Float, default=0.0)
+    stage_id: Mapped[str] = mapped_column(String(32), default="")
+    validation_status: Mapped[str] = mapped_column(String(16), default="valid")   # valid / invalid_args / failed / dropped
 
 
 class Artifact(Entity, Base):
@@ -187,6 +202,8 @@ class Artifact(Entity, Base):
     has_audio: Mapped[bool] = mapped_column(Boolean, default=False)
     origin: Mapped[str] = mapped_column(String(16), default="mock")
     meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    # spec v3: media is evidence, never a score input (demo_media_non_scoring)
+    evidence_role: Mapped[str] = mapped_column(String(32), default="workflow_stage_output")
 
 
 class Annotation(Entity, Base):
@@ -205,6 +222,7 @@ class Annotation(Entity, Base):
     failure_reason: Mapped[str] = mapped_column(Text, default="")
     confidence: Mapped[float] = mapped_column(Float, default=1.0)
     review_reasons: Mapped[list] = mapped_column(JSON, default=list)
+    stage_verdicts: Mapped[dict] = mapped_column(JSON, default=dict)   # spec v3: stage_id -> {status, hard_issues, ...}
 
 
 class ReviewItem(Entity, Base):
@@ -233,6 +251,8 @@ class Dataset(Entity, Base):
     __tablename__ = "datasets"
     name: Mapped[str] = mapped_column(String(120))
     purpose: Mapped[str] = mapped_column(Text, default="")
+    domain_id: Mapped[str] = mapped_column(String(24), default="video_agent", index=True)       # spec v3
+    dataset_tier: Mapped[str] = mapped_column(String(12), default="release")   # regression (fixtures, unfrozen) / release
 
 
 class DatasetVersion(Entity, Base):
@@ -275,6 +295,9 @@ class BenchmarkRun(Entity, Base):
     baseline_run_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     started_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     ended_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    domain_id: Mapped[str] = mapped_column(String(24), default="video_agent", index=True)       # spec v3
+    stage_metrics: Mapped[dict] = mapped_column(JSON, default=dict)            # spec v3: per-stage pass rate / first fails
+    execution_source_summary: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class EvaluationResult(Entity, Base):
@@ -339,3 +362,15 @@ class ShotReview(Entity, Base):
     reviewer: Mapped[str] = mapped_column(String(60))
     verdict: Mapped[str] = mapped_column(String(8))              # ok / not_ok
     reason: Mapped[str] = mapped_column(Text, default="")
+
+
+class DomainPackRecord(Entity, Base):
+    """Mirror of the code registry in backend/domains (spec v3 §4.2 DomainPack). The code is the source of truth."""
+    __tablename__ = "domain_packs"
+    name: Mapped[str] = mapped_column(String(80))
+    version: Mapped[str] = mapped_column(String(32), default="")
+    status: Mapped[str] = mapped_column(String(12), default="skeleton")        # full / skeleton
+    stages: Mapped[list] = mapped_column(JSON, default=list)
+    rules_version: Mapped[str] = mapped_column(String(40), default="")
+    rubric_template_version: Mapped[str] = mapped_column(String(40), default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)

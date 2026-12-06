@@ -185,6 +185,18 @@ def media_mode(s: dict | None = None) -> str:
     return m
 
 
+def project_media_mode(p: dict | None, s: dict | None = None) -> str:
+    """Media mode for one project (contract I2): the demo switch wins, then the project's own
+    `media_mode_override` ("mock" or "real"), then the global setting. Never changes global settings."""
+    s = s or load()
+    if DEMO:
+        return "mock"
+    override = (p or {}).get("media_mode_override")
+    if override in ("mock", "real"):
+        return override
+    return media_mode(s)
+
+
 def probed_unavailable() -> set[str]:
     """Model names recorded as unavailable by `python -m app.tools.probe_models` (V3 §2.2)."""
     if not CAPABILITIES_FILE.exists():

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useMemo, useState } from "react";
-import { Agent, Card, Empty, ErrorBox, Icon, Json, KV, Loading, Origin, PageHead, Score, Status, Tabs, useJudgeLabel, Verdict, Video } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, EvidenceRole, Icon, Json, KV, Loading, Origin, PageHead, Score, Source, StageStrip, Status, Tabs, useJudgeLabel, Verdict, Video } from "@/components/ui";
 import { ago, api, fileUrl, fx, secs, setQuery, short, usd, useApi, useQuery, when } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 import { WorkflowPanel } from "@/components/Workflow";
@@ -55,7 +55,7 @@ function List({ q }: { q: URLSearchParams }) {
                   <td className="mono text-[11.5px] faint">{short(e.id)}</td>
                   <td className="max-w-[320px] truncate" title={e.title}>{maskText(e.title)}<div className="faint text-[11.5px]">{tr(e.subcategory)}</div></td>
                   <td><Agent label={e.agent} keyName={e.agent_key} /></td>
-                  <td><Origin o={e.final?.source === "human_review" ? "human_verified" : e.origin} /></td>
+                  <td><span className="inline-flex gap-1"><Source s={e.execution_source} />{(e.final?.source === "human_review" || e.origin !== "mock") && <Origin o={e.final?.source === "human_review" ? "human_verified" : e.origin} />}</span></td>
                   <td className="faint text-[12px]">{tr(e.context)}</td>
                   <td><Status s={e.status} /></td>
                   <td><Verdict success={e.final?.success} verdict={e.final?.verdict} /></td>
@@ -173,7 +173,7 @@ function Trace({ id }: { id: string }) {
         <Link href="/executions/" className="muted hover:underline">{tr("Executions")}</Link><span className="faint">/</span><span className="mono faint">{d.id}</span>
       </div>
       <PageHead title={maskText(d.task?.title) || tr("Execution")} sub={<span className="flex flex-wrap items-center gap-2">
-        <Agent label={d.agent.label} keyName={d.agent.key} /><span className="mono faint text-[12px]">{d.agent.key}</span><Origin o={d.origin} />
+        <Agent label={d.agent.label} keyName={d.agent.key} /><span className="mono faint text-[12px]">{d.agent.key}</span><Source s={d.execution_source} />{d.origin !== "mock" && <Origin o={d.origin} />}
         {d.hidden && <span className="tag">{tr("🔒 hidden test sample")}</span>}<Status s={d.status} /><span className="faint">· {tr(d.context)} · {when(d.created_at)}</span>
       </span>} right={<>
         {d.task && !d.hidden && <Link className="btn" href={`/tasks/?id=${d.task.id}`}>{tr("Task")}</Link>}
@@ -234,13 +234,14 @@ function Trace({ id }: { id: string }) {
         <div className="space-y-3 lg:col-span-2 xl:col-span-1">
           <Card title={tr("Output")}>
             {d.hidden ? <div className="rounded-lg aspect-video grid place-items-center faint text-[12px]" style={{ border: "1px dashed var(--line-strong)" }}>{tr("🔒 hidden")}</div> : <Video artifact={video} />}
+            {video && !d.hidden && <div className="text-[11.5px] faint mt-1.5" data-testid="media-not-scored">{tr(video.evidence_role === "handoff_deliverable" ? "Final deliverable: checked for integrity only. Its looks are never scored." : "Demonstration artifact: not scored.")}</div>}
             <div className="flex items-center gap-2 mt-3">
               <Verdict success={fin?.success} verdict={fin?.verdict} />
               <Score v={fin?.weighted_score} w={90} />
               <span className="ml-auto text-[12px] faint">{tr(fin?.source === "human_review" ? "human verified" : "AI annotation")}</span>
             </div>
             {fin && !fin.success && <div className="text-[12.5px] mt-2" style={{ color: "var(--bad)" }}>{tr(fin.failure_category || "Unclassified")}{ann?.failure_reason ? `: ${tr(ann.failure_reason)}` : ""}</div>}
-            <div className="mt-3"><KV rows={[["Latency", secs(d.latency_s)], ["Est. cost", usd(d.est_cost_usd)], ["Retries", d.retry_count], ["Started", when(d.started_at)]]} /></div>
+            <div className="mt-3"><KV rows={[["Latency", secs(d.latency_s)], ["Est. cost", d.cost_status === "unknown" ? tr("unknown (not reported by the agent)") : `${usd(d.est_cost_usd)} · ${tr(d.cost_status)}`], ["Media", tr(d.media_mode)], ["Retries", d.retry_count], ["Started", when(d.started_at)]]} /></div>
           </Card>
           <Card title={tr("Artifacts")} sub={tr("Stored with sha256; click to open")} pad={false}>
             <ul className="py-1">
@@ -250,6 +251,7 @@ function Trace({ id }: { id: string }) {
                   <a href={fileUrl(a.id)} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-2 hover:bg-[var(--panel-2)] text-[12.5px]">
                     <span className="tag mono">{a.kind}</span>
                     <span className="flex-1 truncate">{tr(a.label)}</span>
+                    <EvidenceRole role={a.evidence_role} />
                     <span className="faint num">{a.bytes ? `${(a.bytes / 1024).toFixed(0)} KB` : ""}</span>
                   </a>
                 </li>
@@ -259,6 +261,7 @@ function Trace({ id }: { id: string }) {
           </Card>
         </div>
       </div>
+      {!d.hidden && <StagesCard id={d.id} />}
       {d.output?.workflow && !d.hidden && <div className="mt-3"><WorkflowPanel executionId={d.id} /></div>}
     </div>
   );
@@ -335,5 +338,20 @@ function EvalDetail({ d }: { d: any }) {
         </div>
       ))}
     </div>
+  );
+}
+
+
+/** spec v3: domain-agnostic stage verdicts, first failing stage and self-repair (when the agent reports it). */
+function StagesCard({ id }: { id: string }) {
+  const tr = useT();
+  const { data: s } = useApi<any>(`/executions/${id}/stages`);
+  if (!s || !s.stages?.some((x: any) => x.status !== "not_evaluated" && x.status !== "not_applicable")) return null;
+  return (
+    <Card className="mt-3" title={tr("Stage summary")} sub={tr("{d} · {v} · first failing stage decides the failure category", { d: tr(s.domain_id), v: s.domain_version })}
+      right={s.first_failing_stage ? <span className="pill" style={{ color: "var(--bad)", background: "var(--bad-soft)" }}><Icon k="bad" size={11} />{tr("first failure: {s}", { s: tr(s.first_failing_stage_name) })}</span> : null}>
+      <StageStrip d={s} />
+      {!s.stage_logs_provided && <div className="text-[11.5px] faint mt-2">{tr("First-try vs. after-repair: not provided by this agent.")}</div>}
+    </Card>
   );
 }

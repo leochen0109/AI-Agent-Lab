@@ -27,9 +27,10 @@ UNSCORED = ("VLM judge error:", "VLM judge unavailable", "judge returned no resu
 
 
 def reusable(ann: Annotation) -> bool:
-    """A cached annotation may stand in for a new one only if every judge really scored."""
+    """A cached annotation may stand in for a new one only if every scoring judge really scored.
+    Advisory evidence (VLM on rendered media, spec v3) is not a scoring judge, so its absence does not matter."""
     for row in ann.results or []:
-        for e in [row, *row.get("all_judges", [])]:
+        for e in [row, *[j for j in row.get("all_judges", []) if not j.get("advisory")]]:
             if str(e.get("evidence", "")).startswith(UNSCORED):
                 return False
     return True
@@ -124,6 +125,8 @@ def evaluate(s: Session, exe: Execution, rubric_id: str | None = None, use_vlm_o
     manifest = (exe.output or {}).get("manifest")
     if any(c["verification"].startswith("wf:") for c in crits):
         return _evaluate_workflow(s, exe, rb, crits, status, use_text_judge)
+    if any(c["verification"].startswith("stage:") for c in crits):
+        return _evaluate_domain(s, exe, rb, crits, status)
     # a real agent that only made placeholder media is judged like a mock run: its frames say nothing (spec v2.1 G6)
     media_real = exe.mode == "real" and exe.origin == "real"
     judged = [judges.rule_judge(crits, video, arts, status)]
@@ -132,11 +135,13 @@ def evaluate(s: Session, exe: Execution, rubric_id: str | None = None, use_vlm_o
         judged.append(judges.heuristic_judge(crits, manifest, status))
         names.append("heuristic")
         if use_vlm_on_mock:
-            judged.append(judges.vlm_judge(crits, video, status))
-            names.append("vlm")
+            judged.append(judges.advisory(judges.vlm_judge(crits, video, status)))
+            names.append("vlm~advisory")
     else:
-        judged.append(judges.vlm_judge(crits, video, status))
-        names.append("vlm")
+        # spec v3 §2.3: rendered frames are evidence only. The VLM still looks (its notes and any disagreement with
+        # the rule judge route the run to a person), but it no longer sets a score.
+        judged.append(judges.advisory(judges.vlm_judge(crits, video, status)))
+        names.append("vlm~advisory")
     rows, conflicts = scoring.merge(crits, judged)
     v = scoring.score(rows, status)
     cat, reason = scoring.classify_failure(rows, status, exe.error or {}, manifest) if not v["success"] else ("", "")
@@ -166,6 +171,7 @@ def evaluate(s: Session, exe: Execution, rubric_id: str | None = None, use_vlm_o
 def _evaluate_workflow(s: Session, exe: Execution, rb: Rubric, crits: list[dict], status: str,
                        use_text_judge: bool) -> Annotation:
     from ..core.versions import WORKFLOW_SCORING
+    from ..domains.video import stage_verdicts_from_rows
     results, more = _workflow_results(s, exe, crits, status, use_text_judge)
     rows, conflicts = scoring.merge(crits, [results])
     for r in rows:
@@ -180,20 +186,81 @@ def _evaluate_workflow(s: Session, exe: Execution, rb: Rubric, crits: list[dict]
                      judge="wf-rules+text" if use_text_judge else "wf-rules", judge_version=judges.workflow_version(),
                      scoring_version=WORKFLOW_SCORING, results=rows, weighted_score=v["weighted_score"], hard_pass=v["hard_pass"],
                      success=v["success"], verdict=v["verdict"], failure_category=cat, failure_reason=reason[:1000],
-                     confidence=v["confidence"], review_reasons=reasons)
+                     confidence=v["confidence"], review_reasons=reasons, stage_verdicts=stage_verdicts_from_rows(rows))
     s.add(ann)
     if status == "succeeded":
         exe.status = "needs_review" if v["verdict"] == "needs_review" else "succeeded"
     s.flush()
     # waiting for the text judge is not a question for a person: only open an item for anything else
+    # it stays on the annotation, but a review item only carries the reasons a person can act on
     queue = [r for r in reasons if r not in ("text_judge_pending",)]
     if queue:
         open_item = s.scalar(select(ReviewItem).where(ReviewItem.execution_id == exe.id, ReviewItem.status == "open"))
         if open_item:
+            open_item.reasons, open_item.annotation_id = queue, ann.id
+        else:
+            pri = 1 if ("hidden_set_gate" in queue or "unknown_failure" in queue) else 2
+            s.add(ReviewItem(id=new_id("rev"), execution_id=exe.id, annotation_id=ann.id, reasons=queue, priority=pri))
+    s.flush()
+    return ann
+
+
+def domain_versions(pack) -> tuple[str, str]:
+    """(judge_version, scoring_version) of a Domain Pack's deterministic stage rules."""
+    from ..core.versions import STAGE_SCORING
+    return f"{pack.rules_version}@{pack.version}", STAGE_SCORING
+
+
+def _evaluate_domain(s: Session, exe: Execution, rb: Rubric, crits: list[dict], status: str) -> Annotation:
+    """spec v3 §11.2: any Domain Pack other than video. Deterministic stage rules only, first failing stage attribution."""
+    from .. import domains
+    from ..models import Task
+    task = s.get(Task, exe.task_id)
+    pack = domains.get(task.domain_id)
+    spec = next((v for k, v in (task.input_requirements or {}).items() if isinstance(v, dict) and "expect" in v), {})
+    snap = (exe.output or {}).get("stage_snapshot") or {}
+    res = pack.evaluate_rules(snap, spec) if status == "succeeded" else {}
+    judge_version, scoring_version = domain_versions(pack)
+    results, extra = [], {}
+    for c in crits:
+        sid = c["verification"].split(":", 1)[1]
+        info = res.get(sid)
+        if status != "succeeded":
+            results.append({"code": c["code"], "score": 0.0, "evidence": f"no deliverable (execution {status})",
+                            "confidence": 1.0, "judge": "domain-rules", "judge_version": judge_version})
+            continue
+        if not info or not info["applies"]:
+            results.append({"code": c["code"], "score": None, "evidence": "not applicable", "confidence": 1.0,
+                            "judge": "domain-rules", "judge_version": judge_version})
+            extra[c["code"]] = {"issues": (info or {}).get("issues", []), "applies": False}
+            continue
+        hard = [i for i in info["issues"] if i["hard"]]
+        ev = "pass" if not hard else "; ".join(f"[{i['where']}] {i['message']}" for i in hard[:6])
+        results.append({"code": c["code"], "score": 0.0 if hard else 1.0, "evidence": ev, "confidence": 1.0,
+                        "judge": "domain-rules", "judge_version": judge_version})
+        extra[c["code"]] = {"issues": info["issues"], "applies": True}
+    rows, conflicts = scoring.merge(crits, [results])
+    for r in rows:
+        r.update(extra.get(r["code"], {}))
+    v = scoring.score(rows, status)
+    cat, reason = scoring.classify_failure(rows, status, exe.error or {}, None) if not v["success"] else ("", "")
+    split = _split_of(s, exe.task_id) if exe.context != "benchmark" else None
+    reasons = scoring.review_reasons(exe.id, rows, v, conflicts, cat, status, split)
+    ann = Annotation(id=new_id("ann"), execution_id=exe.id, rubric_id=rb.id, judge="domain-rules", judge_version=judge_version,
+                     scoring_version=scoring_version, results=rows, weighted_score=v["weighted_score"], hard_pass=v["hard_pass"],
+                     success=v["success"], verdict=v["verdict"], failure_category=cat, failure_reason=reason[:1000],
+                     confidence=v["confidence"], review_reasons=reasons, stage_verdicts=pack.stage_verdicts(res) if res else {})
+    s.add(ann)
+    if status == "succeeded":
+        exe.status = "needs_review" if v["verdict"] == "needs_review" else "succeeded"
+    s.flush()
+    if reasons:
+        open_item = s.scalar(select(ReviewItem).where(ReviewItem.execution_id == exe.id, ReviewItem.status == "open"))
+        if open_item:
             open_item.reasons, open_item.annotation_id = reasons, ann.id
         else:
-            pri = 1 if ("hidden_set_gate" in reasons or "unknown_failure" in reasons) else 2
-            s.add(ReviewItem(id=new_id("rev"), execution_id=exe.id, annotation_id=ann.id, reasons=reasons, priority=pri))
+            s.add(ReviewItem(id=new_id("rev"), execution_id=exe.id, annotation_id=ann.id, reasons=reasons,
+                             priority=1 if ("hidden_set_gate" in reasons or "unknown_failure" in reasons) else 2))
     s.flush()
     return ann
 
@@ -220,16 +287,43 @@ def final_verdict(s: Session, execution_id: str) -> dict | None:
     return None
 
 
+STAGE_VERDICTS = ("pass", "fail")
+
+
+def stage_codes(rows: list[dict], stage: str) -> list[str]:
+    """Rubric rows that score one workflow stage (video wf:<stage>, any pack stage:<stage>)."""
+    return [r["code"] for r in rows if r.get("verification") in (f"wf:{stage}", f"stage:{stage}")]
+
+
+def expand_stage_overrides(rows: list[dict], stage_overrides: list[dict] | None) -> list[dict]:
+    """spec v3 §6.5: a reviewer can pass or fail a whole stage. Each becomes criterion overrides tagged with the stage."""
+    out = []
+    for o in stage_overrides or []:
+        stage, verdict = str(o.get("stage") or ""), str(o.get("verdict") or o.get("status") or "")
+        if verdict not in STAGE_VERDICTS:
+            raise ValueError(f"stage {stage!r}: verdict must be pass or fail")
+        codes = stage_codes(rows, stage)
+        if not codes:
+            raise ValueError(f"this rubric has no stage {stage!r}")
+        if verdict == "fail" and not str(o.get("reason") or "").strip():
+            raise ValueError(f"say why stage {stage!r} fails")
+        out += [{"code": c, "score": 1.0 if verdict == "pass" else 0.0, "reason": str(o.get("reason") or ""), "stage": stage}
+                for c in codes]
+    return out
+
+
 def submit_review(s: Session, execution_id: str, reviewer: str, decision: str, overrides: list[dict], notes: str,
-                  failure_category: str | None = None) -> HumanReview:
+                  failure_category: str | None = None, stage_overrides: list[dict] | None = None) -> HumanReview:
     exe = s.get(Execution, execution_id)
     ann = annotations(s, execution_id)[-1]
     rows = [dict(r) for r in ann.results]
+    overrides = list(overrides or []) + expand_stage_overrides(rows, stage_overrides)
     applied = []
     for o in overrides or []:
         for r in rows:
             if r["code"] == o["code"]:
-                applied.append({"code": r["code"], "from": r["score"], "to": o["score"], "reason": o.get("reason", "")})
+                applied.append({"code": r["code"], "from": r["score"], "to": o["score"], "reason": o.get("reason", ""),
+                                **({"stage": o["stage"]} if o.get("stage") else {})})
                 r["score"], r["na"] = o["score"], o["score"] is None
                 r["passed"] = None if r["score"] is None else (r["score"] >= 1.0 if r["type"] == "hard" else r["score"] >= r["threshold"])
                 r["judge"], r["confidence"] = "human", 1.0

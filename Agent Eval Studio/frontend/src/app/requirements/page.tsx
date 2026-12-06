@@ -22,6 +22,7 @@ export default function Requirements() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Error>();
   const [toast, setToast] = useState<string>();
+  const [kind, setKind] = useState<"single" | "multi">("single");
 
   async function guard(fn: () => Promise<void>) {
     setBusy(true); setErr(undefined);
@@ -56,7 +57,16 @@ export default function Requirements() {
     <div className="fade-in">
       <PageHead title={tr("Requirements")} sub={tr("Real and expert requirements are the source of every task. Each one is parsed, then expanded into tasks, template variants and edge cases.")} />
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_420px] gap-3 items-start">
-        <Card title={tr("Add a requirement")}>
+        <Card title={tr("Add a requirement")} right={
+          <div className="flex gap-1" data-testid="requirement-kind">
+            {(["single", "multi"] as const).map((k) => <button key={k} className={`btn btn-sm ${kind === k ? "btn-primary" : ""}`} onClick={() => setKind(k)}>
+              {tr(k === "single" ? "Single request" : "Multi-turn edit")}</button>)}
+          </div>}>
+          {kind === "multi" ? <ConversationForm onDone={(r, tasks, draft) => {
+            setCreated({ tasks, similar: [] }); if (draft) setEditing(r);
+            setToast(draft ? tr("Saved as a draft. Check the turns and expectations, then confirm.") : tr("Edit conversation saved; its task is ready."));
+            list.reload();
+          }} /> : <>
           <textarea className="textarea" rows={3} value={text} onChange={(e) => { setText(e.target.value); setPreview(undefined); }} placeholder={tr("e.g. 做一个 12 秒 9:16 的咖啡广告，写实风格，带字幕")} />
           <div className="flex flex-wrap items-end gap-3 mt-3">
             <Field label={tr("Source")}>
@@ -96,6 +106,9 @@ export default function Requirements() {
               {!created.tasks.length && <div className="text-[12.5px] faint">{tr("No new tasks (duplicate fingerprint).")}</div>}
             </div>
           )}
+          </>}
+          {kind === "multi" && created && <div className="mt-4 pt-3 border-t hair" data-testid="generated-tasks">
+            {created.tasks.map((x: any) => <GeneratedTask key={x.id} task={x} />)}</div>}
         </Card>
         <Card title={tr("How tasks are generated")} sub="taskgen-template-v1 · taskgen-llm-v1">
           <ul className="text-[12.5px] space-y-1.5 muted list-disc pl-4">
@@ -108,7 +121,11 @@ export default function Requirements() {
           </ul>
         </Card>
       </div>
-      {editing && <Editor key={editing.id} requirement={editing} onClose={() => setEditing(undefined)} onSaved={(r) => { setEditing(r); setToast(tr("Draft saved.")); list.reload(); }} onConfirm={confirmIt} />}
+      {editing && editing.parsed?.task_kind === "multi_turn_edit" && <Card className="mt-3" title={tr("Edit draft conversation")}
+        sub={tr("Turns and expectations can change until the draft is confirmed.")} right={<button className="btn btn-sm" onClick={() => setEditing(undefined)}>{tr("Close")}</button>}>
+        <ConversationForm key={editing.id} requirement={editing} onDone={(r) => { setEditing(r); setToast(tr("Draft saved.")); list.reload(); }} onConfirm={confirmIt} />
+      </Card>}
+      {editing && editing.parsed?.task_kind !== "multi_turn_edit" && <Editor key={editing.id} requirement={editing} onClose={() => setEditing(undefined)} onSaved={(r) => { setEditing(r); setToast(tr("Draft saved.")); list.reload(); }} onConfirm={confirmIt} />}
       <Card title={tr("All requirements")} sub={tr("{n} total", { n: list.data?.length ?? 0 })} className="mt-3" pad={false}>
         {!list.data ? <Loading /> : !list.data.length ? <Empty>{tr("None yet.")}</Empty> : (
           <div className="overflow-auto scroll-thin">
@@ -121,7 +138,7 @@ export default function Requirements() {
                     <td><Status s={r.status} /></td>
                     <td><Origin o={r.origin} /></td>
                     <td className="hidden 2xl:table-cell text-[12.5px] muted max-w-[220px] truncate">{r.hidden ? "" : r.intent}</td>
-                    <td className="text-[12.5px]">{tr(r.scenario)}</td>
+                    <td className="text-[12.5px]">{tr(r.scenario)}{r.parsed?.task_kind === "multi_turn_edit" && <span className="tag ml-1" data-testid="multi-turn-tag">{tr("{n} turns", { n: r.parsed.conversation?.turns?.length ?? 0 })}</span>}</td>
                     <td className="text-right num"><Link className="underline" href={`/tasks/?requirement_id=${r.id}`}>{r.task_count}</Link></td>
                     <td className="faint text-[12px] whitespace-nowrap">{ago(r.created_at)}</td>
                     <td className="text-right"><div className="flex flex-wrap justify-end gap-1.5 min-w-[150px]">
@@ -216,5 +233,98 @@ function Editor({ requirement, onClose, onSaved, onConfirm }: { requirement: any
         <ErrorBox error={err} />
       </div>
     </Card>
+  );
+}
+
+
+const csv = (s: string) => s.split(/[,，\s]+/).map((x) => x.trim()).filter(Boolean);
+
+/** spec v3 Stage 1: a multi-turn edit requirement (turns, base project, expected tools, expected stale targets).
+ *  Expectations use the same declarative shape the workflow rules check. */
+function ConversationForm({ requirement, onDone, onConfirm }: { requirement?: any; onDone: (r: any, tasks: any[], draft: boolean) => void; onConfirm?: (r: any) => void }) {
+  const tr = useT();
+  const c0 = requirement?.parsed?.conversation || {};
+  const [title, setTitle] = useState<string>(requirement?.text || "");
+  const [turns, setTurns] = useState<string[]>(c0.turns?.length ? c0.turns : [""]);
+  const [base, setBase] = useState<string>(typeof c0.base_state_ref === "string" ? c0.base_state_ref : "fixture:edits.base");
+  const [req, setReq] = useState<string>((c0.expected_tools?.require || []).join(", "));
+  const [forbid, setForbid] = useState<string>((c0.expected_tools?.forbid || ["write_script", "design_anchors", "plan_storyboard"]).join(", "));
+  const [stale, setStale] = useState<{ kind: string; id: string; fields: string }[]>((c0.expected_stale || []).map((x: any) => ({ kind: x.shot ? "shot" : "anchor", id: x.shot || x.anchor, fields: (x.fields || []).join(", ") })));
+  const [untouched, setUntouched] = useState<string>((c0.untouched || []).join(", "));
+  const [changed, setChanged] = useState<{ path: string; contains: string }[]>((c0.changed || []).map((x: any) => ({ path: x.path, contains: x.contains ?? x.equals ?? "" })));
+  const [err, setErr] = useState<Error>();
+  const [busy, setBusy] = useState(false);
+  const conv = () => ({
+    turns: turns.map((x) => x.trim()).filter(Boolean), base_state_ref: base,
+    expected_tools: { require: csv(req), forbid: csv(forbid) },
+    expected_stale: stale.filter((x) => x.id.trim()).map((x) => ({ [x.kind]: x.id.trim(), fields: csv(x.fields) })),
+    untouched: csv(untouched), changed: changed.filter((x) => x.path.trim()).map((x) => ({ path: x.path.trim(), contains: x.contains })),
+  });
+  async function submit(draft: boolean) {
+    setBusy(true); setErr(undefined);
+    try {
+      if (requirement) {
+        const r = await api(`/requirements/${requirement.id}`, { method: "PATCH", body: { text: title, conversation: conv() } });
+        onDone(r, [], true);
+      } else {
+        const r = await api("/requirements", { body: { text: title, draft, conversation: conv(), source: "expert" } });
+        onDone(r.requirement, r.tasks, draft);
+      }
+    } catch (e: any) { setErr(e); } finally { setBusy(false); }
+  }
+  return (
+    <div className="space-y-2" data-testid="conversation-form">
+      <Field label={tr("Title")}><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("e.g. change S02's line, keep the rest")} /></Field>
+      <div className="text-[12px] faint">{tr("Turns (the last turn is the edit that is evaluated)")}</div>
+      {turns.map((x, i) => (
+        <div key={i} className="flex gap-2">
+          <span className="faint num text-[12px] pt-2 w-5">{i + 1}</span>
+          <input className="input flex-1" aria-label={tr("Turn {n}", { n: i + 1 })} value={x} onChange={(e) => setTurns(turns.map((y, j) => (j === i ? e.target.value : y)))} />
+          {turns.length > 1 && <button className="btn btn-sm btn-ghost" onClick={() => setTurns(turns.filter((_, j) => j !== i))}>✕</button>}
+        </div>
+      ))}
+      <button className="btn btn-sm" onClick={() => setTurns([...turns, ""])}>{tr("＋ Turn")}</button>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <Field label={tr("Base project")}>
+          <select className="select" value={base} onChange={(e) => setBase(e.target.value)}>
+            <option value="fixture:edits.base">{tr("V4 fixture base project")}</option><option value="none">{tr("none (start empty)")}</option>
+          </select>
+        </Field>
+        <Field label={tr("Expected tools")}><input className="input mono" value={req} onChange={(e) => setReq(e.target.value)} placeholder="edit_shot" /></Field>
+        <Field label={tr("Forbidden tools")}><input className="input mono" value={forbid} onChange={(e) => setForbid(e.target.value)} /></Field>
+      </div>
+      <div className="text-[12px] faint">{tr("Expected stale (must be redone or marked stale)")}</div>
+      {stale.map((x, i) => (
+        <div key={i} className="flex gap-2">
+          <select className="select w-[100px]" value={x.kind} onChange={(e) => setStale(stale.map((y, j) => (j === i ? { ...y, kind: e.target.value } : y)))}>
+            <option value="shot">{tr("shot")}</option><option value="anchor">{tr("anchor")}</option>
+          </select>
+          <input className="input w-[120px] mono" placeholder="S02" value={x.id} onChange={(e) => setStale(stale.map((y, j) => (j === i ? { ...y, id: e.target.value } : y)))} />
+          <input className="input flex-1 mono" placeholder="audio, video" value={x.fields} onChange={(e) => setStale(stale.map((y, j) => (j === i ? { ...y, fields: e.target.value } : y)))} />
+          <button className="btn btn-sm btn-ghost" onClick={() => setStale(stale.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <button className="btn btn-sm" onClick={() => setStale([...stale, { kind: "shot", id: "", fields: "audio, video" }])}>{tr("＋ Stale target")}</button>
+      <div className="text-[12px] faint">{tr("Expected changes")}</div>
+      {changed.map((x, i) => (
+        <div key={i} className="flex gap-2">
+          <input className="input w-[220px] mono" placeholder="shot:S02.dialogue" value={x.path} onChange={(e) => setChanged(changed.map((y, j) => (j === i ? { ...y, path: e.target.value } : y)))} />
+          <input className="input flex-1" placeholder={tr("contains")} value={x.contains} onChange={(e) => setChanged(changed.map((y, j) => (j === i ? { ...y, contains: e.target.value } : y)))} />
+          <button className="btn btn-sm btn-ghost" onClick={() => setChanged(changed.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <button className="btn btn-sm" onClick={() => setChanged([...changed, { path: "", contains: "" }])}>{tr("＋ Expected change")}</button>
+      <Field label={tr("Shots that must stay untouched")}><input className="input mono" value={untouched} onChange={(e) => setUntouched(e.target.value)} placeholder="S01, S03" /></Field>
+      <div className="flex flex-wrap gap-2 justify-end">
+        {requirement ? <>
+          <button className="btn" disabled={busy || !turns.some((x) => x.trim())} onClick={() => submit(true)}>{tr("Save changes")}</button>
+          {onConfirm && <button className="btn btn-primary" disabled={busy} onClick={() => onConfirm(requirement)}>{tr("Confirm")}</button>}
+        </> : <>
+          <button className="btn" disabled={busy || !turns.some((x) => x.trim())} onClick={() => submit(true)}>{tr("Save as draft")}</button>
+          <button className="btn btn-primary" disabled={busy || !turns.some((x) => x.trim())} onClick={() => submit(false)}>{tr("Save & create task")}</button>
+        </>}
+      </div>
+      <ErrorBox error={err} />
+    </div>
   );
 }
