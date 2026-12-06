@@ -1,5 +1,6 @@
 """Spec v2.1: workflow evaluation end to end, against copies of the video agent's fixtures and a trimmed report
 (tests/fixtures/agent) and the fake agent server. No model calls, no cost."""
+import json
 import time
 from pathlib import Path
 
@@ -105,10 +106,13 @@ def test_text_judge_runs_only_when_asked(monkeypatch, client):
         workflow.import_report(s, "reports/V4/eval_small.json")
         eid = s.scalar(select(Execution).where(Execution.task_id == task_of("movie"), Execution.context == "import")).id
     calls = []
+    with session() as s:
+        n_shots = len(s.get(Execution, eid).output["workflow"]["shots"])
 
-    def fake_chat(system, user, model=None):
+    def fake_chat(system, user, model=None, max_tokens=4096):
         calls.append(model)
-        return {"shots": [{"id": "S01", "actions": ["a"], "state_changes": []}], "covers_script": True, "follows_skill": True}
+        ids = [x["id"] for x in json.loads(user)["分镜"]]          # long storyboards come in batches (v5.0 QA fix)
+        return {"shots": [{"id": i, "actions": ["a"], "state_changes": []} for i in ids], "covers_script": True, "follows_skill": True}
 
     monkeypatch.setattr(llm, "available", lambda: True)
     monkeypatch.setattr(llm, "chat_json", fake_chat)
@@ -116,11 +120,11 @@ def test_text_judge_runs_only_when_asked(monkeypatch, client):
     assert not calls
     r = client.post(f"/api/executions/{eid}/text-judge", json={"confirm_paid": True})
     assert r.status_code == 200, r.text
-    assert calls == [text_judge.model()]
+    assert calls == [text_judge.model()] * -(-n_shots // text_judge.BATCH)
     with session() as s:
         ann = s.get(Annotation, r.json()["annotation_id"])
         sem = workflow.stage_rows(ann)["semantic"]
-        assert not sem["na"] and sem["judge"] == "text" and sem["text_judge"]["shots_judged"] == 1
+        assert not sem["na"] and sem["judge"] == "text" and sem["text_judge"]["shots_judged"] == n_shots
 
 
 def test_spot_review_uses_reviews_and_reports_agreement(client):

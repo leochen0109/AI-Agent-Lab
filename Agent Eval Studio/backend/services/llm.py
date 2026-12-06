@@ -32,8 +32,9 @@ def parse_json(text: str) -> dict:
         return json.loads(t[a:b + 1])
 
 
-def chat_json(system: str, user: str, model: str | None = None) -> dict:
-    body = {"model": model or config.LLM_MODEL, "temperature": 0,
+def chat_json(system: str, user: str, model: str | None = None, max_tokens: int = 4096) -> dict:
+    # max_tokens is sent explicitly: without it qwen-max cut long JSON replies short (Gemini QA, WF·v5_0)
+    body = {"model": model or config.LLM_MODEL, "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_object"}, "enable_thinking": False}
     out = _post(body)

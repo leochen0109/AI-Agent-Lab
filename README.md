@@ -6,11 +6,11 @@
 
 围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
 
-![Release](https://img.shields.io/badge/release-v5.0.0-blueviolet)
+![Release](https://img.shields.io/badge/release-v5.0.1-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
-![Tests](https://img.shields.io/badge/offline%20tests-327%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/offline%20tests-333%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md) · [万镜 Video Agent](Video%20agent/README.md) · [集成契约](Shared/INTEGRATION_CONTRACT.md) · [项目进度](PROJECT_STATUS.md) · [AI 共享上下文](AI_WORKSPACE_CONTEXT.md)
@@ -106,13 +106,13 @@ AI Agent Lab/
 
 | 验证维度 | 实测结果 | 证据来源 |
 |---|---|---|
-| **离线自动化测试** | Agent Eval Studio **161 通过**（+15 Playwright E2E） · Video Agent **166 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + `scan_secrets` |
+| **离线自动化测试** | Agent Eval Studio **167 通过**（+15 Playwright E2E） · Video Agent **166 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + `scan_secrets` |
 | **发布级评测集（Release Tier）** | **54 条去重需求**（9 技能×4 + 8 边界 + 10 多轮编辑），固定 ID 确定性划分 **12/54 (22%) 隐藏集**，0 泄漏 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V4_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V4_Implementation_Notes.md) |
 | **V5.0 工作流硬规则通过率** | V3 基线 `45/73 (62%)` → V4 `121/123 (98.4%)` → **V5.0 `111/112 (99.1%)`**（任务级硬规则 **`88.9% (16/18)`**） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
 | **未知锚点引用** | V3 基线 `26` → V5.0 **`0`** | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
 | **多轮编辑一致性（I4 独立校验）** | V3 基线 `2/8` → V5.0 **`8/8 (100%)`**（经 I4 前后快照独立验证） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
 | **真实 `WF-LIVE` 联调（I1–I3）** | 全局 `real` 下自动项目级 `mock`（**¥0 媒体费**），捕获 `storyboard` 1 次自修复与 12 次 LLM Token 统计 | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
-| **Text Judge 实测（`WF·v4_release`）** | 全部 18 条完成评审（`needs_review: 0`）：综合成功率 **`72.2% (13/18)`** · 平均质量 **`92.6%`** · 5× 重复评分一致率 **`100%`** | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
+| **Text Judge 实测（`WF·v5_0`）** | 里程碑全线单调上升：`WF·baseline 11.1%` → `WF·v4 72.2%` → **`WF·v5_0 77.8% (14/18)`** · 平均质量 **`96.5%`** | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
 | **多领域 8 阶段离线闭环** | `coding_agent`（`CODE-V1` vs `CODE-V2`）全 8 阶段离线跑通，与 `video_agent` 严格隔离 | [V3_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V3_Implementation_Notes.md) |
 
 ---

@@ -11,7 +11,7 @@ from sqlalchemy import MetaData, Table, create_engine, inspect, select, text
 from backend import domains, migrate
 from backend.core import config
 from backend.core.db import Base, session
-from backend.evaluation import scoring, workflow_rules
+from backend.evaluation import scoring, text_judge, workflow_rules
 from backend.models import (Artifact, DatasetVersion, DomainPackRecord, Execution, ExecutionEvent, ImprovementRecord,
                             ToolCall)
 from backend.services import benchmark, llm, workflow
@@ -302,11 +302,15 @@ def test_repeat_scoring_uses_the_text_judge_and_queues_unstable_verdicts(client,
     with session() as s:
         ids = [x["id"] for x in s.get(Execution, eid).output["workflow"]["shots"]]
     assert client.post(f"/api/executions/{eid}/rescore", json={"confirm_paid": True}).status_code == 409   # offline
-    good = iter([True, True, False, True, True])
+    good = [True, True, False, True, True]
+    per_pass = -(-len(ids) // text_judge.BATCH)              # calls per scoring pass: long storyboards come in batches
+    calls = []
 
-    def fake_chat(system, user, model=None):
-        ok = next(good)
-        return {"shots": [{"id": i, "actions": ["a"] if ok else ["a", "b", "c"], "state_changes": []} for i in ids],
+    def fake_chat(system, user, model=None, max_tokens=4096):
+        ok = good[len(calls) // per_pass]
+        calls.append(1)
+        asked = [x["id"] for x in json.loads(user)["分镜"]]
+        return {"shots": [{"id": i, "actions": ["a"] if ok else ["a", "b", "c"], "state_changes": []} for i in asked],
                 "covers_script": True, "follows_skill": True}
     monkeypatch.setattr(llm, "available", lambda: True)
     monkeypatch.setattr(llm, "chat_json", fake_chat)
