@@ -6,7 +6,7 @@
 
 围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
 
-![Release](https://img.shields.io/badge/release-v4.0.0-blueviolet)
+![Release](https://img.shields.io/badge/release-v4.0.1-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
@@ -112,7 +112,7 @@ AI Agent Lab/
 | **未知锚点引用** | V3 基线 `26` → V4 **`0`** | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
 | **多轮编辑一致性** | V3 基线 `2/8` → V4 **`8/8 (100%)`** | [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md) |
 | **真实 `WF-LIVE` 联调（I1–I3）** | 全局 `real` 下自动项目级 `mock`（**¥0 媒体费**），捕获 `storyboard` 1 次自修复与 12 次 LLM Token 统计 | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
-| **Text Judge 5× 重复评分稳定性** | 判定一致率 **`100%` (`1.0`)** · 分数标准差 **`0.00`**（`qwen-max`） | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
+| **Text Judge 实测（`WF·v4_release`）** | 全部 18 条完成评审（`needs_review: 0`）：综合成功率 **`72.2% (13/18)`** · 平均质量 **`92.6%`** · 5× 重复评分一致率 **`100%`** | [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md) |
 | **多领域 8 阶段离线闭环** | `coding_agent`（`CODE-V1` vs `CODE-V2`）全 8 阶段离线跑通，与 `video_agent` 严格隔离 | [V3_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V3_Implementation_Notes.md) |
 
 ---

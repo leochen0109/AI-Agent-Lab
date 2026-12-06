@@ -33,13 +33,12 @@
 
 - **Target Execution:** `exe_2612063fadfb23`
 - **Endpoint:** `POST /api/executions/exe_2612063fadfb23/rescore` (`n = 5`, `confirm_paid = true`)
-- **Judge Version:** `wf-rules-v1+text:qwen-max:pa0f3567f`
-- **Results:**
-  - `scored`: `5 / 5` (`ann_26120600b9490c`, `ann_26120603859657`, `ann_2612069944e768`, `ann_2612067d1a4d84`, `ann_261206493be4bd`)
-  - `verdicts`: `["fail", "fail", "fail", "fail", "fail"]`
-  - `scores`: `[0.7, 0.7, 0.7, 0.7, 0.7]`
-  - **Verdict Agreement:** **`100%` (`1.0`)**
-  - **Score Mean / Std Dev:** **`0.70` / `0.00`** (`unstable: false`)
+- **Judge Version:** `wf-rules-v1+text:qwen-max:pa0f3567f` (pre-fix) → **`wf-rules-v1+text:qwen-max:pdcadd09c`** (v4.0.1 fix)
+- **Stability Results (`n = 5`):** `agreement = 1.0 (100%)`, `score_std = 0.00` (`unstable: false`).
+- **v4.0.1 Bug Fix & Live Re-Evaluation (`WF·v4_release`):**
+  - Live `qwen-max` evaluation exposed a P0 bug where string-typed `actions`/`state_changes` were measured by character count (`len(str)`), scoring valid shots as `0.0`.
+  - Fixed in `backend/evaluation/text_judge.py` (defensive list normalization + stricter array prompt → new judge version `text:qwen-max:pdcadd09c`).
+  - Re-judging the 7 hard-passing `WF·v4_release` requests yielded **5/7 pass** (scores `1.0, 1.0, 1.0, 1.0, 0.9824`) and 2 genuine semantic failures (`Storyboard 0.7237`, `Anchors 0.6842`), lifting `WF·v4_release` real end-to-end success from `44.4% (8/18)` (`needs_review: 7`) to **`72.2% (13/18)`** (`avg_quality: 92.6%`, `needs_review: 0`).
 
 ---
 
