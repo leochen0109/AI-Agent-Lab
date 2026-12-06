@@ -62,7 +62,8 @@ class WanjingWorkflowAgent(AgentAdapter):
             res.status, res.error = "failed", {"type": "version_changed", "message": msg}
             emit("connect", "error", msg, {})
             return res
-        if spec.get("base"):
+        has_base = isinstance(spec.get("base"), dict) and bool(spec.get("base"))
+        if spec.get("base") and not (has_base and h.get("supports_project_seed")):
             msg = ("this edit conversation starts from a prepared project that only the agent's own runner can build "
                    "(python -m app.tools.eval_workflow); import that runner's report instead")
             res.status, res.error = "failed", {"type": "unsupported", "message": msg}
@@ -86,13 +87,16 @@ class WanjingWorkflowAgent(AgentAdapter):
         if project_mock:
             body["media_mode"] = "mock"
             sent.append("media_mode")
+        if has_base:
+            body["seed_project"] = spec["base"]
+            sent.append("seed_project")
         res.config["sent_by_platform"] = sent
         res.config["media_mode_scope"] = "project" if project_mock else "global"
         harness = str(cfg.get("harness_note") or "")
         if harness:
             res.config["harness_note"] = harness          # part of the config hash, so it versions the runs
         t0 = time.time()
-        pid = requests.post(f"{B}/api/projects", json=body, timeout=30).json()["id"]
+        pid = requests.post(f"{B}/api/projects", json=body, timeout=120).json()["id"]
         self.on_project(pid)
         if project_mock:
             # trust, but verify: the project itself must say mock (or, if it says nothing, the global mode must)
@@ -145,10 +149,10 @@ class WanjingWorkflowAgent(AgentAdapter):
                     return pj
 
         turns = spec.get("turns") or [task["prompt"]]
-        before = None
+        before = workflow.snapshot_from_project(fetch(), "request") if has_base else None
         p = None
         for i, text in enumerate(turns, 1):
-            if i == len(turns) and len(turns) > 1:
+            if not has_base and i == len(turns) and len(turns) > 1:
                 before = workflow.snapshot_from_project(fetch(), "request")
             requests.post(f"{B}/api/projects/{pid}/chat", json={"text": text + (("\n" + harness) if harness else "")},
                           timeout=30).raise_for_status()

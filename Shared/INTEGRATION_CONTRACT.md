@@ -174,3 +174,8 @@ Each edit item gains `before_snapshot` and `after_snapshot` (state before and af
 
 - Keys with no value in the project are left out. Asset fields are project-relative paths: the same path before and after means the same file, a different path means it was redone, `status.<stage> == "stale"` means marked stale. No absolute paths and no secrets.
 - Together with the edit `message` and `tools`/`args`, this lets a platform check stale propagation without relying on the agent's own `passed` flag.
+
+### I5 — Mock-Only Prepared Project Seeding (`supports_project_seed`)
+- `GET /api/meta` exposes `"version": {"supports_project_seed": true}`.
+- `POST /api/projects` accepts an optional `seed_project: dict` (`settings`, `script`, `anchors`, `shots`) **strictly when the project's effective `media_mode` is `"mock"`** (otherwise returns HTTP `400`).
+- The agent hydrates the project and runs mock-only placeholder rendering/assembly so external evaluators can execute live multi-turn edit benchmarks (`WF-LIVE`) over HTTP without report import or paid media calls.

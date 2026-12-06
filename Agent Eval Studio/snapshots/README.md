@@ -4,8 +4,8 @@ This folder stores clean, sanitized, gzip-compressed SQLite snapshots (`0` API k
 
 ## Included Snapshot
 
-- **`ldps_v52_release.db.gz`** (1.7 MB compressed / 12.3 MB uncompressed, 2026-12-07)
-  - Contains all V4 / V5.0 imported workflow milestones (`WF·baseline` → `WF·v5_0`), Coding Agent multi-domain demo, and the full **54-task `WF-LIVE` Release v1 benchmark** (`bench_26120661cc81b8`, 54/54 project-level mock media, 391/400 clean shots, 0 unknown refs).
+- **`ldps_v52_release.db.gz`** (1.8 MB compressed / 13.1 MB uncompressed, 2026-12-07)
+  - Contains all V4 / V5.0 imported workflow milestones (`WF·baseline` → `WF·v5_0`), Coding Agent multi-domain demo, and the complete **54-task `WF-LIVE` Release v1 benchmark** (`bench_26120661cc81b8`: 54/54 project-level mock media, `51.9%` overall success, `86.3%` avg quality, `9/10 (90%)` live Contract I5 edits, `391/400 (97.75%)` clean shots, `0` unknown refs, `hidden 50.0%` balanced with `dev/val`).
 
 ## One-Line Restore (Before Starting Eval Studio)
 

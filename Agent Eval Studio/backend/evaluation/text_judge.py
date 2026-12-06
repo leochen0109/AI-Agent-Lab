@@ -204,7 +204,22 @@ def judge(snap: dict, skill: str = "") -> dict:
                 brief["说明"] = (f"分镜较长，分 {len(batches)} 批评审，这是第 {batches.index(b) + 1} 批：只逐个评审「分镜」里的镜头；"
                                "「全部分镜概要」只用于判断 covers_script。")
                 brief["全部分镜概要"] = [{"id": sid, "action": s.get("action") or s.get("scene") or ""} for sid, s in zip(ids, shots)]
-            replies.append(llm.chat_json(PROMPT, json.dumps(brief, ensure_ascii=False), model=model()))
+            payload = json.dumps(brief, ensure_ascii=False)
+            reply = None
+            last_err: Exception | None = None
+            for _attempt in range(2):
+                try:
+                    cand = llm.chat_json(PROMPT, payload, model=model())
+                    got = [j for j in (cand.get("shots") or []) if isinstance(j, dict)]
+                    reply = cand
+                    last_err = None
+                    if len(got) >= len(b):
+                        break
+                except (json.JSONDecodeError, ValueError) as e:
+                    last_err = e
+            if last_err is not None and reply is None:
+                raise last_err
+            replies.append(reply)
     except Exception as e:  # noqa: BLE001
         return {"score": None, "evidence": f"text judge error: {str(e)[:200]}", "detail": {}, "confidence": 0.0}
     res = merge_batches(replies, [[ids[i] for i in b] for b in batches]) if len(batches) > 1 else replies[0]

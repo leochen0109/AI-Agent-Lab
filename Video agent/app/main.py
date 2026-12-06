@@ -159,6 +159,37 @@ def create_project(body: dict = Body(default={})):
             if st:
                 px["settings"].update(style_id=st["id"], style_name=st["name_zh"], style_prompt=st["positive_prompt"],
                                       negative_prompt=st["negative_prompt"])
+    seed = body.get("seed_project")
+    if isinstance(seed, dict) and seed:
+        if override != "mock" and settings.media_mode() != "mock":
+            store.delete(p["id"])
+            raise HTTPException(400, "seed_project 仅允许在 mock 媒体模式下使用")
+        import copy as _copy
+        pid = p["id"]
+        if seed.get("settings"):
+            with store.edit(pid) as px:
+                px["settings"].update({k: v for k, v in seed["settings"].items() if v is not None})
+                sid = seed["settings"].get("style_id")
+                st = sk.style(sid) if sid else None
+                if st:
+                    px["settings"].update(style_id=st["id"], style_name=st["name_zh"], style_prompt=st["positive_prompt"],
+                                          negative_prompt=st["negative_prompt"])
+        if seed.get("script"):
+            pipeline.apply_script(pid, _copy.deepcopy(seed["script"]))
+        if seed.get("anchors"):
+            pipeline.apply_anchors(pid, {"anchors": _copy.deepcopy(seed["anchors"])})
+        if seed.get("shots"):
+            with store.edit(pid) as px:
+                px["shots"] = [{**_copy.deepcopy(s), "status": {}} for s in seed["shots"]]
+        pipeline.render_anchors(pid)
+        pipeline.render_keyframes(pid)
+        pipeline.synth_voices(pid)
+        pipeline.render_videos(pid)
+        pipeline.assemble(pid)
+        with store.edit(pid) as px:
+            for s in px["shots"]:
+                if s.get("dialogue"):
+                    s.update(video_has_voice=True, video_line=s["dialogue"])
     return {"id": p["id"]}
 
 
