@@ -32,6 +32,7 @@ DURATION_TOLERANCE = 0.15
 SHOT_MIN_S, SHOT_MAX_S = 2, 15
 MAX_ACTIONS, MAX_STATE_CHANGES = 2, 1                               # V4 W3 (proposed there)
 DEFAULT_FORBID_ON_EDIT = ["write_script", "design_anchors", "plan_storyboard"]
+REASSEMBLY_TOOLS = {"assemble_film", "run_production"}          # a successful call during an edit renews the film
 DONE = {"done", "ok", "succeeded", "success", ""}
 
 _REF = re.compile(r"【([^】]{1,40})】")
@@ -360,7 +361,11 @@ def check_edit(spec: dict, before: dict, after: dict) -> list[dict]:
         if any(exp["absent_action"] in str(s.get("action") or "") for s in after.get("shots") or []):
             out.append(_issue("edit", "not_removed", "分镜", f"含「{exp['absent_action']}」的镜头还在"))
     if exp.get("film_renewed") and before.get("film"):
-        if not (after.get("film_stale") or after.get("film_id") != before.get("film_id")):
+        # renewed = marked stale, a different film file, or re-assembled during this edit turn (I4 snapshots report
+        # output {has_film, stale} without a path, so a fresh assembly shows as stale == False)
+        reassembled = any(t.get("name") in REASSEMBLY_TOOLS and str(t.get("status") or "").lower() in DONE
+                          for t in after.get("tools") or [])
+        if not (after.get("film_stale") or after.get("film_id") != before.get("film_id") or reassembled):
             out.append(_issue("edit", "film_not_stale", "成片", "修改后成片仍显示为最新"))
     return out
 

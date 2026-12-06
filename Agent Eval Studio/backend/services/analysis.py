@@ -51,6 +51,9 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
     runs = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
             if not domain_id or (r.domain_id or "video_agent") == domain_id]
     avs = {a.id: a for a in s.scalars(select(AgentVersion))}
+    latest = max(runs, key=lambda r: r.created_at) if runs else None      # the KPI: the run made most recently
+    # the trend axis is release order: an old baseline imported today still sits left of the releases that followed it
+    runs = sorted(runs, key=lambda r: (avs[r.agent_version_id].released_at or 0, r.created_at))
     dvs = {v.id: v for v in s.scalars(select(DatasetVersion).where(DatasetVersion.id.in_({r.dataset_version_id for r in runs})))} if runs else {}
     names = {d.id: d.name for d in s.scalars(select(Dataset))}
     trend = []
@@ -59,6 +62,7 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
         trend.append({"run_id": r.id, "label": avs[r.agent_version_id].label, "name": r.name, "created_at": r.created_at,
                       "success_rate": r.metrics.get("success_rate"), "avg_quality": r.metrics.get("avg_quality"),
                       "series": trend_series(avs[r.agent_version_id], r),
+                      "released_at": avs[r.agent_version_id].released_at,
                       "dataset": f"{names.get(dv.dataset_id, '?')} v{dv.version}" if dv else "",
                       "dataset_version_id": r.dataset_version_id})
     cats: dict = {}
@@ -83,7 +87,7 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
             "avg_quality": round(sum(r["score"] for r in rows) / n, 4),
             "pending_reviews": s.scalar(select(func.count()).select_from(ReviewItem).where(ReviewItem.status == "open")),
             "active_dataset_versions": s.scalar(select(func.count()).select_from(DatasetVersion).where(DatasetVersion.status.in_(["published", "frozen"]))),
-            "latest_benchmark": trend[-1] if trend else None,
+            "latest_benchmark": next((p for p in trend if latest and p["run_id"] == latest.id), None),
         },
         "trend": trend,                                    # every run, as before (backward compatible)
         # spec v4 overview fix: simulator runs and real workflow runs are never drawn on one line

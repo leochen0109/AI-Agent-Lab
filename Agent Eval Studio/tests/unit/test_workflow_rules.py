@@ -129,6 +129,22 @@ def test_edit_expectations():
     assert [i["code"] for i in res["edit"]["issues"]] == ["agent_check"]
 
 
+def test_film_renewed_accepts_a_reassembly_during_the_edit():
+    """I4 snapshots report output {has_film, stale} with no path: a film re-assembled in the edit turn reads stale == False."""
+    before = {"film": True, "film_id": "film", "film_stale": False, "shots": []}
+    after = {"film": True, "film_id": "film", "film_stale": False, "shots": []}
+    spec = {"kind": "edit", "expect": {"film_renewed": True}}
+    assert [i["code"] for i in R.check_edit(spec, before, after)] == ["film_not_stale"]
+    for tool in ("assemble_film", "run_production"):
+        ok = {**after, "tools": [{"name": "edit_shot", "status": "done"}, {"name": tool, "status": "ok"}]}
+        assert R.check_edit(spec, before, ok) == []
+    failed = {**after, "tools": [{"name": "assemble_film", "status": "error", "error": "ffmpeg"}]}
+    assert [i["code"] for i in R.check_edit(spec, before, failed)] == ["film_not_stale"]    # a failed assembly renews nothing
+    other = {**after, "tools": [{"name": "edit_shot", "status": "done"}]}
+    assert [i["code"] for i in R.check_edit(spec, before, other)] == ["film_not_stale"]
+    assert R.check_edit(spec, before, {**after, "film_id": "film_v2"}) == []                 # a new film file still counts
+
+
 def test_state_fields_are_version_dependent():
     assert R.state_fields(GOOD)["provided"] is False
     v4 = changed(shots__0__start_state="站着", shots__0__end_state="说完", shots__0__state_change=True)

@@ -54,6 +54,28 @@ def test_overview_keeps_mock_and_real_workflow_trends_apart(client, agent_copy):
     assert coding["workflow_trend"] == [] and all(p["run_id"] not in (mock_run, wf_run) for p in coding["mock_trend"])
 
 
+def test_overview_trend_follows_release_order_not_import_order(client, agent_copy):
+    """A historical baseline imported after a newer release still sits left of it on the X axis; the KPI stays the newest import."""
+    def report(label, started):
+        rel = relabel(agent_copy, label)
+        f = agent_copy / rel
+        r = json.loads(f.read_text(encoding="utf-8"))
+        r["started"] = started
+        f.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        return rel
+    with session() as s:
+        workflow.ensure_agent(s)
+        newer = workflow.import_report(s, report("ordrel", "2026-12-06 07:57:10"), agent_copy).id     # imported first
+    with session() as s:
+        older = workflow.import_report(s, report("ordbase", "2026-12-06 03:18:00"), agent_copy).id    # imported second
+    o = client.get("/api/overview").json()
+    order = [p["run_id"] for p in o["workflow_trend"]]
+    assert order.index(older) < order.index(newer)
+    rel = [p["released_at"] for p in o["trend"]]
+    assert rel == sorted(rel, key=lambda x: x or 0)                                  # monotonic release order
+    assert o["kpi"]["latest_benchmark"]["run_id"] == older                          # latest = most recently created run
+
+
 # ------------------------------------------------------------------ 2. text judge refreshes finished benchmarks
 def _metrics(run_id):
     with session() as s:
