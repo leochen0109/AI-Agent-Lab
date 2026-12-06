@@ -310,10 +310,17 @@ def agreement(s: Session) -> dict:
             latest[hr.execution_id] = hr
     groups: dict[tuple, list] = {}
     no_verdict: dict[tuple, int] = {}
+    stage_hits: dict[str, int] = {}
     for eid, hr in latest.items():
         ann, exe = s.get(Annotation, hr.annotation_id), s.get(Execution, eid)
         if hr.decision == "reject_sample" or not ann or not exe:
             continue
+        # spec v5.2 E52-1: which workflow stages people overrode (each review counts a stage once)
+        stage_of = {r["code"]: str(r.get("verification") or "").split(":", 1)[-1] for r in ann.results or []
+                    if str(r.get("verification") or "").startswith(("wf:", "stage:"))}
+        hit = {o.get("stage") or stage_of.get(o.get("code")) for o in hr.overrides or [] if o.get("from") != o.get("to")}
+        for st in hit - {None, ""}:
+            stage_hits[st] = stage_hits.get(st, 0) + 1
         # spec v3: live workflow, imported and full live runs are real evidence; only the simulator is not
         key = (ann.judge_version, "mock" if exe.mode == "mock" or exe.origin == "mock" else "real")
         groups.setdefault(key, [])
@@ -328,15 +335,18 @@ def agreement(s: Session) -> dict:
             human = changed.get(r["code"], r["score"])
             if human is not None:
                 diffs.append((r.get("dimension") or r["code"], abs(human - r["score"])))
-        groups[key].append((ann.success == hr.final_success, diffs))
+        groups[key].append((ann.success == hr.final_success, diffs, bool(ann.success), bool(hr.final_success)))
     rows = []
     for (judge_version, origin), items in sorted(groups.items()):
         n = len(items)
         by_dim: dict[str, list] = {}
-        for _, diffs in items:
+        for _, diffs, _ai, _human in items:
             for dim, d in diffs:
                 by_dim.setdefault(dim, []).append(d)
-        rate = sum(same for same, _ in items) / n if n else None
+        rate = sum(it[0] for it in items) / n if n else None
+        # spec v5.2 E52-1: the confusion counts behind the agreement (positive = the run passes)
+        conf = {"tp": sum(1 for it in items if it[2] and it[3]), "tn": sum(1 for it in items if not it[2] and not it[3]),
+                "fp": sum(1 for it in items if it[2] and not it[3]), "fn": sum(1 for it in items if not it[2] and it[3])}
         conclusive = origin == "real" and n >= config.AGREEMENT_MIN_SAMPLES
         parts = str(judge_version).split("+", 1)
         rows.append({"judge_version": judge_version, "origin": origin, "n": n,
@@ -346,5 +356,17 @@ def agreement(s: Session) -> dict:
                              ("domain" if "@" in str(judge_version) else "film"),
                      "agreement": round(rate, 4) if n else None, "no_verdict": no_verdict.get((judge_version, origin), 0),
                      "score_diff": {k: round(sum(v) / len(v), 4) for k, v in sorted(by_dim.items())},
-                     "conclusive": conclusive, "meets_target": rate >= config.AGREEMENT_TARGET if conclusive else None})
-    return {"target": config.AGREEMENT_TARGET, "min_samples": config.AGREEMENT_MIN_SAMPLES, "rows": rows}
+                     "conclusive": conclusive, "meets_target": rate >= config.AGREEMENT_TARGET if conclusive else None,
+                     **conf})
+    real = [r for r in rows if r["origin"] == "real"]
+    real_n = sum(r["n"] for r in real)
+    real_rate = (sum(r["tp"] + r["tn"] for r in real) / real_n) if real_n else None
+    conclusive = real_n >= config.AGREEMENT_MIN_SAMPLES
+    summary = {"real_n": real_n, "real_agreement": round(real_rate, 4) if real_rate is not None else None,
+               "real_tp": sum(r["tp"] for r in real), "real_tn": sum(r["tn"] for r in real),
+               "real_fp": sum(r["fp"] for r in real), "real_fn": sum(r["fn"] for r in real),
+               "real_no_verdict": sum(r["no_verdict"] for r in real),
+               "conclusive": conclusive, "meets_target": (real_rate >= config.AGREEMENT_TARGET) if conclusive else None}
+    stages = [{"stage": k, "count": v} for k, v in sorted(stage_hits.items(), key=lambda kv: (-kv[1], kv[0]))][:5]
+    return {"target": config.AGREEMENT_TARGET, "min_samples": config.AGREEMENT_MIN_SAMPLES, "rows": rows,
+            "stage_disagreements": stages, "summary": summary}

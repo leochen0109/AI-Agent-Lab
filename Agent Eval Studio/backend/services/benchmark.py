@@ -107,7 +107,11 @@ def execute_run(run_id: str) -> None:
         CANCEL.discard(run_id)
 
 
-def _close(run_id: str, status: str, error: str = "", skipped: list | None = None) -> None:
+class VersionChanged(RuntimeError):
+    """The agent's version moved during the run: every later sample would be another agent, so the whole run stops."""
+
+
+def _close(run_id: str, status: str, error: str = "", skipped: list | None = None, failed: list | None = None) -> None:
     with session() as s:
         r = s.get(BenchmarkRun, run_id)
         m = metrics(s, run_id)
@@ -115,6 +119,8 @@ def _close(run_id: str, status: str, error: str = "", skipped: list | None = Non
             m["error"] = error
         if skipped:
             m["skipped_tasks"] = skipped
+        if failed:
+            m["failed_tasks"] = failed
         r.metrics, r.status, r.ended_at = m, status, time.time()
         stamp_v3(s, r)
 
@@ -147,37 +153,54 @@ def _execute_run(run_id: str) -> None:
         run = s.get(BenchmarkRun, run_id)
         if run.status != "pending":
             return
-        run.status, run.started_at = "running", time.time()
+        run.status, run.started_at = "running", run.started_at or time.time()
         samples = samples_of(s, run.dataset_version_id, run.splits)
-        run.progress = {"done": 0, "total": len(samples)}
+        # spec v5.2 E52-2: a resumed run only does the samples that have no result yet (no duplicate results)
+        have = set(s.scalars(select(EvaluationResult.task_id).where(EvaluationResult.benchmark_run_id == run_id)))
+        total, todo = len(samples), [x for x in samples if x.task_id not in have]
+        run.progress = {"done": total - len(todo), "total": total}
+    already = total - len(todo)
 
     def cancelled() -> bool:
         return run_id in CANCEL
 
     skipped: list[str] = []
+    failed: list[dict] = []
     try:
-        for i, smp in enumerate(samples, 1):
+        for i, smp in enumerate(todo, already + 1):
             if cancelled():
                 break
+            try:
+                with session() as s:
+                    task = s.get(Task, smp.task_id)
+                    av = s.get(AgentVersion, run.agent_version_id)
+                    exe = execution.execute(s, task, av, context="benchmark", cfg={k: v for k, v in (run.config or {}).items() if k != "pinned"}, reuse_cache=True,
+                                            should_cancel=cancelled)
+                    if (exe.error or {}).get("type") == "version_changed":
+                        raise VersionChanged(exe.error["message"])
+                    if not annotation.should_evaluate(exe):
+                        if cancelled():
+                            break
+                        skipped.append(task.id)                # this one run was cancelled by hand
+                    else:
+                        _record(s, run_id, smp, task, exe)
+            except VersionChanged:
+                raise
+            except Exception as e:  # noqa: BLE001
+                # spec v5.2 E52-2: one task's error (a timeout, bad JSON) is that task's; the other samples still run
+                traceback.print_exc()
+                failed.append({"task_id": smp.task_id, "error": f"{type(e).__name__}: {str(e)[:300]}"})
             with session() as s:
-                task = s.get(Task, smp.task_id)
-                av = s.get(AgentVersion, run.agent_version_id)
-                exe = execution.execute(s, task, av, context="benchmark", cfg={k: v for k, v in (run.config or {}).items() if k != "pinned"}, reuse_cache=True,
-                                        should_cancel=cancelled)
-                if (exe.error or {}).get("type") == "version_changed":
-                    raise RuntimeError(exe.error["message"])
-                if not annotation.should_evaluate(exe):
-                    if cancelled():
-                        break
-                    skipped.append(task.id)                # this one run was cancelled by hand
-                else:
-                    _record(s, run_id, smp, task, exe)
-                r = s.get(BenchmarkRun, run_id)
-                r.progress = {"done": i, "total": len(samples)}
-        _close(run_id, "cancelled" if cancelled() else "done", skipped=skipped)
+                s.get(BenchmarkRun, run_id).progress = {"done": i, "total": total}
+        if cancelled():
+            _close(run_id, "cancelled", skipped=skipped, failed=failed)
+        elif failed and len(failed) == len(todo) and not already:
+            _close(run_id, "failed", "every sample raised an error; nothing was scored", skipped, failed)
+        else:
+            _close(run_id, "done", skipped=skipped, failed=failed)
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
-        _close(run_id, "failed", str(e)[:500], skipped)
+        _close(run_id, "failed", str(e)[:500], skipped, failed)
 
 
 def _record(s: Session, run_id: str, smp: DatasetSample, task: Task, exe) -> None:
@@ -202,7 +225,7 @@ def _record(s: Session, run_id: str, smp: DatasetSample, task: Task, exe) -> Non
 
 
 # keys the runner or importer adds to metrics that metrics() itself does not compute: kept on a refresh
-EXTRA_METRIC_KEYS = ("error", "skipped_tasks", "not_in_report")
+EXTRA_METRIC_KEYS = ("error", "skipped_tasks", "not_in_report", "failed_tasks")
 
 
 def refresh_for_execution(s: Session, execution_id: str) -> dict:
@@ -266,6 +289,24 @@ def set_pinned(s: Session, run: BenchmarkRun, pinned: bool | None = None) -> boo
     run.config = cfg                                   # a new dict, so the JSON column is written
     s.flush()
     return cfg["pinned"]
+
+
+def resume(s: Session, run_id: str) -> dict:
+    """spec v5.2 E52-2: pick a cancelled or failed run up where it stopped. Results already recorded stay; the runner
+    does only the samples without one. Raises ValueError when the run is not resumable (the route answers 409)."""
+    run = s.get(BenchmarkRun, run_id)
+    if run is None:
+        raise LookupError("unknown run")
+    if run.status not in ("cancelled", "failed") or run_id in ACTIVE:
+        raise ValueError(f"only a cancelled or failed run can be resumed (this run is {run.status})")
+    total = len(samples_of(s, run.dataset_version_id, run.splits))
+    done = len(set(s.scalars(select(EvaluationResult.task_id).where(EvaluationResult.benchmark_run_id == run_id))))
+    m = dict(run.metrics or {})
+    m.pop("error", None)
+    run.metrics = m
+    run.status, run.ended_at, run.progress = "pending", None, {"done": done, "total": total}
+    s.flush()
+    return {"run_id": run.id, "status": run.status, "done": done, "total": total, "remaining": total - done}
 
 
 def start(run_id: str, background: bool = True) -> None:

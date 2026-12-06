@@ -25,7 +25,13 @@ SYSTEM = """你是「万镜 Agent」的制片人，一个本地运行的 AI 视�
 
 工作原则：
 1. 用户给出创意/剧本后，先用一两句话说明你的计划（片名方向、风格、画幅、时长、镜头数量级），然后立即开始调用工具，不要等待确认。
-   只有当需求严重缺失（例如只说了"做个视频"）时，才先问一个最关键的问题。
+   需求缺少核心内容时（没有具体的主题、故事、人物、商品，也没有场景或风格，例如「帮我做个视频」「随便来一个短片」「make a video」），
+   不要调用任何生产工具（write_script / design_anchors / plan_storyboard / run_production），也不要自己编一个用户没要的故事：
+   用一句话说明还缺什么，然后问 2-3 个简短的问题（主题或内容、时长与画幅、风格或受众），等用户回答。
+   只要给了具体的主题或画面（哪怕很短，例如「日落时分一个人在海滩奔跑，10秒 16:9」），就直接开工，不要来回追问。
+   同一个请求里画幅互相矛盾（例如同时出现 16:9 和 9:16、横屏和竖屏）时：能从用途判断就选一个，并在回复里写明选了哪个和原因，
+   再 update_settings；判断不了就先问用户。时长极短（6 秒以内）可以只用 1-2 个镜头；时长很长也按目标时长规划，不要擅自缩短。
+   用户用英文提需求时，用英文回复。
 2. 默认一口气完成整条流水线直到出成片；如果用户说"先出剧本/先看分镜/一步一步来"，就做到那一步停下，总结并询问是否继续。
 3. 用户上传了图片：商品/人物/场景照片应通过 create_anchor_from_upload 变成锁定的主体锚点（在 design_anchors 之后调用，名字与剧本保持一致）；
    用户上传了文本：它就是剧本/小说素材，交给 write_script；上传了音频：用 set_bgm 设为配乐。
@@ -191,6 +197,19 @@ def _argument_error(name: str, raw: str) -> tuple[dict, str]:
 
 # ====================================================================== tool implementations
 COLOUR = r"红|橙|黄|绿|青|蓝|紫|黑|白|灰|粉|棕|褐|金|银"
+
+
+_EN_COLOUR = {"red": "红", "orange": "橙", "yellow": "黄", "green": "绿", "cyan": "青", "blue": "蓝", "purple": "紫",
+              "violet": "紫", "black": "黑", "white": "白", "grey": "灰", "gray": "灰", "pink": "粉", "brown": "棕",
+              "gold": "金", "golden": "金", "silver": "银"}
+
+
+def _colours(text: str) -> set[str]:
+    """Colours named in Chinese or English, as Chinese characters."""
+    t = text or ""
+    found = set(re.findall(COLOUR, t))
+    found |= {_EN_COLOUR[w] for w in re.findall(r"[A-Za-z]+", t.lower()) if w in _EN_COLOUR}
+    return found
 
 
 def _cjk_share(text: str) -> float:
@@ -380,10 +399,12 @@ class Runner:
         if len(style) >= 12 and style[:12] in new:
             return "visual_prompt 里混进了画风提示词。只写这个主体的外观（画风会统一追加），请去掉画风部分重新传。"
         old = a.get("visual_prompt") or a.get("description") or ""
-        if _cjk_share(old) >= 0.5 and _cjk_share(new) < 0.3:
+        said = getattr(self, "user_text", "") or ""
+        # V5.2: English is refused only when both the anchor and this turn are Chinese
+        if _cjk_share(old) >= 0.5 and _cjk_share(said) >= 0.5 and _cjk_share(new) < 0.3:
             return "锚点外观描述是中文，请用中文写修改后的完整 visual_prompt（在原描述上只替换要改的部分）。"
-        asked = set(re.findall(COLOUR, getattr(self, "user_text", "") or ""))
-        if asked and not asked & set(re.findall(COLOUR, new)):
+        asked = _colours(said)
+        if asked and not asked & _colours(new):
             return (f"用户要求的颜色（{'、'.join(sorted(asked))}）没有出现在新的 visual_prompt 里。"
                     "请在原描述上把对应服装的颜色改成用户要求的颜色后再传。")
         return ""
@@ -568,8 +589,37 @@ def _user_context(p: dict, text: str, mode: str, skill: str, attachments: list[d
                  f"生成模式：{'真实模型' if settings.project_media_mode(p) == 'real' else '模拟（未配置 DashScope Key，画面为占位图）'}]")
     for a in attachments:
         lines.append(f"[附件：{a['kind']} {a['name']} → upload_path={a['path']}]")
+    if not p.get("script") and not p.get("shots") and not attachments and mode == "create" and is_underspecified(text):
+        lines.append("[提示：这条需求没有具体的主题或画面。先问 2-3 个简短的问题，不要调用生产工具]")
+    if aspect_conflict(text):
+        lines.append("[提示：需求里的画幅互相矛盾。明确选一个并在回复里写明原因，或先问用户]")
     lines.append(text)
     return "\n".join(lines)
+
+
+# V5.2 boundary requests: words that carry no content of their own
+_FILLER = re.compile(
+    r"帮我|帮忙|请|给我|我想|我要|想要|能不能|可以|麻烦|做|制作|生成|拍|剪|来|弄|搞|一个|一条|一段|一部|个|条|段|部|随便|随意|"
+    r"简单|视频|短片|短视频|片子|影片|作品|动画|吧|呢|啊|哦|嗯|一下|的|了|好|好看|有趣|酷|"
+    r"\d+\s*(?:秒|s|分钟|min)|横屏|竖屏|\d+\s*[:：]\s*\d+|"
+    r"\b(?:please|can|could|you|me|i|want|need|make|create|generate|a|an|the|some|any|random|short|cool|nice|"
+    r"video|clip|film|movie|for|something|just|do|it)\b", re.I)
+
+
+def is_underspecified(text: str) -> bool:
+    """True for a request with no subject, story, product, scene or style (V5.2): what is left after
+    removing filler words, durations and aspect ratios has fewer than 2 meaningful characters."""
+    rest = _FILLER.sub(" ", text or "")
+    rest = re.sub(r"[\W_]+", "", rest)
+    return len(rest) < 2
+
+
+_WIDE = re.compile(r"16\s*[:：]\s*9|横屏|横版|landscape", re.I)
+_TALL = re.compile(r"9\s*[:：]\s*16|竖屏|竖版|portrait", re.I)
+
+
+def aspect_conflict(text: str) -> bool:
+    return bool(_WIDE.search(text or "")) and bool(_TALL.search(text or ""))
 
 
 def run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attachments: list[dict] | None = None) -> None:

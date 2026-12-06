@@ -49,7 +49,7 @@ def _visible(s, task_id: str) -> None:
 @api.get("/meta")
 def meta():
     with session() as s:
-        return {"platform_version": versions.PLATFORM_VERSION, "spec": "docs/V5.1_Spec.md",
+        return {"platform_version": versions.PLATFORM_VERSION, "spec": versions.SPEC_DOC,
                 "versions": {k: v for k, v in vars(versions).items() if k.isupper()},
                 "domains": [{"id": p.id, "name": p.name, "version": p.version, "status": p.status} for p in domains.all_packs()],
                 "provenance": domains.EXECUTION_SOURCES,
@@ -636,14 +636,23 @@ def rev_submit(eid: str, body: dict = Body(...)):
 
 
 # ------------------------------------------------------------------ datasets
+def _dataset_row(s, d: Dataset) -> dict:
+    vs = list(s.scalars(select(DatasetVersion).where(DatasetVersion.dataset_id == d.id).order_by(DatasetVersion.version)))
+    # spec v5.2 E52-1: freeze readiness is counts only, so it is safe on this unmasked listing
+    return {**d.to_dict(), "versions": [{**v.to_dict(), "hidden_gate": dssvc.hidden_gate(s, v),
+                                         "freeze_readiness": dssvc.freeze_readiness(s, v)} for v in vs]}
+
+
 @api.get("/datasets")
 def ds_list():
     with session() as s:
-        out = []
-        for d in s.scalars(select(Dataset).order_by(Dataset.created_at)):
-            vs = list(s.scalars(select(DatasetVersion).where(DatasetVersion.dataset_id == d.id).order_by(DatasetVersion.version)))
-            out.append({**d.to_dict(), "versions": [{**v.to_dict(), "hidden_gate": dssvc.hidden_gate(s, v)} for v in vs]})
-        return out
+        return [_dataset_row(s, d) for d in s.scalars(select(Dataset).order_by(Dataset.created_at))]
+
+
+@api.get("/datasets/{did}")
+def ds_get(did: str):
+    with session() as s:
+        return _dataset_row(s, _404(s.get(Dataset, did)))
 
 
 @api.post("/datasets")
@@ -760,6 +769,19 @@ def bench_compare(ids: str = Query(...)):
         return benchmark.compare(s, [i for i in ids.split(",") if i])
 
 
+@api.get("/benchmarks/report")
+def bench_report(ids: str = "", format: str = "md", lang: str = "en"):
+    """spec v5.2 E52-3: the comparison as a downloadable Markdown or HTML report (aggregates only, no task content)."""
+    from fastapi.responses import Response
+    from ..services import report
+    with session() as s:
+        try:
+            body, media, fname = report.render(s, [i for i in ids.split(",") if i], format, lang)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+
 @api.get("/benchmarks/estimate")
 def bench_estimate(dataset_version_id: str, agent: str, splits: str = ""):
     with session() as s:
@@ -792,6 +814,19 @@ def bench_pin(bid: str, body: dict = Body(default={})):
     with session() as s:
         run = _404(s.get(BenchmarkRun, bid))
         return {"run_id": run.id, "pinned": benchmark.set_pinned(s, run, body.get("pinned"))}
+
+
+@api.post("/benchmarks/{bid}/resume")
+def bench_resume(bid: str):
+    """spec v5.2 E52-2: continue a cancelled or failed run; only samples without a result are executed."""
+    with session() as s:
+        _404(s.get(BenchmarkRun, bid))
+        try:
+            out = benchmark.resume(s, bid)
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+    benchmark.start(bid)
+    return out
 
 
 @api.post("/benchmarks/{bid}/cancel")

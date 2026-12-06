@@ -38,6 +38,7 @@ export default function Datasets() {
                     <span className="ml-auto flex flex-col items-end">
                       <span className="faint num whitespace-nowrap">{tr("{n} samples", { n: v.sample_count })}</span>
                       {v.hidden_gate && !v.hidden_gate.ok && <span className="text-[11px] whitespace-nowrap" style={{ color: "var(--warn)" }}>{tr("hidden set too small")}</span>}
+                      {d.dataset_tier !== "regression" && v.status !== "draft" && <FreezePill f={v.freeze_readiness} />}
                     </span>
                   </button>
                 ))}
@@ -50,6 +51,18 @@ export default function Datasets() {
       </div>
     </div>
   );
+}
+
+/** spec v5.2 E52-1: how far the hidden set is from the freeze gate (counts only; the same rule as the gate). */
+function FreezePill({ f }: { f?: any }) {
+  const tr = useT();
+  if (!f || !f.hidden_total) return null;
+  const n = `${f.hidden_reviewed}/${f.hidden_total}`;
+  const [text, color, bg] = f.frozen ? [tr("Frozen · {n}", { n }), "var(--accent)", "var(--accent-soft)"]
+    : f.ready ? [tr("Hidden set reviewed {n} · ready to freeze", { n }), "var(--good)", "var(--good-soft)"]
+      : [tr("Hidden set reviewed {n}", { n }), "var(--warn)", "var(--warn-soft)"];
+  return <span className="pill text-[11px] whitespace-nowrap mt-0.5" data-testid="freeze-readiness" style={{ color, background: bg }}
+    title={tr("Hidden samples whose reference execution a human has reviewed and accepted (the freeze gate's rule)")}>{text}</span>;
 }
 
 function Version({ id, onChange }: { id: string; onChange: () => void }) {
@@ -151,7 +164,8 @@ function Version({ id, onChange }: { id: string; onChange: () => void }) {
           ))}
         </div>
       </Card>
-      <Card title={tr("Run a benchmark on this version")} sub={tr(v.status === "draft" ? "Publish first: benchmarks need an immutable version" : "Same dataset + rubric + judges + scoring → comparable, reproducible numbers")}>
+      <Card title={tr("Run a benchmark on this version")} sub={tr(v.status === "draft" ? "Publish first: benchmarks need an immutable version" : "Same dataset + rubric + judges + scoring → comparable, reproducible numbers")}
+        right={<span className="tag" data-testid="bench-target">{v.dataset.name} v{v.version} · {tr(v.dataset.dataset_tier === "regression" ? "regression" : "release")} · {tr("{n} samples", { n: v.samples.length })}</span>}>
         <div className="flex flex-wrap items-end gap-2">
           <Field label={tr("Agent version")}>
             <select className="select w-[260px]" value={agent} onChange={(e) => setAgent(e.target.value)}>

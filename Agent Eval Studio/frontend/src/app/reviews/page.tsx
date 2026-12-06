@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Agent, Card, Empty, ErrorBox, Field, Icon, Loading, Origin, PageHead, Score, Tabs, Toast, useJudgeLabel, Verdict, Video } from "@/components/ui";
 import { api, ago, fx, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
+import { STAGE_LABEL } from "@/components/Workflow";
 
 const REASON: Record<string, string> = {
   low_confidence: "Judge confidence < 0.7", judge_conflict: "Judges disagree by ≥ 0.5", hidden_set_gate: "Entering the hidden test set",
@@ -25,6 +26,7 @@ export default function Reviews() {
   return (
     <div className="fade-in">
       <PageHead title={tr("Human QA & Review")} sub={tr("Human review of routed executions, stage by stage. Confirm or correct the AI verdicts; the human verdict becomes the final result (VERIFIED).")} />
+      <Calibration />
       <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 items-start">
         <Card pad={false} title={<Tabs value={status} onChange={setStatus} items={[["open", status === "open" && queue.data ? tr("Queue · {n}", { n: queue.data.length }) : tr("Queue")], ["done", "Reviewed"]]} />}>
           <div className="max-h-[calc(100vh-200px)] overflow-auto scroll-thin py-1 mt-2">
@@ -229,6 +231,46 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
         )}
       </Card>
       <Toast msg={toast} onDone={() => setToast(undefined)} />
+    </div>
+  );
+}
+
+/** spec v5.2 E52-1: the AI-vs-human calibration on real runs, above the queue, so it is the first thing a reviewer sees. */
+function Calibration() {
+  const tr = useT();
+  const { data } = useApi<any>("/judge-agreement", 15000);
+  if (!data?.summary) return null;
+  const s = data.summary;
+  const status = !s.conclusive
+    ? { text: tr("not conclusive: {n} of {m} reviews", { n: s.real_n, m: data.min_samples }), color: "var(--ink-2)", bg: "var(--panel-2)" }
+    : s.meets_target ? { text: tr("meets the target"), color: "var(--good)", bg: "var(--good-soft)" }
+      : { text: tr("below the target"), color: "var(--bad)", bg: "var(--bad-soft)" };
+  const stat = (label: string, value: React.ReactNode, testid: string, tone?: string, hint?: string) => (
+    <div className="px-4 py-2.5 min-w-[120px]" data-testid={testid} title={hint ? tr(hint) : undefined}>
+      <div className="text-[11.5px] faint">{label}</div>
+      <div className="num text-[20px] font-semibold" style={tone ? { color: tone } : undefined}>{value}</div>
+    </div>
+  );
+  return (
+    <div className="card impact-hero mb-3 flex flex-wrap items-stretch" data-testid="calibration-card">
+      <div className="pl-6 pr-4 py-2.5 min-w-[220px]">
+        <div className="text-[11px] uppercase tracking-[.06em] font-semibold" style={{ color: "var(--accent)" }}>{tr("Judge calibration")}</div>
+        <div className="text-[12px] muted mt-0.5">{tr("AI verdict vs the human reference, real runs only")}</div>
+        <span className="pill mt-1.5 inline-flex" data-testid="calibration-status" style={{ color: status.color, background: status.bg }}>{status.text}</span>
+      </div>
+      {stat(tr("Human-verified reviews"), s.real_n, "calibration-n")}
+      {stat(tr("Agreement"), s.real_agreement == null ? "–" : pct(s.real_agreement, 0), "calibration-agreement",
+        s.real_agreement == null ? undefined : s.real_agreement >= data.target ? "var(--good)" : "var(--bad)")}
+      {stat(tr("False positives"), s.real_fp, "calibration-fp", s.real_fp ? "var(--bad)" : undefined, "AI passed it, the human failed it (too lenient)")}
+      {stat(tr("False negatives"), s.real_fn, "calibration-fn", s.real_fn ? "var(--warn)" : undefined, "AI failed it, the human passed it (too strict)")}
+      {stat(tr("Target"), <span className="text-[14px]">≥ {pct(data.target, 0)} · n ≥ {data.min_samples}</span>, "calibration-target")}
+      {data.stage_disagreements?.length > 0 && (
+        <div className="px-4 py-2.5 flex-1 min-w-[200px]" data-testid="calibration-stages">
+          <div className="text-[11.5px] faint">{tr("Stages people overrode most")}</div>
+          <div className="flex flex-wrap gap-1 mt-1">{data.stage_disagreements.map((x: any) => (
+            <span key={x.stage} className="tag">{tr(STAGE_LABEL[x.stage] || x.stage)} <span className="num faint">{x.count}</span></span>))}</div>
+        </div>
+      )}
     </div>
   );
 }

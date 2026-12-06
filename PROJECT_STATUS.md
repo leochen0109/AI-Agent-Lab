@@ -10,7 +10,7 @@
 | Item | Current Verified State |
 |---|---|
 | **Git Repository** | Single monorepo `AI-Agent-Lab` (`https://github.com/leochen0109/AI-Agent-Lab.git`) rooted at `AI Agent Lab/`, branch `main` tracking `origin/main` |
-| **Release Tag** | `v5.1.0` (Frontend Visual & Demo Polish across both apps; Stage Comparison heatmap, connected 8-stage Playground stepper, hero Impact strip, Video Agent workflow visibility badges; 340 offline + 19 E2E = 359 tests passing) |
+| **Release Tag** | `v5.2.0` (Release-Tier Proof, Judge Calibration, Resumable Benchmarks, Report Export & Video Agent Boundary Resilience; 367 offline + 22 E2E = 389 tests passing) |
 | **Directory Topology** | Parallel sibling folders under `AI Agent Lab/`: `Video agent/`, `Agent Eval Studio/`, and `Shared/`, all tracked by the one monorepo. |
 | **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded as the working repo by the monorepo. Agent Eval Studio V3 work is **uncommitted** in the working tree. `LDPS_VIDEO_AGENT_DIR` now defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
 
@@ -58,14 +58,17 @@
 - **V5.1.0 (Released `v5.1.0` — Frontend Visual & Demo Polish — 340 offline + 19 E2E = 359 passing):**
   - **Agent Eval Studio (`Agent Eval Studio/docs/V5.1_Spec.md`):** **174 offline + 19 Playwright E2E = 193 passed** (`PLATFORM_VERSION = "5.1.0"`). Implemented UI51-1 through UI51-5: green/amber/red Stage Comparison heatmap with chronological columns & Milestones toggle, fixed `capability_gap` banner naming versions on both sides, connected 8-stage Playground pipeline stepper with workflow-mode stage 6/7 copy & Chinese default prompt, hero Workflow Impact Strip, single sidebar Guided Demo trigger with `.demo-focus` card spotlight, fixed duplicate `工具调用` chart label (`Tool Usage` → `工具执行`), Workflow Stage Comparison promoted above collapsible top-5 reports with privacy-safe `../Video agent` path. Visually verified across all 4 pages at 1440×900.
   - **Video Agent (`Video agent/docs/V5.1_Spec.md`):** **166 passed**, 0 secret findings (zero backend Python changes). Implemented VA51-1 through VA51-4 in `web/app.js` & `web/style.css`: 3-color media-mode pills + live `llm_usage` badge, `start_state → end_state` & `shot.notes` badge on storyboard cards, `状态变体 · <parent>` badge on anchor cards, and `project.checks` validation summary pill.
-- **V5.2 (Planned):** 54-requirement Release Benchmark Dataset large-sample evaluation, frozen hidden-set governance, and calibrated AI-vs-Human agreement (`n ≥ 30`).
-- **V5.3 (Planned):** Second **real** external Agent integration (real Coding or Customer Service Agent) + PostgreSQL/Docker production verification.
+- **V5.2.0 (Released `v5.2.0` — Release-Tier Ops, Judge Calibration & Boundary Resilience — 367 offline + 22 E2E = 389 passing):**
+  - **Agent Eval Studio (`Agent Eval Studio/docs/V5.2_Spec.md`):** **183 offline + 22 Playwright E2E = 205 passed** (`PLATFORM_VERSION = "5.2.0"`). Implemented E52-1 through E52-4: `/api/judge-agreement` confusion counts (`tp/tn/fp/fn`), `stage_disagreements`, and top-level `summary` promoted above the `/reviews` queue; `freeze_readiness` counts on datasets & versions (`隐藏集校准 0/12` pill on 54-task `Video Agent Workflow Release v1`); single-task fault isolation (`metrics.failed_tasks`) + `POST /api/benchmarks/{id}/resume` with Resume UI button; one-click Markdown & HTML report export (`GET /api/benchmarks/report`, zero hidden-sample leakage).
+  - **Video Agent (`Video agent/docs/V5.2_Spec.md`):** **184 passed** (+18 new in `tests/test_v5_2.py`), `0` secret findings. Implemented VA52-1 (`fit_total_duration`, `fit_speakers`, explicit duration delta guidance) and VA52-2 (under-specified ask-first intake guidance, 5s/120s extreme-duration `shot_budget`, conflicting aspect ratio guidance, English brief compatibility on `edit_anchor`).
+- **V5.3 (Planned):** Second **real** external Agent integration (real LLM-backed `coding_agent` running full 8-stage pipeline) to prove multi-domain platform generality.
+- **V5.4 (Planned):** Live Docker Compose + PostgreSQL deployment verification & complete open-source showcase package.
 
 ## 5. Open Decisions & Next Actions
 
 1. **Product Owner (Leo):**
-   - Review the V5.1 live UI at `http://127.0.0.1:8790` (including the 5-step Guided Demo spotlight and Stage Comparison heatmap) and decide whether V5.2 should prioritize the 54-requirement Release Benchmark run or a second real external Agent integration.
+   - Authorize the live 54-task `WF-LIVE` benchmark run on `Video Agent Workflow Release v1` (project-level mock media = ¥0 media cost, LLM-only ≈ ¥10–20) + 12 hidden-set human baseline reviews to flip the release dataset to `frozen` and populate real Judge Calibration metrics (`n ≥ 30`).
 2. **Software Engineer (Claude):**
-   - Implement V5.2 scope once Leo approves the next spec.
+   - Stand by for V5.3 Spec once V5.2 live 54-task run & calibration close.
 3. **Product Architect & Independent QA (Gemini):**
-   - Author V5.2 Spec upon Leo's go-ahead, conduct independent QA verification, and maintain shared documentation & releases.
+   - Execute/verify the 54-task `WF-LIVE` run once Leo authorizes, then author V5.3 Spec.

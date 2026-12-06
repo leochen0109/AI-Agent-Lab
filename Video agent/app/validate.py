@@ -320,7 +320,11 @@ def check_storyboard(shots: list[dict], anchors: list[dict], script: dict | None
             if isinstance(changes, list) and len(changes) > 1:
                 out.append(issue("shot_crowded", sid, f"本镜头有 {len(changes)} 处状态变化，最多 1 处，{split}"))
     if target_s and abs(total - target_s) > target_s * DURATION_TOLERANCE:
-        out.append(issue("total_duration", "分镜", f"镜头总时长 {total:.0f} 秒，与目标 {target_s:.0f} 秒相差超过 15%"))
+        delta = total - target_s
+        advice = (f"超出目标约 {delta:.0f} 秒，请删减冗余镜头或压缩空镜时长" if delta > 0
+                  else f"比目标少约 {-delta:.0f} 秒，请补充镜头或延长画面镜头的时长")
+        out.append(issue("total_duration", "分镜",
+                         f"镜头总时长 {total:.0f} 秒，与目标 {target_s:.0f} 秒相差超过 15%：{advice}"))
     if coverage and script:
         said = norm("".join((s.get("dialogue") or "") for s in shots))
         told = norm("".join((s.get("narration") or "") for s in shots))
@@ -333,12 +337,19 @@ def check_storyboard(shots: list[dict], anchors: list[dict], script: dict | None
     return out
 
 
+MAX_SHOTS = 45
+
+
 def shot_budget(target_s: float | None) -> tuple[int, int]:
-    """How many shots a film of this length can hold: one shot is 2.5 to 6 s on average."""
+    """How many shots a film of this length can hold: one shot is 2.5 to 6 s on average.
+    V5.2: a film of 6 s or less is 1 or 2 shots; a long film is capped at MAX_SHOTS."""
     t = float(target_s or 0)
     if t <= 0:
         return (1, 40)
-    return (max(2, int(-(-t // 6))), max(3, int(t // 2.5)))
+    if t <= 6:
+        return (1, 2)
+    hi = min(MAX_SHOTS, max(3, int(t // 2.5)))
+    return (min(hi, max(2, int(-(-t // 6)))), hi)
 
 
 def fit_durations(shots: list[dict]) -> list[str]:
@@ -359,6 +370,89 @@ def fit_durations(shots: list[dict]) -> list[str]:
             new = int(-(-(need + 0.5) // 1))
             notes.append(f"{s.get('id') or f'S{n:02d}'} 时长 {dur:.0f}s → {new}s（台词约需 {need:.1f}s）")
             s["duration"] = new
+    return notes
+
+
+def _spoken_need(s: dict) -> float:
+    return (spoken_units(s.get("dialogue") or "") + spoken_units(s.get("narration") or "")) / CHARS_PER_S
+
+
+def _floor_s(s: dict) -> int:
+    """Shortest safe duration for a shot: MIN_SHOT_S, or what its line needs plus half a second."""
+    need = _spoken_need(s)
+    return max(MIN_SHOT_S, int(-(-(need + 0.5) // 1)) if need else MIN_SHOT_S)
+
+
+def fit_total_duration(shots: list[dict], target_s: float | None) -> list[str]:
+    """V5.2 deterministic total-length repair, run after fit_durations / fit_total.
+
+    Over budget: take one second at a time from the shot with the most slack (duration above its
+    spoken floor) until the total is within tolerance or no slack is left. Under budget: add one
+    second at a time to the shortest shot below MAX_SHOT_S, visual shots (no line) first.
+    Never goes outside MIN_SHOT_S..MAX_SHOT_S and never below a line's spoken time; a shot that is
+    already shorter than its floor is left alone. A gap that slack cannot close is left to the
+    director (see the total_duration advice in check_storyboard)."""
+    if not target_s or not shots:
+        return []
+    try:
+        durs = [float(s.get("duration")) for s in shots]
+    except (TypeError, ValueError):
+        return []
+    total = sum(durs)
+    hi = int(target_s * (1 + DURATION_TOLERANCE))
+    lo = int(-(-(target_s * (1 - DURATION_TOLERANCE)) // 1))
+    if lo <= total <= target_s * (1 + DURATION_TOLERANCE):
+        return []
+    for s, d in zip(shots, durs):
+        s["duration"] = int(round(d))
+    floors = [_floor_s(s) for s in shots]
+    cur = sum(s["duration"] for s in shots)
+    while cur > hi:
+        room = [(s["duration"] - f, -i) for i, (s, f) in enumerate(zip(shots, floors)) if s["duration"] > f]
+        if not room:
+            break
+        i = -max(room)[1]
+        shots[i]["duration"] -= 1
+        cur -= 1
+    while cur < lo:
+        room = [(bool(_spoken_need(s)), s["duration"], i) for i, s in enumerate(shots) if s["duration"] < MAX_SHOT_S]
+        if not room:
+            break
+        i = min(room)[2]
+        shots[i]["duration"] += 1
+        cur += 1
+    if cur == round(total):
+        return []
+    kind = "压缩" if cur < total else "延长"
+    return [f"镜头总时长 {total:.0f}s → {cur}s（目标 {target_s:.0f}s，{kind}画面余量，不动台词所需时长）"]
+
+
+def fit_speakers(shots: list[dict], anchors: list[dict]) -> list[str]:
+    """V5.2 deterministic speaker / cast repair (shot_speaker):
+    a speaker without a line is cleared; a narrator's "dialogue" becomes narration; a known
+    character who speaks but is missing from `characters` is added to it."""
+    chars = [a.get("name") for a in anchors if a.get("type") == "character" and a.get("name")]
+    notes: list[str] = []
+    for n, s in enumerate(shots, 1):
+        sid = s.get("id") or f"S{n:02d}"
+        sp, dlg = (s.get("speaker") or "").strip(), (s.get("dialogue") or "").strip()
+        if sp and not dlg:
+            s["speaker"] = ""
+            notes.append(f"{sid} 没有台词，清除说话人「{sp}」")
+            continue
+        if not dlg or not sp:
+            continue
+        match = next((c for c in chars if c == sp), None) or next((c for c in chars if base_name(c) == base_name(sp)), None)
+        if match is None and base_name(sp) in NARRATORS:
+            old = (s.get("narration") or "").strip()
+            s["narration"] = f"{old} {dlg}".strip() if old else dlg
+            s["dialogue"], s["speaker"] = "", ""
+            notes.append(f"{sid} 「{sp}」不是画面里的角色，台词改为旁白")
+            continue
+        cast = s.get("characters") or []
+        if match and not any(c == sp or base_name(c) == base_name(sp) for c in cast):
+            s["characters"] = [*cast, match]
+            notes.append(f"{sid} 说话人「{sp}」加入本镜头角色")
     return notes
 
 

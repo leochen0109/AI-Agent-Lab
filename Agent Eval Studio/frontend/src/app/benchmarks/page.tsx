@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import { Chart, agentHex, base, heatInk } from "@/components/Chart";
 import { Agent, Card, Empty, ErrorBox, HeatCell, Icon, Kpi, Loading, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
-import { agentFamily, api, ago, fx, pct, secs, setQuery, short, usd, useApi, useQuery } from "@/lib/api";
-import { maskText, useT } from "@/lib/i18n";
+import { API, agentFamily, api, ago, fx, pct, secs, setQuery, short, usd, useApi, useQuery } from "@/lib/api";
+import { maskText, useLang, useT } from "@/lib/i18n";
 
 export default function Benchmarks() {
   const q = useQuery();
@@ -14,7 +14,22 @@ export default function Benchmarks() {
   const runs = useApi<any[]>(q.ready ? `/benchmarks?domain_id=${domain}` : null, (d) => (d?.some((r) => r.status === "running" || r.status === "pending") ? 1500 : 10000));
   if (runs.error) return <ErrorBox error={runs.error} />;
   if (!runs.data || !q.ready) return <Loading />;
-  return id ? <RunDetail id={id} /> : <Compare key={domain} runs={runs.data} ids={q.get("ids")} domain={domain} milestones={q.get("milestones") === "1"} />;
+  return id ? <RunDetail id={id} /> : <Compare key={domain} runs={runs.data} ids={q.get("ids")} domain={domain} milestones={q.get("milestones") === "1"} reload={runs.reload} />;
+}
+
+/** spec v5.2 E52-3: download the comparison as a report. Plain links: the browser downloads the server's attachment. */
+function ExportReport({ ids, lang }: { ids: string[]; lang: string }) {
+  const tr = useT();
+  const href = (f: string) => `${API}/api/benchmarks/report?ids=${ids.join(",")}&format=${f}&lang=${lang === "zh" ? "zh" : "en"}`;
+  const off = !ids.length;
+  return (
+    <span className="inline-flex items-center gap-1" data-testid="export-report">
+      <span className="faint text-[12px]">{tr("Export report")}</span>
+      {([["md", "Markdown (.md)"], ["html", "HTML (.html)"]] as const).map(([f, l]) => off
+        ? <button key={f} className="btn btn-sm" disabled data-testid={`export-${f}`}>{l}</button>
+        : <a key={f} className="btn btn-sm" href={href(f)} download data-testid={`export-${f}`}>{l}</a>)}
+    </span>
+  );
 }
 
 function pickDefault(runs: any[]): string[] {
@@ -42,10 +57,16 @@ function useFilteredMetrics(ids: string[], f: { category: string; difficulty: st
   return out;
 }
 
-function Compare({ runs: allRuns, ids, domain, milestones }: { runs: any[]; ids: string | null; domain: string; milestones: boolean }) {
+function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any[]; ids: string | null; domain: string; milestones: boolean; reload: () => void }) {
   // spec v5.1 UI51-1: Milestones only narrows the list; ticked runs and the comparison below are unaffected
   const runs = milestones ? allRuns.filter((r) => r.config?.pinned) : allRuns;
   const [expand, setExpand] = useState(false);
+  const { lang } = useLang();
+  const [resumeErr, setResumeErr] = useState<Error>();
+  async function resumeRun(rid: string) {
+    setResumeErr(undefined);
+    try { await api(`/benchmarks/${rid}/resume`, { body: {} }); reload(); } catch (e: any) { setResumeErr(e); }
+  }
   const doms = useApi<any[]>("/domains");
   const tr = useT();
   const router = useRouter();
@@ -84,7 +105,9 @@ function Compare({ runs: allRuns, ids, domain, milestones }: { runs: any[]; ids:
         <select className="select w-auto" data-testid="bench-domain" value={domain} onChange={(e) => setQuery({ domain: e.target.value, ids: null }, true)}>
           {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}</option>)}
         </select>
+        <ExportReport ids={sel} lang={lang} />
         <Link className="btn" href="/datasets/">{tr("Run a new benchmark")}</Link></>} />
+      <ErrorBox error={resumeErr} />
 
       <Card title={tr("Runs")} sub={tr("Tick runs to compare (default: latest run of each version on the newest dataset version)")} pad={false}
         right={<div className="flex items-center gap-1">
@@ -107,7 +130,9 @@ function Compare({ runs: allRuns, ids, domain, milestones }: { runs: any[]; ids:
                   <td className="font-medium">{r.name}</td>
                   <td><Agent label={r.label} keyName={r.agent_key} /></td>
                   <td className="mono text-[11.5px] faint">{r.dataset_version_id.slice(-6)}</td>
-                  <td>{r.status === "running" ? <Progress p={r.progress} /> : <Status s={r.status} />}</td>
+                  <td><span className="inline-flex items-center gap-1.5">{r.status === "running" ? <Progress p={r.progress} /> : <Status s={r.status} />}
+                    {(r.status === "cancelled" || r.status === "failed") && <button className="btn btn-sm" data-testid="resume-run"
+                      onClick={(e) => { e.stopPropagation(); resumeRun(r.id); }}>{tr("Resume")}</button>}</span></td>
                   <td className="num">{pct(r.metrics?.success_rate)}</td>
                   <td className="num">{fx(r.metrics?.avg_quality)}</td>
                   <td className="num" style={{ color: r.metrics?.regression_rate ? "var(--bad)" : undefined }}>{r.metrics?.regression_rate === undefined ? "–" : pct(r.metrics.regression_rate)}</td>
@@ -316,7 +341,7 @@ function Progress({ p }: { p: any }) {
 function RunDetail({ id }: { id: string }) {
   const tr = useT();
   const router = useRouter();
-  const { data: r, error, setData } = useApi<any>(`/benchmarks/${id}`, (d) => (d && (d.status === "running" || d.status === "pending") ? 1500 : false));
+  const { data: r, error, setData, reload } = useApi<any>(`/benchmarks/${id}`, (d) => (d && (d.status === "running" || d.status === "pending") ? 1500 : false));
   const [toast, setToast] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<any>();
@@ -366,6 +391,10 @@ function RunDetail({ id }: { id: string }) {
             {r.config?.pinned ? `★ ${tr("Milestone")}` : `☆ ${tr("Pin as milestone")}`}</button>
           {r.baseline_run_id && <Link className="btn" href={`/benchmarks/?ids=${r.baseline_run_id},${r.id}`}>{tr("Compare with baseline")}</Link>}
           {live && <button className="btn" onClick={cancel} style={{ color: "var(--bad)" }}>{tr("Cancel benchmark")}</button>}
+          {(r.status === "cancelled" || r.status === "failed") && <button className="btn btn-primary" data-testid="resume-run-detail" onClick={async () => {
+            setErr(undefined);
+            try { await api(`/benchmarks/${id}/resume`, { body: {} }); setToast(tr("Resumed: only the samples without a result run.")); reload(); } catch (e: any) { setErr(e); }
+          }}>{tr("Resume")}</button>}
           {!live && failed > 0 && <button className="btn" onClick={regressions} disabled={!!added}>{tr("Add {n} failed task(s) as regression samples", { n: failed })}</button>}
           <button className="btn btn-primary" disabled={busy || r.status !== "done"} onClick={suggest}>{tr("Suggest improvements")}</button>
         </>} />
@@ -375,6 +404,12 @@ function RunDetail({ id }: { id: string }) {
           {tr("This benchmark did not finish ({s}). The numbers below cover only the samples that completed.", { s: tr(r.status) })}
           {m.error && <div className="mt-1">{m.error}</div>}
           {m.skipped_tasks?.length > 0 && <div className="mt-1">{tr("{n} sample(s) not run.", { n: m.skipped_tasks.length })}</div>}
+        </div>
+      )}
+      {m.failed_tasks?.length > 0 && (
+        <div className="card p-3 mb-3 text-[13px]" data-testid="failed-tasks" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>
+          {tr("{n} sample(s) raised an error and were skipped; the rest ran. Resume the run later to retry them.", { n: m.failed_tasks.length })}
+          <div className="mt-1 mono text-[11.5px]">{m.failed_tasks.slice(0, 5).map((f: any) => `${short(f.task_id)}: ${f.error}`).join(" · ")}</div>
         </div>
       )}
       <ErrorBox error={err} />

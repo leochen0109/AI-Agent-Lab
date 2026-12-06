@@ -7,7 +7,9 @@ requirements into structured, versioned evaluation tasks, run them through agent
 result against a weighted rubric, route uncertain cases to human review, and compare versions on a frozen
 benchmark so you know whether a change actually helped, what broke, and what to fix next.
 
-Version **5.1.0**. Specifications: [`docs/V5.1_Spec.md`](docs/V5.1_Spec.md) (V5.1 frontend polish: heat-tinted
+Version **5.2.0**. Specifications: [`docs/V5.2_Spec.md`](docs/V5.2_Spec.md) (V5.2 release operations: judge
+calibration confusion counts and hidden-set freeze readiness, per-task fault isolation and `POST /api/benchmarks/{id}/resume`,
+`GET /api/benchmarks/report?ids=…&format=md|html&lang=en|zh` report export), [`docs/V5.1_Spec.md`](docs/V5.1_Spec.md) (V5.1 frontend polish: heat-tinted
 stage matrices in release order, connected Playground pipeline, Overview hero strip, Workflow page reorder, demo spotlight;
 no scoring, rule, judge or table changes), [`docs/V5.0_Spec.md`](docs/V5.0_Spec.md) (V5.0 executive demo polish: guided
 walkthrough, milestone trend and Workflow Impact strip, human reviews refresh finished benchmarks), on top of

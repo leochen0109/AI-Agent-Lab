@@ -6,7 +6,8 @@
 让不同版本的 Agent 去执行，按加权评分标准（Rubric）给每个结果打分，把不确定的结果交给人工审核，
 并在冻结的基准数据集上对比版本，从而回答三个问题：改动是否真的有效、哪里变差了、下一步该修什么。
 
-版本 5.1.0。规格说明：[`docs/V5.1_Spec.md`](docs/V5.1_Spec.md)（V5.1 前端打磨：按发布顺序排列并带热力色的阶段对比、
+版本 5.2.0。规格说明：[`docs/V5.2_Spec.md`](docs/V5.2_Spec.md)（V5.2 发布运营：评审校准的混淆计数与隐藏集冻结就绪度、
+单任务故障隔离与 `POST /api/benchmarks/{id}/resume` 继续运行、`GET /api/benchmarks/report?ids=…&format=md|html&lang=en|zh` 导出报告）、[`docs/V5.1_Spec.md`](docs/V5.1_Spec.md)（V5.1 前端打磨：按发布顺序排列并带热力色的阶段对比、
 连贯的演练场流水线、总览重点栏、工作流页面重排、演示聚焦；不改评分、规则、评审或数据表）、[`docs/V5.0_Spec.md`](docs/V5.0_Spec.md)（V5.0 高管演示打磨：演示引导、里程碑趋势与工作流提升栏、
 人工复核同步刷新已完成的基准），基于 [`docs/V4_Spec.md`](docs/V4_Spec.md)（V4 集成发布：WF-LIVE 实时互通、发布级基准数据集、部署可移植性）和
 [`docs/V3_Spec.md`](docs/V3_Spec.md)（完整架构：八阶段流水线、Domain Pack、只评工作流的评测边界）为基础。

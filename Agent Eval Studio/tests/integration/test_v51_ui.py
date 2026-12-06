@@ -114,9 +114,10 @@ def test_workflow_status_shows_the_agent_folder_without_the_host_path(client, ag
 
 
 # ------------------------------------------------------------------ UI51-5
-def test_platform_version_is_5_1_0_and_rule_identifiers_are_unchanged(client):
+def test_platform_version_is_reported_and_rule_identifiers_are_unchanged(client):
+    # v5.1 shipped 5.1.0; the exact current number is pinned by the current release's test (v5.2: test_v52_release_ops.py)
     m = client.get("/api/meta").json()
-    assert PLATFORM_VERSION == "5.1.0" and m["platform_version"] == "5.1.0" and m["spec"] == "docs/V5.1_Spec.md"
+    assert m["platform_version"] == PLATFORM_VERSION and m["spec"].startswith("docs/V5.")
     v = m["versions"]
     assert (v["WORKFLOW_RUBRIC"], v["WORKFLOW_SCORING"], v["SPLIT_POLICY"], v["REVIEW_POLICY"], v["STAGE_SCORING"],
             v["TAXONOMY_VERSION"], v["SCORING_VERSION"], v["SCHEMA_VERSION"]) == \
@@ -124,7 +125,7 @@ def test_platform_version_is_5_1_0_and_rule_identifiers_are_unchanged(client):
          "ldps-schema-v3")
     from backend.evaluation import text_judge, workflow_rules
     assert workflow_rules.RULES_VERSION == "wf-rules-v1" and text_judge.version().startswith("text:")
-    assert client.get("/openapi.json").json()["info"]["version"] == "5.1.0"
+    assert client.get("/openapi.json").json()["info"]["version"] == PLATFORM_VERSION
 
 
 def test_web_build_ships_the_v51_ui():

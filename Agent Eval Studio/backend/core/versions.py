@@ -25,4 +25,5 @@ STAGE_SCORING = "stage-scoring-v1"      # generic Domain Pack scoring: the run f
 
 # spec v4 R3: the platform release. Rule, rubric, scoring and split identifiers above are unchanged on purpose: historical
 # annotations, caches and databases stay comparable. Only the product version moves.
-PLATFORM_VERSION = "5.1.0"   # spec v5.1 UI51-5 (v5.0 S5-4: 5.0.0)
+PLATFORM_VERSION = "5.2.0"   # spec v5.2 E52-4 (v5.1: 5.1.0, v5.0: 5.0.0)
+SPEC_DOC = "docs/V5.2_Spec.md"   # the current release's specification, reported by GET /api/meta

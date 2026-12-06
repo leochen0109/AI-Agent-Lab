@@ -1,16 +1,16 @@
 <div align="center">
 
-# AI Agent Lab · V5.1
+# AI Agent Lab · V5.2
 
 **通用 LLM 数据处理与 Agent 工作流评测平台 × 多 Agent 视频创作实战系统**
 
 围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
 
-![Release](https://img.shields.io/badge/release-v5.1.0-blueviolet)
+![Release](https://img.shields.io/badge/release-v5.2.0-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
-![Tests](https://img.shields.io/badge/offline%20tests-340%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/offline%20tests-367%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md) · [万镜 Video Agent](Video%20agent/README.md) · [集成契约](Shared/INTEGRATION_CONTRACT.md) · [项目进度](PROJECT_STATUS.md) · [AI 共享上下文](AI_WORKSPACE_CONTEXT.md)
@@ -25,8 +25,8 @@
 
 | 子项目 | 角色定位 | 核心能力 | 规格文档 |
 |---|---|---|---|
-| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（V5.1）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；内置 5 步离线 **Guided Demo**（含焦点高亮）、阶段热力图对比、连通式 8 阶段流水线与工作流提升栏。 | [V5.1_Spec.md](Agent%20Eval%20Studio/docs/V5.1_Spec.md) · [V5.0_Spec.md](Agent%20Eval%20Studio/docs/V5.0_Spec.md) |
-| **[Video Agent（万镜 Agent 本地版）](Video%20agent/README.md)** | **首个示范被测系统（SUT · V5.1）** | 对话式多 Agent AI 视频创作系统（制片人 + 编剧 / 主体设计师 / 导演 / 提示词工程师 / 摄影 / 配音 / 剪辑 / 质检），V5 强化了锚点状态变体、分镜密度校验、换装编辑稳定性，并在前端可视化展示模拟媒体标签、Token 消耗、镜头起止状态与工作流校验摘要。 | [V5.1_Spec.md](Video%20agent/docs/V5.1_Spec.md) · [V5.0_Spec.md](Video%20agent/docs/V5.0_Spec.md) |
+| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（V5.2）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；内置 5 步离线 **Guided Demo**、阶段热力图对比、**AI/人工评审校准看板**、**单题容错与断点续跑基准**及 **Markdown/HTML 报告一键导出**。 | [V5.2_Spec.md](Agent%20Eval%20Studio/docs/V5.2_Spec.md) · [V5.1_Spec.md](Agent%20Eval%20Studio/docs/V5.1_Spec.md) |
+| **[Video Agent（万镜 Agent 本地版）](Video%20agent/README.md)** | **首个示范被测系统（SUT · V5.2）** | 对话式多 Agent AI 视频创作系统（制片人 + 编剧 / 主体设计师 / 导演 / 提示词工程师 / 摄影 / 配音 / 剪辑 / 质检），V5.2 新增总时长与说话人确定性自修复，并强化信息不足追问、极端时长（5s/120s）与英文需求抗压能力。 | [V5.2_Spec.md](Video%20agent/docs/V5.2_Spec.md) · [V5.1_Spec.md](Video%20agent/docs/V5.1_Spec.md) |
 | **[Shared](Shared/INTEGRATION_CONTRACT.md)** | **跨项目集成契约** | 定义 HTTP 实时评测控制面（`/api/meta`、`WF-LIVE`、`I1–I4` 阶段追踪 / 项目级模拟媒体 / Token 统计 / 编辑快照）与只读文件导入规范。 | [INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md) |
 
 ---
@@ -113,7 +113,7 @@ AI Agent Lab/
 
 | 验证维度 | 实测结果 | 证据来源 |
 |---|---|---|
-| **离线自动化测试** | Agent Eval Studio **174 通过**（+19 Playwright E2E） · Video Agent **166 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + Playwright E2E + `scan_secrets` |
+| **离线自动化测试** | Agent Eval Studio **183 通过**（+22 Playwright E2E） · Video Agent **184 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + Playwright E2E + `scan_secrets` |
 | **发布级评测集（Release Tier）** | **54 条去重需求**（9 技能×4 + 8 边界 + 10 多轮编辑），固定 ID 确定性划分 **12/54 (22%) 隐藏集**，0 泄漏 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V4_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V4_Implementation_Notes.md) |
 | **V5.0 工作流硬规则通过率** | V3 基线 `45/73 (62%)` → V4 `121/123 (98.4%)` → **V5.0 `111/112 (99.1%)`**（任务级硬规则 **`88.9% (16/18)`**） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
 | **未知锚点引用** | V3 基线 `26` → V5.0 **`0`** | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
@@ -195,5 +195,5 @@ python -m app.tools.scan_secrets
 - 角色分工与研发红线：[AI_WORKSPACE_CONTEXT.md](AI_WORKSPACE_CONTEXT.md)
 - 跨项目接口与报告契约：[Shared/INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md)
 - 实时进度与实测证据：[PROJECT_STATUS.md](PROJECT_STATUS.md)
-- Agent Eval Studio 详细文档：[README.zh-CN.md](Agent%20Eval%20Studio/README.zh-CN.md) · [V5.1_Spec.md](Agent%20Eval%20Studio/docs/V5.1_Spec.md) · [V5.0_Spec.md](Agent%20Eval%20Studio/docs/V5.0_Spec.md) · [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md)
-- Video Agent 详细文档：[README.md](Video%20agent/README.md) · [V5.1_Spec.md](Video%20agent/docs/V5.1_Spec.md) · [V5.0_Spec.md](Video%20agent/docs/V5.0_Spec.md) · [V4_Spec.md](Video%20agent/docs/V4_Spec.md) · [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md)
+- Agent Eval Studio 详细文档：[README.zh-CN.md](Agent%20Eval%20Studio/README.zh-CN.md) · [V5.2_Spec.md](Agent%20Eval%20Studio/docs/V5.2_Spec.md) · [V5.1_Spec.md](Agent%20Eval%20Studio/docs/V5.1_Spec.md) · [V5.0_Spec.md](Agent%20Eval%20Studio/docs/V5.0_Spec.md) · [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md)
+- Video Agent 详细文档：[README.md](Video%20agent/README.md) · [V5.2_Spec.md](Video%20agent/docs/V5.2_Spec.md) · [V5.1_Spec.md](Video%20agent/docs/V5.1_Spec.md) · [V5.0_Spec.md](Video%20agent/docs/V5.0_Spec.md) · [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md)

@@ -420,3 +420,58 @@ def test_workflow_page_puts_stage_comparison_first_and_hides_the_host_path(serve
     body = ui.locator("main").inner_text()
     assert str(ROOT) not in body and str(Path.home()) not in body
     assert "Spec v2.1" not in body and "V5 workflow contract" in body
+
+
+# ------------------------------------------------------------------ v5.2
+def test_reviews_page_leads_with_the_judge_calibration_card(server, ui):
+    """E52-1: the calibration summary sits above the review queue."""
+    ui.goto(server + "/reviews/", wait_until="networkidle")
+    card = ui.get_by_test_id("calibration-card")
+    card.wait_for()
+    for k in ("calibration-n", "calibration-agreement", "calibration-fp", "calibration-fn", "calibration-status"):
+        assert ui.get_by_test_id(k).is_visible()
+    queue = ui.locator("text=Queue").first
+    assert card.bounding_box()["y"] < queue.bounding_box()["y"]
+
+
+def test_datasets_page_shows_freeze_readiness_on_release_versions(server, ui):
+    """E52-1: a published release version with a hidden split shows how many hidden references are reviewed."""
+    tids = [make_tasks("Generate a 6-second 16:9 video of a red tram crossing a bridge, e2e freeze pill.")[0],
+            make_tasks("Make an 8-second vertical 9:16 clip of a bakery window at dawn, e2e freeze pill.")[0]]
+    vid = make_version("e2e-v52-freeze", tids, hidden=(tids[0],))
+    ui.goto(server + f"/datasets/?v={vid}", wait_until="networkidle")
+    pill = ui.locator("[data-testid=freeze-readiness]", has_text="Hidden set reviewed 0/1")
+    pill.first.wait_for()
+    assert ui.get_by_test_id("bench-target").inner_text().endswith("release · 2 samples")
+
+
+def test_benchmarks_export_report_and_resume(server, ui):
+    """E52-2 / E52-3: Export Report (Markdown / HTML) downloads the report; a cancelled run offers Resume."""
+    from backend.services import benchmark as bsvc
+    vid = make_version("e2e-v52-resume", make_tasks("Generate a 5-second 16:9 video of gulls over a pier, e2e resume."))
+    with session() as s:
+        rid = bsvc.create(s, vid, "av_v2", name="e2e-v52-resume-run").id
+    from backend.models import BenchmarkRun
+    with session() as s:
+        assert bsvc.request_cancel(s, s.get(BenchmarkRun, rid)) == "cancelled"     # never started: cancelled at once
+    done = bench(vid, "av_v2")
+    ui.goto(server + f"/benchmarks/?ids={done}", wait_until="networkidle")
+    md, html = ui.get_by_test_id("export-md"), ui.get_by_test_id("export-html")
+    assert md.is_visible() and html.is_visible()
+    with ui.expect_download() as dl:
+        md.click()
+    assert dl.value.suggested_filename.startswith("eval_report_") and dl.value.suggested_filename.endswith(".md")
+    r = ui.request.get(server + html.get_attribute("href"))
+    assert r.status == 200 and "text/html" in r.headers["content-type"] and "Agent Evaluation Report" in r.text()
+    btn = ui.locator("tr", has_text="e2e-v52-resume-run").locator("[data-testid=resume-run]")   # only this run
+    assert btn.count() == 1
+    with ui.expect_response(lambda x: "/resume" in x.url and x.request.method == "POST") as resp:
+        btn.click()
+    assert resp.value.status == 200
+    for _ in range(100):
+        with session() as s:
+            if s.get(BenchmarkRun, rid).status == "done":
+                break
+        time.sleep(0.2)
+    with session() as s:
+        assert s.get(BenchmarkRun, rid).status == "done"

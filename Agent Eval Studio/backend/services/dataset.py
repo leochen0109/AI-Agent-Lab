@@ -250,6 +250,16 @@ def hidden_gate(s: Session, v: DatasetVersion) -> dict:
             "need_more": more, "ok": more == 0}
 
 
+def freeze_readiness(s: Session, v: DatasetVersion) -> dict:
+    """spec v5.2 E52-1: counts only (never ids or content). A hidden sample is reviewed when it passes the same check the
+    freeze gate uses (hidden_review_status): a reference execution that a human has reviewed and not rejected."""
+    st = hidden_review_status(s, v)
+    gate = hidden_gate(s, v)
+    reviewed = sum(1 for p in st if not p["problem"])
+    return {"hidden_total": len(st), "hidden_reviewed": reviewed,
+            "ready": bool(st) and reviewed == len(st) and gate["ok"], "frozen": v.status == "frozen"}
+
+
 def hidden_review_status(s: Session, v: DatasetVersion) -> list[dict]:
     out = []
     q = select(DatasetSample).where(DatasetSample.version_id == v.id, DatasetSample.split == "hidden").order_by(DatasetSample.id)
@@ -331,6 +341,7 @@ def version_detail(s: Session, v: DatasetVersion) -> dict:
     ds = s.get(Dataset, v.dataset_id)
     d["dataset"] = ds.to_dict()
     d["hidden_gate"] = hidden_gate(s, v)
+    d["freeze_readiness"] = freeze_readiness(s, v)
     masked = visibility.hidden_task_ids(s)
     rows = []
     for x in s.scalars(select(DatasetSample).where(DatasetSample.version_id == v.id)):

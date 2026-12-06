@@ -297,7 +297,9 @@ def plan_storyboard(project: dict, instruction: str = "") -> dict:
 
     def check(d):
         sh = d.get("shots") or []
-        d["_fitted"] = validate.fit_enums(sh) + validate.fit_durations(sh) + validate.fit_total(sh, target)
+        d["_fitted"] = (validate.fit_enums(sh) + validate.fit_speakers(sh, project.get("anchors", []))
+                        + validate.fit_durations(sh) + validate.fit_total(sh, target)
+                        + validate.fit_total_duration(sh, target))
         shots = [{**s, "id": f"S{i:02d}"} for i, s in enumerate(d.get("shots") or [], 1)]
         found = validate.check_storyboard(shots, project.get("anchors", []), project.get("script"), target, coverage)
         if shots and not llm.is_fixed_story():
