@@ -850,6 +850,16 @@ export const ZH: Record<string, string> = {
   "Each WF-LIVE project is created with media_mode=mock; the agent's global setting stays real and is never changed. The run stops if the project does not report mock.": "每个 WF-LIVE 项目创建时都带 media_mode=mock；Agent 的全局设置保持真实且不会被修改。若项目未报告 mock，运行立即停止。",
   "project-level mock (global: {g})": "项目级模拟（全局：{g}）",
   "global mock": "全局模拟",
+  // v4 overview / text judge sync
+  "Real Workflow": "真实工作流",
+  "Mock Demo": "模拟演示",
+  "Real Workflow: live and imported runs (real LLM, mocked media)": "真实工作流：实时与导入的运行（真实语言模型，模拟媒体）",
+  "Mock Demo: deterministic simulator, never evidence about the real agent": "模拟演示：确定性模拟器，不代表真实 Agent",
+  "Benchmark success rate (solid) and average quality (dashed), in release order": "按发布顺序的基准成功率（实线）与平均质量（虚线）",
+  "dataset": "数据集",
+  "No real workflow benchmark yet: import a report or run WF-LIVE.": "还没有真实工作流基准：请导入报告或运行 WF-LIVE。",
+  "{n} benchmark run(s) updated.": "已更新 {n} 个基准运行。",
+  "{n} run(s) pinned to another judge version were left unchanged.": "{n} 个绑定其他评审版本的运行保持不变。",
 };
 
 // Chinese text produced by backend templates -> English (applied in English mode, in order)

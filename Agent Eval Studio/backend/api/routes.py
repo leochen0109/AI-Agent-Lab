@@ -485,9 +485,12 @@ def exe_rescore(eid: str, body: dict = Body(default={})):
         if not body.get("confirm_paid"):
             raise HTTPException(400, f"this calls the paid text judge ({text_judge.model()}) {n} times; pass confirm_paid=true")
         try:
-            return annotation.rescore(s, e, n)
+            out = annotation.rescore(s, e, n)
         except ValueError as err:
             raise HTTPException(409, str(err))
+        sync = benchmark.refresh_for_execution(s, e.id)
+        out["refreshed_runs"], out["skipped_runs"] = sync["refreshed"], sync["skipped"]
+        return out
 
 
 @api.get("/executions")
@@ -930,7 +933,9 @@ def wf_text_judge(eid: str, body: dict = Body(default={})):
             ann = annotation.evaluate(s, e, use_text_judge=True)
         except ValueError as err:
             raise HTTPException(409, str(err))
-        return {"annotation_id": ann.id, "verdict": ann.verdict, "score": ann.weighted_score}
+        sync = benchmark.refresh_for_execution(s, e.id)          # finished benchmarks that scored this run follow it
+        return {"annotation_id": ann.id, "verdict": ann.verdict, "score": ann.weighted_score,
+                "refreshed_runs": sync["refreshed"], "skipped_runs": sync["skipped"]}
 
 
 @api.post("/executions/{eid}/shots/{sid}/review")

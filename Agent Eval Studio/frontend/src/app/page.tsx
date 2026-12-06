@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Chart, base, agentHex } from "@/components/Chart";
@@ -49,24 +50,7 @@ export default function Overview() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 mt-3">
-        <Card title={tr("Agent version trend")} sub={tr("Benchmark success rate and average quality, in release order")} className="xl:col-span-2">
-          {data.trend.length ? (
-            <Chart height={250} onClick={(p) => p.data?.run_id && router.push(`/benchmarks/?id=${p.data.run_id}`)} option={(t) => {
-              const b = base(t);
-              return {
-                ...b, legend: { ...b.legend, data: [tr("Success rate"), tr("Avg quality")] },
-                tooltip: { ...b.tooltip, trigger: "axis", valueFormatter: (v: number) => pct(v) },
-                xAxis: { type: "category", data: data.trend.map((r: any) => r.label), ...b.axis },
-                yAxis: { type: "value", min: 0, max: 1, ...b.axis, axisLabel: { ...b.axis.axisLabel, formatter: (v: number) => `${v * 100}%` } },
-                series: [
-                  { name: tr("Success rate"), type: "line", data: data.trend.map((r: any) => ({ value: r.success_rate, run_id: r.run_id })), lineStyle: { width: 2, color: t.s1 }, itemStyle: { color: t.s1 }, symbolSize: 9,
-                    label: { show: true, formatter: (p: any) => pct(p.value, 0), color: t["ink-2"], fontSize: 11, position: "bottom" } },
-                  { name: tr("Avg quality"), type: "line", data: data.trend.map((r: any) => ({ value: r.avg_quality, run_id: r.run_id })), lineStyle: { width: 2, color: t.s2 }, itemStyle: { color: t.s2 }, symbolSize: 9 },
-                ],
-              };
-            }} />
-          ) : <div className="faint text-[13px] py-16 text-center">{tr("Run a benchmark to see the trend.")}</div>}
-        </Card>
+        <TrendCard data={data} onOpen={(rid) => router.push(`/benchmarks/?id=${rid}`)} />
         <Card title={tr("Failure categories")} sub={tr("All executions, click to drill down")}>
           {fails.length ? (
             <Chart height={250} onClick={(p) => router.push(`/executions/?failure=${encodeURIComponent(fails[p.dataIndex][0])}`)} option={(t) => {
@@ -120,5 +104,54 @@ export default function Overview() {
         </Card>
       </div>
     </div>
+  );
+}
+
+
+/** spec v4 overview fix: real workflow runs and the mock simulator are separate series, never one connected line;
+ *  inside a series each dataset is its own line, so runs on different datasets are never joined either. */
+function TrendCard({ data, onOpen }: { data: any; onOpen: (runId: string) => void }) {
+  const tr = useT();
+  const wf: any[] = data.workflow_trend ?? [];
+  const mock: any[] = data.mock_trend ?? (data.workflow_trend ? [] : data.trend ?? []);
+  const [pick, setPick] = useState<"workflow" | "mock" | null>(null);
+  const kind = pick ?? (wf.length ? "workflow" : "mock");
+  const pts = kind === "workflow" ? wf : mock;
+  const sets: string[] = [...new Set(pts.map((p) => p.dataset || ""))];
+  const label = kind === "workflow" ? tr("Real Workflow: live and imported runs (real LLM, mocked media)") : tr("Mock Demo: deterministic simulator, never evidence about the real agent");
+  return (
+    <Card title={tr("Agent version trend")} className="xl:col-span-2"
+      sub={<span className="flex flex-wrap items-center gap-2"><span>{tr("Benchmark success rate (solid) and average quality (dashed), in release order")}</span>
+        <span className="pill" data-testid="trend-active" style={kind === "workflow" ? { color: "var(--good)", background: "var(--good-soft)" } : { color: "var(--ink-2)", background: "var(--panel-2)" }}>{label}</span></span>}
+      right={<div className="flex gap-1" data-testid="trend-switch">
+        {(["workflow", "mock"] as const).map((k) => (
+          <button key={k} className={`btn btn-sm ${kind === k ? "btn-primary" : ""}`} onClick={() => setPick(k)}>
+            {tr(k === "workflow" ? "Real Workflow" : "Mock Demo")} <span className="faint num">{(k === "workflow" ? wf : mock).length}</span></button>
+        ))}
+      </div>}>
+      {pts.length ? (
+        <Chart height={250} onClick={(p) => p.data?.run_id && onOpen(p.data.run_id)} option={(t) => {
+          const b = base(t);
+          const colors = [t.s1, t.s2, t.s3, t.s7, t.s4 ?? t.s1, t.s5 ?? t.s2];
+          const series = sets.flatMap((ds, i) => {
+            const c = colors[i % colors.length];
+            const line = (key: string, dashed: boolean) => ({
+              name: `${ds || tr("dataset")} · ${tr(dashed ? "quality" : "success")}`, type: "line", connectNulls: false, symbolSize: dashed ? 6 : 9,
+              data: pts.map((p) => (p.dataset === ds ? { value: p[key], run_id: p.run_id } : null)),
+              lineStyle: { width: 2, color: c, type: dashed ? "dashed" : "solid" }, itemStyle: { color: c },
+              ...(dashed ? {} : { label: { show: true, formatter: (q: any) => pct(q.value, 0), color: t["ink-2"], fontSize: 11, position: "bottom" } }),
+            });
+            return [line("success_rate", false), line("avg_quality", true)];
+          });
+          return {
+            ...b, legend: { ...b.legend, type: "scroll" },
+            tooltip: { ...b.tooltip, trigger: "axis", valueFormatter: (v: number) => pct(v) },
+            xAxis: { type: "category", data: pts.map((p) => p.label), ...b.axis },
+            yAxis: { type: "value", min: 0, max: 1, ...b.axis, axisLabel: { ...b.axis.axisLabel, formatter: (v: number) => `${v * 100}%` } },
+            series,
+          };
+        }} />
+      ) : <div className="faint text-[13px] py-16 text-center">{tr(kind === "workflow" ? "No real workflow benchmark yet: import a report or run WF-LIVE." : "Run a benchmark to see the trend.")}</div>}
+    </Card>
   );
 }

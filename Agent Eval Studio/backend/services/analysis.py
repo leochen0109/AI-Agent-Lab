@@ -9,8 +9,7 @@ from sqlalchemy.orm import Session
 from ..core import config
 from ..core.ids import new_id
 from ..evaluation.scoring import FAILURE_TAXONOMY
-from ..models import (AgentVersion, Annotation, BenchmarkRun, DatasetVersion, Execution, HumanReview,
-                      ImprovementRecord, ReviewItem, Task)
+from ..models import (AgentVersion, Annotation, BenchmarkRun, Dataset, DatasetVersion, Execution, HumanReview, ImprovementRecord, ReviewItem, Task)
 from . import annotation, llm, visibility
 
 WF_STAGE_NAMES = {"Intake", "Script", "Anchors", "Storyboard", "Prompts", "Tool Calls", "Edit Consistency", "Assembly"}
@@ -52,10 +51,16 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
     runs = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
             if not domain_id or (r.domain_id or "video_agent") == domain_id]
     avs = {a.id: a for a in s.scalars(select(AgentVersion))}
+    dvs = {v.id: v for v in s.scalars(select(DatasetVersion).where(DatasetVersion.id.in_({r.dataset_version_id for r in runs})))} if runs else {}
+    names = {d.id: d.name for d in s.scalars(select(Dataset))}
     trend = []
     for r in runs:
+        dv = dvs.get(r.dataset_version_id)
         trend.append({"run_id": r.id, "label": avs[r.agent_version_id].label, "name": r.name, "created_at": r.created_at,
-                      "success_rate": r.metrics.get("success_rate"), "avg_quality": r.metrics.get("avg_quality")})
+                      "success_rate": r.metrics.get("success_rate"), "avg_quality": r.metrics.get("avg_quality"),
+                      "series": trend_series(avs[r.agent_version_id], r),
+                      "dataset": f"{names.get(dv.dataset_id, '?')} v{dv.version}" if dv else "",
+                      "dataset_version_id": r.dataset_version_id})
     cats: dict = {}
     task_q = select(Task).where(Task.domain_id == domain_id) if domain_id else select(Task)
     for t in s.scalars(task_q):
@@ -80,7 +85,10 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
             "active_dataset_versions": s.scalar(select(func.count()).select_from(DatasetVersion).where(DatasetVersion.status.in_(["published", "frozen"]))),
             "latest_benchmark": trend[-1] if trend else None,
         },
-        "trend": trend,
+        "trend": trend,                                    # every run, as before (backward compatible)
+        # spec v4 overview fix: simulator runs and real workflow runs are never drawn on one line
+        "workflow_trend": [p for p in trend if p["series"] == "workflow"],
+        "mock_trend": [p for p in trend if p["series"] == "mock"],
         "categories": cats,
         "failures": fails,
         "recent": recent,
@@ -91,6 +99,15 @@ def overview(s: Session, domain_id: str | None = None) -> dict:
         "first_failing_stage": {k: v for k, v in fails.items() if k in stage_names()},
         "domain_id": domain_id,
     }
+
+
+def trend_series(av: AgentVersion, run: BenchmarkRun) -> str:
+    """"mock": the deterministic simulator (demo and tests only). "workflow": real-LLM workflow runs, live (WF-LIVE) or
+    imported from the agent's own reports. "film": the legacy full-media REAL film runs, which belong to neither line."""
+    if av.kind == "mock":
+        return "mock"
+    from ..core.versions import WORKFLOW_RUBRIC
+    return "workflow" if run.rubric_version == WORKFLOW_RUBRIC or (av.profile or {}).get("eval_mode") == "workflow" else "film"
 
 
 def same_agent(label: str, wanted: str) -> bool:

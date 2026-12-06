@@ -201,6 +201,63 @@ def _record(s: Session, run_id: str, smp: DatasetSample, task: Task, exe) -> Non
                            latency_s=exe.latency_s, cost_usd=exe.est_cost_usd, retry_count=exe.retry_count))
 
 
+# keys the runner or importer adds to metrics that metrics() itself does not compute: kept on a refresh
+EXTRA_METRIC_KEYS = ("error", "skipped_tasks", "not_in_report")
+
+
+def refresh_for_execution(s: Session, execution_id: str) -> dict:
+    """An execution got a new annotation after its benchmark finished (text judge, repeat scoring): bring every finished
+    run that scored it up to date, so its results, metrics and stage metrics match what the execution now says.
+
+    Only annotations made with the run's own judge and scoring versions may stand in for the old one (the same rule as
+    the cache in _record); a run pinned to other versions keeps its snapshot. A human review still wins over the AI, and
+    runs still in progress are left to their runner.
+    Returns {"refreshed": [run ids whose results changed], "skipped": [{"run_id", "reason"}]}."""
+    changed, skipped = [], []
+    rows = list(s.scalars(select(EvaluationResult).where(EvaluationResult.execution_id == execution_id)))
+    for er in rows:
+        run = s.get(BenchmarkRun, er.benchmark_run_id)
+        if not run or run.status not in ("done", "cancelled", "failed"):
+            if run:
+                skipped.append({"run_id": run.id, "reason": "still running"})
+            continue
+        smp = s.scalar(select(DatasetSample).where(DatasetSample.version_id == run.dataset_version_id,
+                                                   DatasetSample.task_id == er.task_id))
+        ann = next((a for a in reversed(annotation.annotations(s, execution_id))
+                    if a.judge_version == run.judge_version and a.scoring_version == run.scoring_version
+                    and (smp is None or smp.rubric_id is None or a.rubric_id == smp.rubric_id)), None)
+        if ann is None:
+            skipped.append({"run_id": run.id, "reason": f"the run is pinned to judge {run.judge_version}; the new annotation "
+                                                       "uses another version, so it would not be comparable (re-run the benchmark)"})
+            continue
+        fin = annotation.final_verdict(s, execution_id) or {}
+        if fin.get("source") != "human_review":
+            fin = {"success": ann.success, "weighted_score": ann.weighted_score, "failure_category": ann.failure_category}
+        new = (bool(fin["success"]), float(fin["weighted_score"]), bool(ann.hard_pass), fin.get("failure_category") or "")
+        if new == (er.success, er.weighted_score, er.hard_pass, er.failure_category):
+            continue
+        er.success, er.weighted_score, er.hard_pass, er.failure_category = new
+        changed.append(run.id)
+    s.flush()
+    for rid in dict.fromkeys(changed):
+        run = s.get(BenchmarkRun, rid)
+        old = run.metrics or {}
+        m = metrics(s, rid)
+        m.update({k: old[k] for k in EXTRA_METRIC_KEYS if k in old})
+        run.metrics = m
+        stamp_v3(s, run)
+    # runs that use this run as their baseline compare against it: their regression figures move too
+    for rid in list(dict.fromkeys(changed)):
+        for child in s.scalars(select(BenchmarkRun).where(BenchmarkRun.baseline_run_id == rid,
+                                                         BenchmarkRun.status.in_(["done", "cancelled", "failed"]))):
+            old = child.metrics or {}
+            m = metrics(s, child.id)
+            m.update({k: old[k] for k in EXTRA_METRIC_KEYS if k in old})
+            child.metrics = m
+    s.flush()
+    return {"refreshed": list(dict.fromkeys(changed)), "skipped": skipped}
+
+
 def start(run_id: str, background: bool = True) -> None:
     if background:
         ACTIVE.add(run_id)

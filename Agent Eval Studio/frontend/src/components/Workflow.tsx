@@ -99,7 +99,13 @@ export function WorkflowPanel({ executionId }: { executionId: string }) {
   if (!v) return <Loading />;
   async function runJudge() {
     if (!confirm(tr("This calls the paid text judge once for this run. Continue?"))) return;
-    try { await api(`/executions/${executionId}/text-judge`, { body: { confirm_paid: true } }); setMsg(tr("Text judge finished.")); reload(); }
+    try {
+      const r = await api(`/executions/${executionId}/text-judge`, { body: { confirm_paid: true } });
+      const n = r.refreshed_runs?.length || 0, k = r.skipped_runs?.length || 0;
+      setMsg(tr("Text judge finished.") + (n ? " " + tr("{n} benchmark run(s) updated.", { n }) : "")
+        + (k ? " " + tr("{n} run(s) pinned to another judge version were left unchanged.", { n: k }) : ""));
+      reload();
+    }
     catch (e: any) { setMsg(e.message); }
   }
   const sem = v.stages.find((s: any) => s.stage === "semantic");

@@ -10,7 +10,7 @@
 | Item | Current Verified State |
 |---|---|
 | **Git Repository** | Single monorepo `AI-Agent-Lab` (`https://github.com/leochen0109/AI-Agent-Lab.git`) rooted at `AI Agent Lab/`, branch `main` tracking `origin/main` |
-| **Release Tag** | `v4.0.1` (Unified V4 Integrated Release + Text Judge P0 fix & full `WF·v4_release` text-judged benchmark) |
+| **Release Tag** | `v4.0.2` (Overview Real Workflow vs Mock Demo trend split, auto-refresh benchmark metrics after Text Judge, README Mermaid fix, I4 independent edit evaluation live proof) |
 | **Directory Topology** | Parallel sibling folders under `AI Agent Lab/`: `Video agent/`, `Agent Eval Studio/`, and `Shared/`, all tracked by the one monorepo. |
 | **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded as the working repo by the monorepo. Agent Eval Studio V3 work is **uncommitted** in the working tree. `LDPS_VIDEO_AGENT_DIR` now defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
 
@@ -46,7 +46,7 @@
 | **V2.1 Automated Tests (Offline)** | **Passing** | Per `docs/v21_evidence.md`: 118 tests passing in CI/cloud (incl. Playwright E2E); 106 local unit/integration tests passing offline. |
 | **V2.1 Offline Pre-Check (9 Imported Reports)** | **Completed ($0 Cost)** | All 9 `reports/V4/eval_*.json` imported on temp DB (`LDPS_OFFLINE=1`) and re-checked by `wf-rules-v1`; `v4_release` 30 spot-review shots matched 30/30. |
 | **V3/V4 Real-Use Evidence (`docs/v3_evidence.md`)** | **Live I1–I3 Interop + 5× Stability + Full `WF·v4_release` Text Judge (`72.2%`) Verified** | 2026-12-06: Live `WF-LIVE` run (`exe_2612063fadfb23`) verified I1 (`stage_logs_provided: true`, 1 storyboard self-repair), I2 (`media_mode: "mock"` under global `real`, $0 media), I3 (`12 calls, 26711 in / 5677 out`). Fixed P0 `text_judge.py` string-field bug (`text:qwen-max:pdcadd09c`); re-judging the 7 pending `WF·v4_release` requests passed 5/7, lifting `WF·v4_release` from `44.4%` (`needs_review: 7`) to **`72.2% (13/18)`** (`avg_quality: 92.6%`, `needs_review: 0`). |
-| **V4.0.0 Unified Release (R1–R3)** | **Implemented & Verified (145 offline + 13 E2E = 158 passed)** | 2026-12-06: R1 (`WF-LIVE` `runnable`/`selectable` support `supports_project_media_mode`), R2 (`video_release_v1.json` 54 distinct requirements, deterministic fixed IDs -> 12/54 = 22% hidden, 0 leaks, freeze-gated), R3 (`/api/meta` reports `4.0.0`, 2 PostgreSQL migration portability fixes + indexes, `.dockerignore`, rebuilt `web/`). Details: `Agent Eval Studio/docs/V4_Implementation_Notes.md`. |
+| **V4.0.2 Unified Release** | **Implemented & Verified (154 offline + 13 E2E = 167 passed)** | 2026-12-06: Separated `workflow_trend` vs `mock_trend` on Overview (per-dataset lines, never connecting mock & real); auto-refresh finished `BenchmarkRun` metrics on `text-judge` (version-safe); live proof of I4 independent edit snapshot evaluation (`eval_v4_final_polish.json`, catching 3 additional edit consistency defects missed by Agent self-checks). |
 
 ---
 
