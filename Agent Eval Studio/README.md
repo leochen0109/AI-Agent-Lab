@@ -8,7 +8,7 @@ result against a weighted rubric, route uncertain cases to human review, and com
 benchmark so you know whether a change actually helped, what broke, and what to fix next.
 
 Specification: [`docs/V3_Spec.md`](docs/V3_Spec.md) (standalone V3.0 specification), consolidating previous delta specifications
-[`docs/LDPS_Spec_v2.1.md`](docs/LDPS_Spec_v2.1.md), [`docs/LDPS_Spec_v2.0.md`](docs/LDPS_Spec_v2.0.md), and [`docs/LDPS_Spec_v1.1.md`](docs/LDPS_Spec_v1.1.md).
+[`docs/V2.1_Spec.md`](docs/V2.1_Spec.md), [`docs/V2.0_Spec.md`](docs/V2.0_Spec.md), and [`docs/V1.1_Spec.md`](docs/V1.1_Spec.md).
 The v2.1 code is implemented and tested (see "Workflow evaluation" below); its decisions in §8 are not confirmed yet.
 The v2 code (defects F1 to F7, items U1 to U11, design decisions §4) is implemented and covered by automated tests.
 The real-use evidence in §6.2 (V1 to V6) is a separate matter: see [`docs/v2_evidence.md`](docs/v2_evidence.md) and, for v2.1,

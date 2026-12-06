@@ -9,7 +9,7 @@
 - **Project:** Agent Eval Studio / LLM Data Processing Solution (LDPS), FastAPI + Next.js 16 static export on `http://127.0.0.1:8790`.
 - **Positioning:** A **general-purpose LLM Data Processing and Agent Evaluation Platform** designed to evaluate multiple Agent classes (**Video Generation Agents**, **Coding Agents**, **Customer Service Agents**, **Data Analysis Agents**) via pluggable **Domain Packs**.
 - **First Demonstration Scenario:** Video Generation Agent (Wanjing Agent V4 workflow evaluation).
-- **Single Source of Truth Specification:** `docs/V3_Spec.md` (standalone V3.0 spec reconciling historical delta specs `docs/LDPS_Spec_v1.1.md`, `docs/LDPS_Spec_v2.0.md`, and `docs/LDPS_Spec_v2.1.md`).
+- **Single Source of Truth Specification:** `docs/V3_Spec.md` (standalone V3.0 spec reconciling historical delta specs `docs/V1.1_Spec.md`, `docs/V2.0_Spec.md`, and `docs/V2.1_Spec.md`).
 
 ---
 

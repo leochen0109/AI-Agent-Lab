@@ -7,7 +7,7 @@
 并在冻结的基准数据集上对比版本，从而回答三个问题：改动是否真的有效、哪里变差了、下一步该修什么。
 
 规格说明：[`docs/V3_Spec.md`](docs/V3_Spec.md)（独立完整的 V3.0 规格），整合了此前保存在 `docs/` 中的历史增量规格
-[`docs/LDPS_Spec_v2.1.md`](docs/LDPS_Spec_v2.1.md)、[`docs/LDPS_Spec_v2.0.md`](docs/LDPS_Spec_v2.0.md) 与 [`docs/LDPS_Spec_v1.1.md`](docs/LDPS_Spec_v1.1.md)。v2.1 代码已实现并有测试（见下文"工作流评测"），§8 的决定尚待确认。
+[`docs/V2.1_Spec.md`](docs/V2.1_Spec.md)、[`docs/V2.0_Spec.md`](docs/V2.0_Spec.md) 与 [`docs/V1.1_Spec.md`](docs/V1.1_Spec.md)。v2.1 代码已实现并有测试（见下文"工作流评测"），§8 的决定尚待确认。
 v2 的代码（缺陷 F1 至 F7、功能项 U1 至 U11、§4 设计决定）已实现并有自动化测试覆盖。
 §6.2 要求的真实使用证据（V1 至 V6）另算：已检查和尚未完成的内容见 [`docs/v2_evidence.md`](docs/v2_evidence.md)。
 

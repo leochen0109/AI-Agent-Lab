@@ -7,11 +7,11 @@
 | **Version** | 3.0 (Standalone Single Source of Truth) |
 | **Date** | 2026-12-06 |
 | **Status** | Draft for Review |
-| **Baseline** | Agent Eval Studio V2.1 (`LDPS_Spec_v1.1.md`, `LDPS_Spec_v2.0.md`, `LDPS_Spec_v2.1.md`, implemented codebase) |
+| **Baseline** | Agent Eval Studio V2.1 (`V1.1_Spec.md`, `V2.0_Spec.md`, `V2.1_Spec.md`, implemented codebase) |
 | **Primary Demonstration Scenario** | Video Generation Agent (Wanjing Agent V4 Workflow Evaluation) |
 | **Scope of This Document** | Product, architectural, data, evaluation, UX, governance, and delivery specification for V3 |
 
-> **Governance Note:** This document reconciles and supersedes the incremental delta specifications (`LDPS_Spec_v1.1.md`, `LDPS_Spec_v2.0.md`, `LDPS_Spec_v2.1.md`) as a single, coherent, standalone specification for V3 development. Previous specification files are preserved unchanged for historical reference.
+> **Governance Note:** This document reconciles and supersedes the incremental delta specifications (`V1.1_Spec.md`, `V2.0_Spec.md`, `V2.1_Spec.md`) as a single, coherent, standalone specification for V3 development. Previous specification files are preserved unchanged for historical reference.
 
 ---
 
@@ -731,7 +731,7 @@ Automated tests do not replace real-world validation. Before declaring V3 produc
 
 ## 17. Appendix B: Major Changes from Previous Specifications
 
-1. **Single Coherent Specification:** Consolidates `LDPS_Spec_v1.1.md`, `LDPS_Spec_v2.0.md`, and `LDPS_Spec_v2.1.md` into one standalone V3 source of truth without requiring readers to reconcile three delta documents.
+1. **Single Coherent Specification:** Consolidates `V1.1_Spec.md`, `V2.0_Spec.md`, and `V2.1_Spec.md` into one standalone V3 source of truth without requiring readers to reconcile three delta documents.
 2. **General-Purpose Platform Positioning:** Elevates LDPS from a Video-Agent-first tool with theoretical extensibility into a general-purpose **LLM Data Processing & Agent Evaluation Platform** powered by pluggable **Domain Packs** (Video, Coding, Customer Service, Data Analysis Agents), with Video Agent explicitly positioned as the first demonstration scenario.
 3. **Strict Video Agent Evaluation Boundary:** Codifies throughout every layer—rubrics, rules, text judge, metrics, failure attribution, UI labels, and benchmarks—that LDPS evaluates **Agent workflow quality** (intake, decomposition, script, anchors, storyboard, prompts, tool selection/parameters, error/edit handling, handoff) and **excludes underlying video model visual/aesthetic quality**. Generated videos are strictly demonstration artifacts / execution evidence, never scoring inputs.
 4. **Explicit Provenance & Cost Governance:** Formalizes four distinct execution sources (`live_workflow`, `live_full`, `mock`, `imported_report`), enforces zero-surprise paid API authorization, replaces video-second cost heuristics with token/call-based accounting (`unknown` fallback), and guarantees a full offline guided executive demo.

@@ -35,7 +35,7 @@
 ## 3. Agent Eval Studio (LDPS) — V2.1 & V3 Status
 
 - **Active Spec (Next Phase):** `Agent Eval Studio/docs/V3_Spec.md` (Draft V3.0 standalone spec).
-- **Historical Specs (Preserved):** `Agent Eval Studio/docs/LDPS_Spec_v1.1.md`, `LDPS_Spec_v2.0.md`, `LDPS_Spec_v2.1.md`.
+- **Historical Specs (Preserved):** `Agent Eval Studio/docs/V1.1_Spec.md`, `V2.0_Spec.md`, `V2.1_Spec.md`.
 - **Evidence Log:** `Agent Eval Studio/docs/v21_evidence.md`.
 
 | Track / Item | Verified Status | Evidence / Notes |
