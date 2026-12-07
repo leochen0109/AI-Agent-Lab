@@ -23,9 +23,17 @@ ACTIVE: set[str] = set()
 CANCEL: set[str] = set()
 
 
-def samples_of(s: Session, dataset_version_id: str, splits: list[str] | None = None) -> list[DatasetSample]:
-    return list(s.scalars(select(DatasetSample).where(DatasetSample.version_id == dataset_version_id,
+# run-level settings that steer the benchmark itself and are never passed to the agent or folded into the cache key
+RUN_ONLY_KEYS = ("pinned", "task_ids")
+
+
+def samples_of(s: Session, dataset_version_id: str, splits: list[str] | None = None,
+               task_ids: list[str] | None = None) -> list[DatasetSample]:
+    """The samples a run covers. task_ids (optional) narrows it to a verification subset of the same dataset version,
+    so the subset stays comparable task by task with a full run on that version."""
+    rows = list(s.scalars(select(DatasetSample).where(DatasetSample.version_id == dataset_version_id,
                                                       DatasetSample.split.in_(splits or ["dev", "val", "hidden"]))))
+    return [x for x in rows if x.task_id in set(task_ids)] if task_ids else rows
 
 
 def is_workflow_dataset(s: Session, dataset_version_id: str) -> bool:
@@ -38,7 +46,7 @@ def estimate(s: Session, dataset_version_id: str, av: AgentVersion, splits: list
              run_config: dict | None = None) -> dict:
     """What a real benchmark is likely to cost: only samples without a reusable execution cost anything."""
     new, seconds = 0, 0.0
-    samples = samples_of(s, dataset_version_id, splits)
+    samples = samples_of(s, dataset_version_id, splits, (run_config or {}).get("task_ids"))
     if execution.is_workflow_agent(av):
         new = sum(1 for smp in samples if not execution.cached(s, av, s.get(Task, smp.task_id), run_config))
         return {"samples": len(samples), "new_executions": new, "video_seconds": 0, "total_usd": None,
@@ -154,7 +162,7 @@ def _execute_run(run_id: str) -> None:
         if run.status != "pending":
             return
         run.status, run.started_at = "running", run.started_at or time.time()
-        samples = samples_of(s, run.dataset_version_id, run.splits)
+        samples = samples_of(s, run.dataset_version_id, run.splits, (run.config or {}).get("task_ids"))
         # spec v5.2 E52-2: a resumed run only does the samples that have no result yet (no duplicate results)
         have = set(s.scalars(select(EvaluationResult.task_id).where(EvaluationResult.benchmark_run_id == run_id)))
         total, todo = len(samples), [x for x in samples if x.task_id not in have]
@@ -174,7 +182,7 @@ def _execute_run(run_id: str) -> None:
                 with session() as s:
                     task = s.get(Task, smp.task_id)
                     av = s.get(AgentVersion, run.agent_version_id)
-                    exe = execution.execute(s, task, av, context="benchmark", cfg={k: v for k, v in (run.config or {}).items() if k != "pinned"}, reuse_cache=True,
+                    exe = execution.execute(s, task, av, context="benchmark", cfg={k: v for k, v in (run.config or {}).items() if k not in RUN_ONLY_KEYS}, reuse_cache=True,
                                             should_cancel=cancelled)
                     if (exe.error or {}).get("type") == "version_changed":
                         raise VersionChanged(exe.error["message"])
@@ -299,7 +307,7 @@ def resume(s: Session, run_id: str) -> dict:
         raise LookupError("unknown run")
     if run.status not in ("cancelled", "failed") or run_id in ACTIVE:
         raise ValueError(f"only a cancelled or failed run can be resumed (this run is {run.status})")
-    total = len(samples_of(s, run.dataset_version_id, run.splits))
+    total = len(samples_of(s, run.dataset_version_id, run.splits, (run.config or {}).get("task_ids")))
     done = len(set(s.scalars(select(EvaluationResult.task_id).where(EvaluationResult.benchmark_run_id == run_id))))
     m = dict(run.metrics or {})
     m.pop("error", None)

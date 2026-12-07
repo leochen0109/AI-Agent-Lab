@@ -33,7 +33,7 @@ export default function Overview() {
           </select>
           <Link className="btn" href="/benchmarks/">{tr("Compare versions")}</Link><Link className="btn btn-primary" href="/playground/">{tr("▶ Run live evaluation")}</Link></>} />
       {data.by_execution_source && Object.keys(data.by_execution_source).length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 mb-3 text-[12.5px]" data-testid="source-mix">
+        <div className="flex flex-wrap items-center gap-2 mb-3 text-[12.5px]" data-testid="source-mix" data-demo-target="source-mix">
           <span className="faint">{tr("Scored executions by source")}:</span>
           {Object.entries<number>(data.by_execution_source).map(([s, n]) => <span key={s} className="inline-flex items-center gap-1"><Source s={s} /><span className="num">{n}</span></span>)}
           <span className="faint">· {tr("MOCK runs are demo and test data, never evidence about the real agent.")}</span>
@@ -138,7 +138,7 @@ function TrendCard({ data, milestones, onOpen }: { data: any; milestones: boolea
   const activePts: any[] = active?.pts ?? [];
   const label = kind === "workflow" ? tr("Real Workflow: live and imported runs (real LLM, mocked media)") : tr("Mock Demo: deterministic simulator, never evidence about the real agent");
   return (
-    <Card title={tr("Agent version trend")} className="xl:col-span-2" attrs={data.workflow_impact ? undefined : { "data-demo-target": "1" }}
+    <Card title={tr("Agent version trend")} className="xl:col-span-2" attrs={{ "data-demo-target": "trend-card" }}
       sub={<span className="flex flex-wrap items-center gap-2"><span>{tr("Benchmark success rate (solid) and average quality (dashed), in release order")}</span>
         <span className="pill" data-testid="trend-active" style={kind === "workflow" ? { color: "var(--good)", background: "var(--good-soft)" } : { color: "var(--ink-2)", background: "var(--panel-2)" }}>{label}</span></span>}
       right={<div className="flex flex-wrap gap-2 justify-end">
@@ -278,7 +278,7 @@ function ImpactStrip({ w, onOpen }: { w: any; onOpen: (runId: string) => void })
     </div>
   );
   return (
-    <div className="card impact-hero mb-3 flex flex-wrap items-stretch" data-testid="impact-strip" data-demo-target="1">
+    <div className="card impact-hero mb-3 flex flex-wrap items-stretch" data-testid="impact-strip" data-demo-target="impact-strip">
       <div className="pl-6 pr-4 py-3 min-w-[220px]">
         <div className="text-[11px] uppercase tracking-[.06em] font-semibold" style={{ color: "var(--accent)" }}>{tr("Workflow impact")}</div>
         <div className="text-[12.5px] flex items-center gap-1.5 mt-1">

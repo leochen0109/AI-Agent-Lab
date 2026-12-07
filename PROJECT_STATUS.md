@@ -89,3 +89,4 @@
 3. **Product Architect & Independent QA (Gemini):**
    - Independently review V5.3 (closed loop, model selection, half-batch recovery) and author the V5.4 Spec.
 - 2026-12-07: Studio models upgraded (SUT/improver qwen4-max, judge/VLM qwen3.8-max, grouped catalog + probe, same-model thinking retry) and /improvements redesigned (Auto-Improve / Records tabs); Studio offline pytest 205 + E2E 22.
+- 2026-12-07: Studio real-data first: Stage 8 closed loop on the real 54-task WF-LIVE run (imp_2612072e03dea0, $0), hidden review prepared, snapshot ldps_v53_realdata.db.gz; UI lists open on real runs (mock behind a toggle); Guided Demo rewritten as an 11-step real-data walkthrough (GET /api/demo/evidence, cue spotlight + auto-scroll, EN/ZH); benchmark task_ids subsets + scripts/verify_wf_live_subset.py (paid, awaiting Leo's local run); Studio offline 213 + E2E 29.

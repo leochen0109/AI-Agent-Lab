@@ -117,7 +117,7 @@ def task_payload(s: Session, task: Task) -> dict:
 
 
 def config_hash(cfg: dict) -> str:
-    return sha(json.dumps({k: v for k, v in sorted(cfg.items()) if k not in ("timeout_s", "text_judge")}, sort_keys=True))[:16]
+    return sha(json.dumps({k: v for k, v in sorted(cfg.items()) if k not in ("timeout_s", "text_judge", "task_ids")}, sort_keys=True))[:16]
 
 
 def tool_call(s: Session, exe: Execution, seq: int, tc: dict, domain_id: str | None = None) -> ToolCall:

@@ -19,19 +19,27 @@ export default function Reviews() {
   const id = q.get("id");
   const [status, setStatus] = useState<"open" | "done">("open");
   const queue = useApi<any[]>(`/reviews?status=${status}`, 8000);
+  // real-data first: real agent runs lead the queue; mock simulator items are listed only when asked for (?src=all)
+  const hasReal = !!queue.data?.some((r) => r.mode === "real");
+  const src = q.get("src") || (hasReal ? "real" : "all");
+  const items = (queue.data || []).filter((r) => src === "all" || r.mode === "real")
+    .sort((a, b) => Number(b.mode === "real") - Number(a.mode === "real"));
   useEffect(() => {
-    if (q.ready && !id && queue.data?.length) setQuery({ id: queue.data[0].execution_id }, true);
-  }, [id, queue.data, q.ready]);
+    if (q.ready && !id && items.length) setQuery({ id: items[0].execution_id }, true);
+  }, [id, queue.data, q.ready, src]); // eslint-disable-line
 
   return (
     <div className="fade-in">
       <PageHead title={tr("Human QA & Review")} sub={tr("Human review of routed executions, stage by stage. Confirm or correct the AI verdicts; the human verdict becomes the final result (VERIFIED).")} />
       <Calibration />
       <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 items-start">
-        <Card pad={false} title={<Tabs value={status} onChange={setStatus} items={[["open", status === "open" && queue.data ? tr("Queue · {n}", { n: queue.data.length }) : tr("Queue")], ["done", "Reviewed"]]} />}>
+        <Card pad={false} attrs={{ "data-demo-target": "review-queue" }} title={<Tabs value={status} onChange={setStatus} items={[["open", status === "open" && queue.data ? tr("Queue · {n}", { n: items.length }) : tr("Queue")], ["done", "Reviewed"]]} />}
+          right={hasReal ? <select className="select w-auto text-[12px]" value={src} data-testid="reviews-source" aria-label={tr("Source")}
+            onChange={(e) => setQuery({ src: e.target.value === "real" ? null : e.target.value }, true)}>
+            <option value="real">{tr("Real only")}</option><option value="all">{tr("Mock + real")}</option></select> : undefined}>
           <div className="max-h-[calc(100vh-200px)] overflow-auto scroll-thin py-1 mt-2">
-            {!queue.data ? <Loading /> : !queue.data.length ? <Empty>{tr(status === "open" ? "Queue is empty. 🎉" : "Nothing reviewed yet.")}</Empty> :
-              queue.data.map((r) => (
+            {!queue.data ? <Loading /> : !items.length ? <Empty>{tr(status === "open" ? "Queue is empty. 🎉" : "Nothing reviewed yet.")}</Empty> :
+              items.map((r) => (
                 <button key={r.id} onClick={() => setQuery({ id: r.execution_id })} className="w-full text-left px-4 py-2.5 border-b hair hover:bg-[var(--panel-2)]"
                   style={r.execution_id === id ? { background: "var(--accent-soft)" } : undefined}>
                   <div className="flex items-center gap-2 text-[12.5px]">
@@ -137,7 +145,7 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
           </div>
         </Card>
         {stageFirst && (
-          <Card title={tr("Stage verdicts")} sub={tr("Pass or fail a whole workflow stage. The first failing stage becomes the failure category; the AI record is kept.")}>
+          <Card attrs={{ "data-demo-target": "stage-review" }} title={tr("Stage verdicts")} sub={tr("Pass or fail a whole workflow stage. The first failing stage becomes the failure category; the AI record is kept.")}>
             <div className="space-y-2" data-testid="stage-review">
               {stageRows.map((s: any) => {
                 const ov = stageOv[s.id];
@@ -252,7 +260,7 @@ function Calibration() {
     </div>
   );
   return (
-    <div className="card impact-hero mb-3 flex flex-wrap items-stretch" data-testid="calibration-card">
+    <div className="card impact-hero mb-3 flex flex-wrap items-stretch" data-testid="calibration-card" data-demo-target="calibration">
       <div className="pl-6 pr-4 py-2.5 min-w-[220px]">
         <div className="text-[11px] uppercase tracking-[.06em] font-semibold" style={{ color: "var(--accent)" }}>{tr("Judge calibration")}</div>
         <div className="text-[12px] muted mt-0.5">{tr("AI verdict vs the human reference, real runs only")}</div>

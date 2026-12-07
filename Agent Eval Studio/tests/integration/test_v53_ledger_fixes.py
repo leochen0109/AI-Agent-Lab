@@ -74,3 +74,36 @@ def test_obs02_the_catalog_route_takes_a_role(client):
     r = client.get("/api/models/catalog", params={"role": "text_judge_model"}).json()
     assert r["role"] == "text_judge_model" and "vision" not in [g["tier"] for g in r["groups"]]
     assert client.get("/api/models/catalog", params={"role": "x"}).status_code == 400
+
+
+def test_verification_subset_run_is_comparable_task_by_task(client):
+    """2026-12-07: a benchmark can cover a task subset of one dataset version (the 8-task WF-LIVE verification);
+    verify() then reports success on the shared tasks, never 54 tasks against 8."""
+    from backend.services import benchmark
+    from tests.integration.test_v53_closed_loop import _release_baseline, _split_tasks
+    rid, vid = _release_baseline("av_v1")
+    sp = _split_tasks(vid)
+    pick = sorted(sp["dev"])[:5] + sorted(sp["val"])[:3]
+    bad = client.post("/api/benchmarks", json={"agent": "mock-video-agent@2.0", "dataset_version_id": vid, "splits": ["dev", "val"],
+                                                "task_ids": pick + ["task_nope"]})
+    assert bad.status_code == 400 and "task_nope" in bad.text
+    hidden = sorted(sp["hidden"])[:1]
+    assert client.post("/api/benchmarks", json={"agent": "mock-video-agent@2.0", "dataset_version_id": vid, "splits": ["dev", "val"],
+                                                "task_ids": hidden}).status_code == 400          # hidden is outside dev + val
+    r = client.post("/api/benchmarks", json={"agent": "mock-video-agent@2.0", "dataset_version_id": vid, "splits": ["dev", "val"],
+                                              "task_ids": pick, "baseline_run_id": rid, "name": "subset"})
+    assert r.status_code == 200, r.text
+    sub = r.json()["id"]
+    benchmark.start(sub, background=False)
+    run = client.get(f"/api/benchmarks/{sub}").json()
+    assert run["status"] == "done" and {x["task_id"] for x in run["results"]} == set(pick)
+    assert run["config"]["task_ids"] == pick
+    with session() as s:
+        from backend.models import EvaluationResult, Execution
+        from sqlalchemy import select
+        for er in s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id == sub)):
+            assert "task_ids" not in (s.get(Execution, er.execution_id).config or {})   # never sent to the agent
+    rec = client.post("/api/improvements", json={"title": "subset verify", "before_run_id": rid}).json()
+    out = client.patch(f"/api/improvements/{rec['id']}", json={"after_run_id": sub, "decided_by": "t"}).json()["outcome"]
+    same = out["same_tasks"]
+    assert same["tasks"] == 8 and same["subset"] is True and same["success_after"] is not None

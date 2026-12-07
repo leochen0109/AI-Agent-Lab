@@ -14,7 +14,9 @@ export default function Failures() {
   const domain = q.get("domain") || "video_agent";
   const doms = useApi<any[]>("/domains");
   const router = useRouter();
-  const { data: d, error } = useApi<any>(q.ready ? `/failures?group_by=stage_rule&domain_id=${domain}${agent ? `&agent=${agent}` : ""}` : null);
+  // real-data first: without ?mode only real agent runs are analysed; "all" adds the mock simulator
+  const mode = q.get("mode") || "real";
+  const { data: d, error } = useApi<any>(q.ready ? `/failures?group_by=stage_rule&domain_id=${domain}${agent ? `&agent=${agent}` : ""}${mode !== "all" ? `&mode=${mode}` : ""}` : null);
   const [cat, setCat] = useState<string>();
   if (error) return <ErrorBox error={error} />;
   if (!d) return <Loading />;
@@ -31,12 +33,15 @@ export default function Failures() {
           <select className="select w-auto" data-testid="failures-domain" value={domain} onChange={(e) => setQuery({ domain: e.target.value, agent: null }, true)}>
             {(doms.data || []).map((x) => <option key={x.id} value={x.id}>{tr(x.name)}</option>)}
           </select>
+          <select className="select w-auto" value={mode} data-testid="failures-mode" aria-label={tr("Source")} onChange={(e) => setQuery({ mode: e.target.value === "real" ? null : e.target.value }, true)}>
+            <option value="real">{tr("Real only")}</option><option value="all">{tr("Mock + real")}</option><option value="mock">{tr("Mock only")}</option>
+          </select>
           <select className="select w-auto" value={agent} onChange={(e) => setQuery({ agent: e.target.value || null }, true)}>
             <option value="">{tr("All agent versions")}</option>{(domain === "coding_agent" ? ["CODE-V1", "CODE-V2"] : ["V1", "V2", "V3", "REAL"]).map((a) => <option key={a} value={a}>{a}</option>)}
           </select></>} />
 
       {d.stage_rule_clusters?.length > 0 && (
-        <Card className="mb-3" pad={false} title={tr("Root causes: first failing stage × rule")}
+        <Card className="mb-3" pad={false} attrs={{ "data-demo-target": "failure-clusters" }} title={tr("Root causes: first failing stage × rule")}
           sub={tr("Only the earliest failing stage of each run counts, so one cause is not counted again for its downstream symptoms")}>
           <table className="tbl" data-testid="stage-rule-clusters">
             <thead><tr><th>{tr("Stage")}</th><th>{tr("Rule")}</th><th className="text-right">{tr("Runs")}</th><th>{tr("By version")}</th><th>{tr("Examples")}</th></tr></thead>
@@ -54,7 +59,7 @@ export default function Failures() {
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-        <Card title={tr("Failure reasons")} sub={tr("Failure taxonomy · click to see cases")}>
+        <Card title={tr("Failure reasons")} sub={tr("Failure taxonomy · click to see cases")} attrs={{ "data-demo-target": "failure-reasons" }}>
           {fc.length ? <Chart height={240} onClick={(p) => setCat([...fc].reverse()[p.dataIndex][0])} option={(t) => {
             const b = base(t); const e = [...fc].reverse();
             return { ...b, grid: { ...b.grid, top: 4 }, tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => { const k = [...fc].reverse()[p.dataIndex][0]; return tr("<b>{n}</b>: {v}", { n: tr(k), v: p.value }) + "<br/>" + tr(d.taxonomy[k] || ""); } },

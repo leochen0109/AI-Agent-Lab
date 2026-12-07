@@ -116,7 +116,7 @@ function TaskDetail({ id }: { id: string }) {
           ))}
         </>} />
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-        <Card title={tr("Requirement & provenance")} className="xl:col-span-2">
+        <Card title={tr("Requirement & provenance")} className="xl:col-span-2" attrs={{ "data-demo-target": "task-requirement" }}>
           <div className="text-[14px] rounded-lg p-3 mb-3" style={{ background: "var(--panel-2)", border: "1px solid var(--line)" }}>{t.prompt}</div>
           <KV rows={[
             ["Original requirement", <span key="r">{t.requirement.text} <Origin o={t.requirement.origin} /></span>],
@@ -129,19 +129,19 @@ function TaskDetail({ id }: { id: string }) {
             ["Missing info", t.requirement.missing_info?.join(", ") || tr("none")],
           ]} />
         </Card>
-        <Card title={tr("Parsed slots")}>
+        <Card title={tr("Parsed slots")} attrs={{ "data-demo-target": "task-slots" }}>
           <div className="grid grid-cols-2 gap-1.5">
             {Object.entries(p).filter(([k, v]) => !["intent", "subjects"].includes(k) && v !== false && v !== null && v !== "").map(([k, v]) => (
               <div key={k} className="rounded-md px-2 py-1" style={{ background: "var(--panel-2)" }}><div className="text-[10.5px] faint">{k}</div><div className="text-[12.5px] truncate">{String(v)}</div></div>
             ))}
           </div>
         </Card>
-        <Card title={tr("Subtasks")} sub="decomp-v1">
+        <Card title={tr("Subtasks")} sub="decomp-v1" attrs={{ "data-demo-target": "task-subtasks" }}>
           <ol className="space-y-1.5 text-[13px]">
             {t.subtasks.map((s: any) => <li key={s.id} className="flex gap-2"><span className="faint num w-4">{s.order}</span><span className="flex-1">{tr(s.description)}</span><span className="tag">{tr(s.check_type === "rule" ? "rule check" : "visual check")}</span></li>)}
           </ol>
         </Card>
-        <Card title={tr("Rubric v{v}", { v: t.rubric?.version ?? "" })} sub={t.rubric ? `${t.rubric.generator} · ${tr(t.rubric.status)}` : ""} className="xl:col-span-2" right={<Link className="btn btn-sm" href={`/rubrics/?task=${t.id}`}>{tr("Open editor")}</Link>}>
+        <Card title={tr("Rubric v{v}", { v: t.rubric?.version ?? "" })} sub={t.rubric ? `${t.rubric.generator} · ${tr(t.rubric.status)}` : ""} className="xl:col-span-2" attrs={{ "data-demo-target": "task-rubric" }} right={<Link className="btn btn-sm" href={`/rubrics/?task=${t.id}`}>{tr("Open editor")}</Link>}>
           {t.rubric && (
             <div className="flex flex-wrap gap-1.5">
               {t.rubric.criteria.map((c: any) => (
@@ -150,7 +150,7 @@ function TaskDetail({ id }: { id: string }) {
             </div>
           )}
         </Card>
-        <Card title={tr("Executions")} sub={tr("All runs of this task, newest first")} className="xl:col-span-3" pad={false}>
+        <Card title={tr("Executions")} sub={tr("All runs of this task, newest first")} className="xl:col-span-3" pad={false} attrs={{ "data-demo-target": "task-executions" }}>
           {!t.executions.length ? <Empty>{tr("Not executed yet. Use the run buttons above.")}</Empty> : (
             <table className="tbl mt-2">
               <thead><tr><th>{tr("Execution")}</th><th>{tr("Agent")}</th><th>{tr("Mode")}</th><th>{tr("Context")}</th><th>{tr("Status")}</th><th>{tr("Verdict")}</th><th>{tr("Score")}</th><th>{tr("Failure")}</th><th>{tr("When")}</th></tr></thead>

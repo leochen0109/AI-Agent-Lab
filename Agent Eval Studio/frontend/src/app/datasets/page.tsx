@@ -61,7 +61,7 @@ function FreezePill({ f }: { f?: any }) {
   const [text, color, bg] = f.frozen ? [tr("Frozen · {n}", { n }), "var(--accent)", "var(--accent-soft)"]
     : f.ready ? [tr("Hidden set reviewed {n} · ready to freeze", { n }), "var(--good)", "var(--good-soft)"]
       : [tr("Hidden set reviewed {n}", { n }), "var(--warn)", "var(--warn-soft)"];
-  return <span className="pill text-[11px] whitespace-nowrap mt-0.5" data-testid="freeze-readiness" style={{ color, background: bg }}
+  return <span className="pill text-[11px] whitespace-nowrap mt-0.5" data-testid="freeze-readiness" data-demo-target="freeze-pill" style={{ color, background: bg }}
     title={tr("Hidden samples whose reference execution a human has reviewed and accepted (the freeze gate's rule)")}>{text}</span>;
 }
 
@@ -124,7 +124,7 @@ function Version({ id, onChange }: { id: string; onChange: () => void }) {
             </>
           )}
         </div>}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-demo-target="ds-checks">
           <Check ok={c.leaking_groups === 0} label={tr("Split leakage")} value={tr("{n} groups", { n: c.leaking_groups ?? "–" })} hint={tr("near-duplicates (3-gram Jaccard ≥ 0.6) share one split")} />
           <Check ok={c.duplicates === 0} label={tr("Duplicates")} value={`${c.duplicates ?? "–"}`} hint={tr("by text fingerprint")} />
           <Check ok label={tr("Leakage groups")} value={`${c.groups ?? "–"}`} hint={tr("requirement families")} />
@@ -140,7 +140,7 @@ function Version({ id, onChange }: { id: string; onChange: () => void }) {
           </div>
         )}
         {v.status !== "draft" && (
-          <div className="mt-3 pt-3 border-t hair">
+          <div className="mt-3 pt-3 border-t hair" data-demo-target="ds-hidden-review">
             <div className="flex flex-wrap items-center gap-2">
               <button className="btn btn-sm" onClick={prepare}>{tr("Prepare hidden review")}</button>
               <span className="text-[12px] faint">{tr("queues each hidden sample's reference run for a person; freezing needs every one reviewed")}</span>
@@ -149,7 +149,7 @@ function Version({ id, onChange }: { id: string; onChange: () => void }) {
           </div>
         )}
         {adding && <NewVersion base={v} onDone={(nv) => { setAdding(false); onChange(); setQuery({ v: nv }); }} />}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4" data-demo-target="ds-splits">
           {(["split", "origin", "difficulty"] as const).map((k) => (
             <div key={k}>
               <div className="text-[12px] faint mb-1">{tr(k)}</div>

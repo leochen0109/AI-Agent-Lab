@@ -32,8 +32,19 @@ function ExportReport({ ids, lang }: { ids: string[]; lang: string }) {
   );
 }
 
+/** A run from the real agent (live, workflow or imported report), as opposed to the deterministic mock simulator. */
+export const isRealRun = (r: any) => Object.keys(r?.execution_source_summary?.sources || {}).some((s) => ["live_workflow", "live_full", "imported_report"].includes(s));
+
 function pickDefault(runs: any[]): string[] {
-  const done = runs.filter((r) => r.status === "done");
+  // real agent runs first: the page opens on real evidence whenever there is a dataset with two real runs
+  const realDone = runs.filter((r) => r.status === "done" && isRealRun(r));
+  const per: Record<string, number> = {};
+  for (const r of realDone) per[r.dataset_version_id] = (per[r.dataset_version_id] || 0) + 1;
+  if (realDone.some((r) => per[r.dataset_version_id] >= 2)) return pickFrom(realDone);
+  return pickFrom(runs.filter((r) => r.status === "done"));
+}
+
+function pickFrom(done: any[]): string[] {
   if (!done.length) return [];
   // newest first: the newest dataset version with two or more finished runs, so the page opens on a real comparison;
   // only when no dataset has two runs, the newest run's dataset
@@ -63,7 +74,13 @@ function useFilteredMetrics(ids: string[], f: { category: string; difficulty: st
 
 function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any[]; ids: string | null; domain: string; milestones: boolean; reload: () => void }) {
   // spec v5.1 UI51-1: Milestones only narrows the list; ticked runs and the comparison below are unaffected
-  const runs = milestones ? allRuns.filter((r) => r.config?.pinned) : allRuns;
+  // real-data first: when this domain has real agent runs, finished mock simulator runs are listed only on request (?mock=1)
+  const q = useQuery();
+  const hasReal = allRuns.some(isRealRun);
+  const showMock = !hasReal || q.get("mock") === "1";
+  const mockCount = allRuns.filter((r) => !isRealRun(r)).length;
+  const ticked = ids ? ids.split(",") : [];
+  const runs = (milestones ? allRuns.filter((r) => r.config?.pinned) : allRuns).filter((r) => showMock || isRealRun(r) || ticked.includes(r.id) || r.status !== "done");  // runs that need action stay listed
   const [expand, setExpand] = useState(false);
   const { lang } = useLang();
   const [resumeErr, setResumeErr] = useState<Error>();
@@ -122,6 +139,9 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                 {tr(on ? "Milestones only" : "All runs")} <span className="faint num">{on ? allRuns.filter((r) => r.config?.pinned).length : allRuns.length}</span></button>
             ))}
           </div>
+          {hasReal && mockCount > 0 && <button className={`btn btn-sm ${showMock ? "btn-primary" : ""}`} data-testid="bench-show-mock"
+            onClick={() => setQuery({ mock: showMock ? null : "1" }, true)} title={tr("Mock simulator runs are demo and test data, never evidence about the real agent")}>
+            {tr("Mock runs")} <span className="faint num">{mockCount}</span></button>}
           <button className="btn btn-sm btn-ghost" data-testid="runs-expand" onClick={() => setExpand(!expand)}>{tr(expand ? "Collapse" : "Expand")}</button>
         </div>}>
         <div className={`${expand ? "max-h-[640px]" : "max-h-[168px]"} overflow-auto scroll-thin mt-2`} data-testid="runs-table">
@@ -163,7 +183,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
             </div>
           )}
           {c.stage_matrix?.length > 0 && (
-            <Card className="mt-3" pad={false} attrs={{ "data-demo-target": "5" }} title={tr("Stage-by-stage comparison")} sub={tr("Hard-rule pass rate per workflow stage, oldest release on the left · first-failure counts in brackets")}>
+            <Card className="mt-3" pad={false} attrs={{ "data-demo-target": "stage-matrix" }} title={tr("Stage-by-stage comparison")} sub={tr("Hard-rule pass rate per workflow stage, oldest release on the left · first-failure counts in brackets")}>
               <div className="overflow-auto scroll-thin">
               <table className="tbl" data-testid="stage-matrix">
                 <thead><tr><th className="stage-col">{tr("Stage")}</th>{c.labels.map((l: string, i: number) => <th key={l} className="text-right"><span className="inline-flex items-center gap-1">{l}{Object.keys(c.runs[i]?.execution_source_summary?.sources || {}).map((s) => <Source key={s} s={s} />)}</span></th>)}</tr></thead>
@@ -179,7 +199,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
           )}
           <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, R.length)}, minmax(0, 1fr))` }}>
             {R.map((r: any) => { const m = (filtered && fm[r.id]) || r.metrics; return (
-              <div key={r.id} className="card p-4" data-testid="run-kpis">
+              <div key={r.id} className="card p-4" data-testid="run-kpis" data-demo-target="run-kpis">
                 <div className="flex items-center gap-2"><Agent label={r.label} /><span className="faint text-[12px] truncate">{r.name}</span><Link href={`/benchmarks/?id=${r.id}`} className="ml-auto faint text-[12px] hover:underline">{tr("details →")}</Link></div>
                 {filtered && fm[r.id] && <div className="text-[11.5px] mt-1" style={{ color: "var(--accent)" }} data-testid="kpis-filtered">{tr("Filtered: {n} of {t} tasks", { n: fm[r.id].tasks, t: r.metrics.tasks })}</div>}
                 <div className="grid grid-cols-3 gap-2 mt-3">
@@ -423,7 +443,7 @@ function RunDetail({ id }: { id: string }) {
           <Link className="underline" href={`/datasets/?v=${added.dataset_version_id}`}>{tr("Open it →")}</Link>
         </div>
       )}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" data-demo-target="run-detail-kpis">
         <Kpi label={tr("Success rate")} value={pct(m.success_rate)} />
         <Kpi label={tr("Avg quality")} value={fx(m.avg_quality)} />
         <Kpi label={tr("Hard-constraint pass")} value={pct(m.hard_pass_rate)} />
@@ -433,7 +453,7 @@ function RunDetail({ id }: { id: string }) {
           sub={m.regressed_tasks ? tr("{a} regressed · {b} improved", { a: m.regressed_tasks.length, b: m.improved_tasks.length }) : tr("no baseline")} />
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 mt-3">
-        <Card title={tr("By split")} sub={tr("hidden = held-out test")}>
+        <Card title={tr("By split")} sub={tr("hidden = held-out test")} attrs={{ "data-demo-target": "run-by-split" }}>
           <Chart height={200} option={(t) => {
             const b = base(t); const e = Object.entries<number>(m.by_split || {}).map(([k, v]) => [tr(k), v] as [string, number]);
             return { ...b, grid: { ...b.grid, top: 8 }, tooltip: { ...b.tooltip, trigger: "item", valueFormatter: (v: number) => pct(v) },
@@ -449,7 +469,7 @@ function RunDetail({ id }: { id: string }) {
               series: [{ type: "bar", data: e.map((x) => x[1]), barWidth: 28, itemStyle: { color: agentHex(t, r.agent.label), borderRadius: [4, 4, 0, 0] }, label: { show: true, position: "top", formatter: (p: any) => pct(p.value, 0), color: t["ink-2"], fontSize: 11 } }] };
           }} />
         </Card>
-        <Card title={tr("Failure categories")} sub={tr("click to drill down")}>
+        <Card title={tr("Failure categories")} sub={tr("click to drill down")} attrs={{ "data-demo-target": "run-failures" }}>
           {fails.length ? <Chart height={200} onClick={(p) => router.push(`/executions/?agent=${r.agent.label}&failure=${encodeURIComponent(p.name)}`)} option={(t) => {
             const b = base(t);
             return { ...b, grid: { ...b.grid, top: 4 }, tooltip: { ...b.tooltip, trigger: "item" }, xAxis: { type: "value", minInterval: 1, ...b.axis }, yAxis: { type: "category", data: fails.map((f) => f[0]), ...b.axis },
@@ -457,7 +477,7 @@ function RunDetail({ id }: { id: string }) {
           }} /> : <Empty>{tr("No failures.")}</Empty>}
         </Card>
       </div>
-      <Card title={tr("Results ({n})", { n: r.results.length })} className="mt-3" pad={false}>
+      <Card title={tr("Results ({n})", { n: r.results.length })} className="mt-3" pad={false} attrs={{ "data-demo-target": "run-results" }}>
         <div className="overflow-auto scroll-thin max-h-[560px] mt-2">
           <table className="tbl">
             <thead><tr><th>{tr("Task")}</th><th>{tr("Category")}</th><th>{tr("Split")}</th><th>{tr("Source")}</th><th>{tr("Verdict")}</th><th>{tr("Score")}</th><th>{tr("Failure")}</th><th></th><th className="text-right">{tr("Latency")}</th></tr></thead>

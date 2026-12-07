@@ -159,7 +159,7 @@ export default function Playground() {
 function Pipeline({ stages, mode }: { stages: any[]; mode: string }) {
   const tr = useT();
   return (
-    <div className="card p-3 mt-3 pipe" data-testid="pipeline" data-demo-target="2" data-mode={mode}>
+    <div className="card p-3 mt-3 pipe" data-testid="pipeline" data-demo-target="pipeline" data-mode={mode}>
       {stages.map((s, i) => {
         const st = s.status || "pending";
         const c = st === "done" ? "var(--good)" : st === "running" ? "var(--accent)" : st === "failed" ? "var(--bad)" : "var(--ink-3)";

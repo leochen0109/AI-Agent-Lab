@@ -286,12 +286,14 @@ def test_workflow_import_compare_and_spot_review(server, ui):
 
 
 # ------------------------------------------------------------------ v5.0
-DEMO_ROUTES = ["/", "/playground/", "/executions/", "/workflow/", "/benchmarks/"]
+DEMO_ROUTES = ["/", "/tasks/", "/benchmarks/", "/benchmarks/", "/failures/", "/executions/", "/reviews/", "/datasets/",
+               "/improvements/", "/workflow/", "/benchmarks/"]
 
 
 def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
-    """spec v5.0 S5-1: the guided demo opens from the sidebar, steps 1 to 5 land on their
-    routes, it works in English and Chinese, and it sends no request that could cost money (no POST at all)."""
+    """Guided Demo (S5-1, real-data walkthrough 2026-12-07): the demo opens from the sidebar, all 11 steps land on their
+    routes with numbered cues and key takeaways, it works in English and Chinese, and it sends no request that could
+    cost money (no POST at all; the evidence ids come from a GET)."""
     posts = []
     # Next.js prefetches pages with HEAD requests; what matters is that no API call writes or spends anything
     ui.on("request", lambda r: posts.append(f"{r.method} {r.url}") if "/api/" in r.url and r.method != "GET" else None)
@@ -302,27 +304,32 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
     ui.get_by_test_id("demo-step-1").click()
     ui.wait_for_url("**/?milestones=1")
     assert "Executive Overview" in ui.get_by_test_id("demo-title").inner_text()
+    assert ui.get_by_test_id("demo-cues").locator("li").count() == 3 and ui.get_by_test_id("demo-takeaways").locator("li").count() == 3
     for i, route in enumerate(DEMO_ROUTES[1:], 2):
         ui.get_by_test_id("demo-next").click()
         ui.wait_for_url(f"**{route}*")
         ui.wait_for_selector("h1")
-        assert ui.get_by_test_id("demo-title").is_visible()
-        assert ui.get_by_test_id(f"demo-step-{i}").is_visible()
-    assert "domain=coding_agent" in ui.url and "CODE-V1" in ui.get_by_test_id("demo-title").inner_text()
-    ui.get_by_test_id("demo-step-4").click()                    # any step is one click away
+        assert ui.get_by_test_id("demo-title").is_visible() and ui.get_by_test_id(f"demo-step-{i}").is_visible()
+        assert ui.get_by_test_id("demo-cue-1").is_visible() and ui.get_by_test_id("demo-stage").is_visible()
+    assert "domain=coding_agent" in ui.url and "Coding Agent" in ui.get_by_test_id("demo-title").inner_text()
+    assert ui.get_by_test_id("demo-finish").is_visible()
+    ui.get_by_test_id("demo-step-10").click()                   # any step is one click away
     ui.wait_for_url("**/workflow/")
     ui.get_by_test_id("demo-close").click()
     assert ui.get_by_test_id("demo-drawer").count() == 0
-    # Chinese (v5.1: the sidebar button is the single trigger, the Overview header copy was removed)
+    # Chinese (v5.1: the sidebar button is the single trigger)
     ui.evaluate("localStorage.setItem('ldps-lang', 'zh')")
     ui.goto(server + "/", wait_until="networkidle")
     ui.get_by_test_id("demo-open-sidebar").click()
     ui.get_by_test_id("demo-step-1").click()
     ui.wait_for_url("**/?milestones=1")
-    assert "总览" in ui.get_by_test_id("demo-title").inner_text()
-    ui.get_by_test_id("demo-step-5").click()
-    ui.wait_for_url("**/benchmarks/?domain=coding_agent")
+    assert "总览" in ui.get_by_test_id("demo-title").inner_text() and "要点" in ui.get_by_test_id("demo-drawer").inner_text()
+    ui.get_by_test_id("demo-step-11").click()
+    ui.wait_for_url("**/benchmarks/?domain=coding_agent*")
     assert "编码 Agent" in ui.get_by_test_id("demo-title").inner_text()
+    ui.get_by_test_id("demo-step-9").click()
+    ui.wait_for_url("**/improvements/*")
+    assert "闭环" in ui.get_by_test_id("demo-title").inner_text()
     ui.get_by_test_id("demo-close").click()
     ui.evaluate("localStorage.setItem('ldps-lang', 'en')")
     assert posts == []
@@ -344,20 +351,38 @@ def test_milestone_pin_and_overview_toggle(server, ui):
 
 # ------------------------------------------------------------------ v5.1
 def test_single_guided_demo_button_and_spotlight(server, ui):
-    """UI51-3: one Guided Demo trigger (sidebar), none in the Overview header. UI51-5: the active step's card is ringed."""
+    """UI51-3: one Guided Demo trigger (sidebar), none in the Overview header. UI51-5 (finer since 2026-12-07): the active
+    cue's element is ringed and scrolled into view; picking another cue moves the ring; closing removes it."""
     ui.goto(server + "/", wait_until="networkidle")
     assert ui.get_by_test_id("demo-open-sidebar").count() == 1 and ui.get_by_test_id("demo-open").count() == 0
     assert ui.locator("button", has_text="Guided Demo").count() == 1
     ui.get_by_test_id("demo-open-sidebar").click()
-    ui.get_by_test_id("demo-step-4").click()
+    ui.get_by_test_id("demo-step-10").click()
     ui.wait_for_url("**/workflow/")
     ui.wait_for_selector("[data-testid=stage-comparison].demo-focus")
-    ui.get_by_test_id("demo-step-2").click()
-    ui.wait_for_url("**/playground/")
-    ui.wait_for_selector("[data-testid=pipeline].demo-focus")
+    ui.get_by_test_id("demo-step-9").click()
+    ui.wait_for_url("**/improvements/*")
+    ui.wait_for_selector("[data-testid=auto-cycle-steps].demo-focus")
+    assert ui.locator(".demo-focus").count() == 1
+    ui.wait_for_function("(() => { const r = document.querySelector('.demo-focus').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()")
+    ui.get_by_test_id("demo-step-1").click()
+    ui.wait_for_url("**/?milestones=1")
+    ui.wait_for_selector("[data-demo-target=trend-card]")
+    ui.get_by_test_id("demo-cue-3").click()                     # cue 3 rings the trend card instead
+    ui.wait_for_selector("[data-demo-target=trend-card].demo-focus")
     assert ui.locator(".demo-focus").count() == 1
     ui.get_by_test_id("demo-close").click()
     assert ui.locator(".demo-focus").count() == 0
+
+
+def test_real_data_first_defaults(server, ui):
+    """2026-12-07: lists open on real agent data; the mock simulator is one filter away."""
+    ui.goto(server + "/executions/", wait_until="networkidle")
+    assert ui.get_by_test_id("exec-mode").input_value() == "real"
+    ui.get_by_test_id("exec-mode").select_option("all")
+    ui.wait_for_url("**/executions/?mode=all")
+    ui.goto(server + "/failures/", wait_until="networkidle")
+    assert ui.get_by_test_id("failures-mode").input_value() == "real"
 
 
 def test_benchmarks_heatmap_is_chronological_without_raw_capability_text(server, ui, tmp_path):

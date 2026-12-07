@@ -228,8 +228,10 @@ def stage_rule_clusters(s: Session, failed: list[dict]) -> list[dict]:
 
 
 def failures(s: Session, agent: str | None = None, run_ids: list[str] | None = None, domain_id: str | None = None,
-             group_by: str | None = None) -> dict:
+             group_by: str | None = None, mode: str | None = None) -> dict:
     rows = _final_rows(s, domain_id=domain_id)
+    if mode in ("real", "mock"):
+        rows = [r for r in rows if r["mode"] == mode]
     if run_ids:
         from ..models import EvaluationResult
         ex_ids = {e.execution_id for e in s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id.in_(run_ids)))}
@@ -332,7 +334,12 @@ def verify(s: Session, rec: ImprovementRecord, after_run_id: str, who: str) -> I
                    "gate": "regressions_detected" if regressed else ("safe_to_release" if common else "not_comparable"),
                    "same_dataset": before.dataset_version_id == after.dataset_version_id,
                    "fixed_tasks": fixed, "newly_regressed_tasks": regressed, "persistent_failures": persistent,
-                   "stage_delta": stage_delta}
+                   "stage_delta": stage_delta,
+                   # a verification subset (task_ids) is compared on the tasks both runs share, never 54 tasks vs 8
+                   "same_tasks": {"tasks": len(common),
+                                  "success_before": round(sum(b[t] for t in common) / len(common), 4) if common else None,
+                                  "success_after": round(sum(a[t] for t in common) / len(common), 4) if common else None,
+                                  "subset": len(common) < max(len(b), len(a))}}
     rec.status, rec.decided_by = "verified", who
     s.flush()
     return rec

@@ -4,7 +4,16 @@ This folder stores clean, sanitized, gzip-compressed SQLite snapshots (`0` API k
 
 ## Included Snapshot
 
-- **`ldps_v52_release.db.gz`** (1.9 MB compressed / 13.8 MB uncompressed, 2026-12-07)
+- **`ldps_v53_realdata.db.gz`** (1.9 MB compressed / 13.8 MB uncompressed, 2026-12-07): supersedes `ldps_v52_release.db.gz` (still in git history) and contains everything below, plus:
+  - A V5.3 closed-loop cycle on the real 54-task `WF-LIVE` run (`cyc_261207d3ee4e76`, built offline for $0): the improver read dev-split failures only and, because the agent is real, recorded a `proposed_patch` improvement (`imp_2612072e03dea0`: storyboard `crowded` + `total_off_target`, 5 dev tasks, 6 predicted fixes) for engineering to apply and a later `WF-LIVE` run to verify. Stage 8 now has a record bound to a real run.
+  - Release v1 hidden review prepared (the "Prepare hidden review" step, no human verdict): each of the 12 hidden samples has a real `WF-LIVE` reference execution queued for a person. The hidden gate passes (12 of 54, 22%); freezing waits only for those 12 reviews and a named approver.
+  - Not included on purpose: human reviews and a dataset freeze. They are a person's decisions (`HumanReview` rows must come from a reviewer; freezing needs a named approver), so the snapshot leaves the 30 real review items open.
+  - Next steps on this data: `docs/release_v1_freeze_checklist.md` (the 12 hidden reviews and the freeze) and `scripts/verify_wf_live_subset.py` (paid 8-task `WF-LIVE` verification, judge pinned to `qwen-max`, linked to `imp_2612072e03dea0`).
+  - The Guided Demo reads its evidence ids from this data (`GET /api/demo/evidence`), so every step lands on a real record after a restore.
+
+Earlier content (kept in the new snapshot):
+
+- **`ldps_v52_release.db.gz`** (2026-12-07)
   - Contains all V4 / V5.0 imported workflow milestones (`WF·baseline` → `WF·v5_0`), Coding Agent multi-domain demo, and the complete **54-task `WF-LIVE` Release v1 benchmark** (`bench_26120661cc81b8`: 54/54 project-level mock media, `66.7%` overall success, `91.6%` avg quality, `9/10 (90%)` live Contract I5 edits, `391/400 (97.75%)` clean shots, `0` unknown refs; success by split dev `61.3%` / val `81.8%` / hidden `66.7%`).
   - The stored text-judge replies were re-parsed offline with the current parser ($0, no model call: stray `[` debris, stringified arrays, "没有冲突" confirmations, field-name noise, prompt-timing remarks and bare anchor names are no longer read as problems). Re-scored annotations were appended (the earlier ones are kept), and the run's results and metrics were refreshed. Report: `docs/v52_release_54_report.md`.
   - The `coding_agent` demo is included (5 fixture tasks, `CODE-V1` 0% → `CODE-V2` 100%, both pinned as milestones, 1 verified improvement), built offline with the same steps as `backend/seed.py`; the Release v1 run is pinned too, so "Milestones only" shows it. 0 secrets.
@@ -15,12 +24,12 @@ This folder stores clean, sanitized, gzip-compressed SQLite snapshots (`0` API k
 
 **Windows (PowerShell):**
 ```powershell
-New-Item -ItemType Directory -Force data | Out-Null; Remove-Item data\ldps.db-wal, data\ldps.db-shm -ErrorAction SilentlyContinue; .\.venv\Scripts\python.exe -c "import gzip, shutil; shutil.copyfileobj(gzip.open('snapshots/ldps_v52_release.db.gz','rb'), open('data/ldps.db','wb'))"
+New-Item -ItemType Directory -Force data | Out-Null; Remove-Item data\ldps.db-wal, data\ldps.db-shm -ErrorAction SilentlyContinue; .\.venv\Scripts\python.exe -c "import gzip, shutil; shutil.copyfileobj(gzip.open('snapshots/ldps_v53_realdata.db.gz','rb'), open('data/ldps.db','wb'))"
 ```
 
 **macOS / Linux (Bash):**
 ```bash
-mkdir -p data && rm -f data/ldps.db-wal data/ldps.db-shm && gunzip -c snapshots/ldps_v52_release.db.gz > data/ldps.db
+mkdir -p data && rm -f data/ldps.db-wal data/ldps.db-shm && gunzip -c snapshots/ldps_v53_realdata.db.gz > data/ldps.db
 ```
 
 Then start the server normally (`start.bat` / `./start.sh`) and open http://127.0.0.1:8790.

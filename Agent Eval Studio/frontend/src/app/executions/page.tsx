@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Agent, Card, Empty, ErrorBox, EvidenceRole, Icon, Json, KV, Loading, Origin, PageHead, Score, Source, StageStrip, Status, Tabs, useJudgeLabel, Verdict, Video } from "@/components/ui";
 import { ago, api, fileUrl, fx, secs, setQuery, short, usd, useApi, useQuery, when } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
@@ -18,7 +18,10 @@ function List({ q }: { q: URLSearchParams }) {
   const tr = useT();
   const router = useRouter();
   const params = new URLSearchParams();
-  for (const k of ["agent", "status", "mode", "failure", "task_id"]) if (q.get(k)) params.set(k, q.get(k)!);
+  // real-data first: without ?mode the list shows real agent runs; "all" brings the mock simulator back
+  const mode = q.get("mode") || "real";
+  for (const k of ["agent", "status", "failure", "task_id"]) if (q.get(k)) params.set(k, q.get(k)!);
+  if (mode !== "all") params.set("mode", mode);
   const { data, error } = useApi<any[]>(`/executions?${params}`, 6000);
   const filter = (k: string, v: string) => setQuery({ [k]: v || null }, true);
   const [importing, setImporting] = useState(false);
@@ -29,8 +32,8 @@ function List({ q }: { q: URLSearchParams }) {
         <select className="select w-auto" value={q.get("agent") || ""} onChange={(e) => filter("agent", e.target.value)}>
           <option value="">{tr("All agents")}</option>{["V1", "V2", "V3", "REAL", "WF"].map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
-        <select className="select w-auto" value={q.get("mode") || ""} onChange={(e) => filter("mode", e.target.value)}>
-          <option value="">{tr("Mock + real")}</option><option value="mock">{tr("Mock only")}</option><option value="real">{tr("Real only")}</option>
+        <select className="select w-auto" value={mode} onChange={(e) => filter("mode", e.target.value === "real" ? "" : e.target.value)} data-testid="exec-mode" aria-label={tr("Source")}>
+          <option value="real">{tr("Real only")}</option><option value="all">{tr("Mock + real")}</option><option value="mock">{tr("Mock only")}</option>
         </select>
         <select className="select w-auto" value={q.get("status") || ""} onChange={(e) => filter("status", e.target.value)}>
           <option value="">{tr("Any status")}</option>{["pending", "running", "succeeded", "needs_review", "failed", "timeout", "cancelled"].map((a) => <option key={a} value={a}>{tr(a)}</option>)}
@@ -45,7 +48,7 @@ function List({ q }: { q: URLSearchParams }) {
       </div>
       {importing && <ImportProject />}
       <ErrorBox error={error} />
-      <div className="card overflow-auto scroll-thin max-h-[calc(100vh-190px)]" data-demo-target="3">
+      <div className="card overflow-auto scroll-thin max-h-[calc(100vh-190px)]" data-demo-target="exec-list">
         {!data ? <Loading /> : !data.length ? <Empty>{tr("No executions match.")}</Empty> : (
           <table className="tbl">
             <thead><tr><th>{tr("Execution")}</th><th>{tr("Task")}</th><th>{tr("Agent")}</th><th>{tr("Data")}</th><th>{tr("Context")}</th><th>{tr("Status")}</th><th>{tr("Verdict")}</th><th>{tr("Score")}</th><th>{tr("Failure")}</th><th className="text-right">{tr("Latency")}</th><th>{tr("When")}</th></tr></thead>
@@ -145,7 +148,10 @@ function Trace({ id }: { id: string }) {
   const tr = useT();
   const { data: d, error, reload } = useApi<any>(`/executions/${id}`, (x) => (x && (x.status === "running" || x.status === "pending") ? 1500 : false));
   const [sel, setSel] = useState<string>();
+  const q0 = useQuery();
   const [tab, setTab] = useState<"step" | "input" | "eval" | "raw">("step");
+  const urlTab = q0.ready ? q0.get("tab") || "" : "";
+  useEffect(() => { if (["input", "eval", "raw"].includes(urlTab)) setTab(urlTab as any); }, [urlTab]);
 
   const steps: Step[] = useMemo(() => {
     if (!d) return [];
@@ -184,7 +190,7 @@ function Trace({ id }: { id: string }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] xl:grid-cols-[250px_minmax(0,1fr)_380px] gap-3 items-start">
         {/* left: timeline */}
-        <Card title={tr("Timeline")} sub={tr("{e} events · {c} tool calls", { e: d.events.length, c: d.tool_calls.length })} pad={false} className="lg:sticky lg:top-4">
+        <Card title={tr("Timeline")} sub={tr("{e} events · {c} tool calls", { e: d.events.length, c: d.tool_calls.length })} pad={false} className="lg:sticky lg:top-4" attrs={{ "data-demo-target": "exec-timeline" }}>
           <ol className="py-2 max-h-[70vh] overflow-auto scroll-thin">
             {steps.map((s, i) => {
               const on = cur?.key === s.key;
@@ -213,7 +219,7 @@ function Trace({ id }: { id: string }) {
 
         {/* middle: details */}
         <div className="space-y-3 min-w-0">
-          <Card right={<Tabs value={tab} onChange={setTab} items={[["step", "Step"], ["input", "Input"], ["eval", "Evaluation"], ["raw", "Raw"]]} />}
+          <Card attrs={{ "data-demo-target": "exec-detail" }} right={<Tabs value={tab} onChange={setTab} items={[["step", "Step"], ["input", "Input"], ["eval", "Evaluation"], ["raw", "Raw"]]} />}
             title={tab === "step" ? (cur?.kind === "tool" ? tr("Tool call · {n}", { n: cur.title }) : tr("Event · {n}", { n: cur?.stage ?? "" })) : tr(tab === "input" ? "Task input" : tab === "eval" ? "Evaluation" : "Raw record")}>
             {tab === "step" && cur && <StepDetail s={cur} d={d} />}
             {tab === "input" && (
@@ -262,7 +268,7 @@ function Trace({ id }: { id: string }) {
         </div>
       </div>
       {!d.hidden && <StagesCard id={d.id} />}
-      {d.output?.workflow && !d.hidden && <div className="mt-3"><WorkflowPanel executionId={d.id} /></div>}
+      {d.output?.workflow && !d.hidden && <div className="mt-3" data-demo-target="exec-workflow"><WorkflowPanel executionId={d.id} /></div>}
     </div>
   );
 }
@@ -348,7 +354,7 @@ function StagesCard({ id }: { id: string }) {
   const { data: s } = useApi<any>(`/executions/${id}/stages`);
   if (!s || !s.stages?.some((x: any) => x.status !== "not_evaluated" && x.status !== "not_applicable")) return null;
   return (
-    <Card className="mt-3" title={tr("Stage summary")} sub={tr("{d} · {v} · first failing stage decides the failure category", { d: tr(s.domain_id), v: s.domain_version })}
+    <Card className="mt-3" attrs={{ "data-demo-target": "exec-stages" }} title={tr("Stage summary")} sub={tr("{d} · {v} · first failing stage decides the failure category", { d: tr(s.domain_id), v: s.domain_version })}
       right={s.first_failing_stage ? <span className="pill" style={{ color: "var(--bad)", background: "var(--bad-soft)" }}><Icon k="bad" size={11} />{tr("first failure: {s}", { s: tr(s.first_failing_stage_name) })}</span> : null}>
       <StageStrip d={s} />
       {!s.stage_logs_provided && <div className="text-[11.5px] faint mt-2">{tr("First-try vs. after-repair: not provided by this agent.")}</div>}

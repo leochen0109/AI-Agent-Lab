@@ -2,7 +2,7 @@
 /* Improvement Tracker (spec v5.3 + UI redesign 2026-12-07). Two tabs: the closed loop (default) and the manual records.
    The closed loop reads dev-split failures only and promotes a candidate only when dev rises with no val regression. */
 import Link from "next/link";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Card, Empty, ErrorBox, Field, Loading, PageHead, Status, Tabs, Toast } from "@/components/ui";
 import { api, ago, fx, pct, setQuery, short, useApi, useQuery } from "@/lib/api";
 import { useLang, useT } from "@/lib/i18n";
@@ -241,7 +241,15 @@ function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Error>();
   const [last, setLast] = useState<any>();
+  const q = useQuery();
   const [pickCycle, setPickCycle] = useState("");
+  // ?cycle=<id> (Guided Demo, shared links): show that cycle and its baseline run
+  const urlCycle = q.ready ? q.get("cycle") || "" : "";
+  useEffect(() => { if (urlCycle) setPickCycle(urlCycle); }, [urlCycle]);
+  useEffect(() => {
+    const c = urlCycle && (cycles.data || []).find((x: any) => x.cycle_id === urlCycle);
+    if (c && pool.some((r) => r.id === c.baseline_run_id)) setRid(c.baseline_run_id);
+  }, [urlCycle, cycles.data]); // eslint-disable-line
   const chosen = rid || smart?.id || pool[0]?.id || "";
   const run = pool.find((r) => r.id === chosen);
   const nothing = !!run && failedOf(run) === 0;
@@ -261,7 +269,7 @@ function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
     <Card attrs={{ "data-testid": "auto-cycle-card" }} title={tr("Closed-Loop Auto-Improve")}
       sub={tr(hasVal ? "Dev-split failures only → structured patch → candidate run on dev + val → promoted only if dev rises and no val task regresses."
         : "Dev-split failures only → structured patch → candidate run on dev → promoted if dev rises. This run has no val split, so a val regression cannot be checked.")}>
-      <div className="flex flex-wrap items-center gap-1.5 mb-3 text-[12px]" data-testid="auto-cycle-steps">
+      <div className="flex flex-wrap items-center gap-1.5 mb-3 text-[12px]" data-testid="auto-cycle-steps" data-demo-target="auto-cycle-steps">
         {steps.map((s, i) => (
           <React.Fragment key={s}>
             {i > 0 && <span className="faint">→</span>}
@@ -320,7 +328,7 @@ function CycleTimeline({ c }: { c: any }) {
   const sign = (n: number | null) => (n === null ? "" : `${n >= 0 ? "+" : ""}${n}%`);
   const hasVal = loopSplits(c).includes("val");
   return (
-    <div data-testid="cycle-timeline">
+    <div data-testid="cycle-timeline" data-demo-target="cycle-timeline">
       <div className="flex flex-wrap items-stretch gap-1.5">
         {its.map((it, i) => {
           const [fg, bg] = CYCLE_TONE[it.status] || CYCLE_TONE.baseline;
@@ -345,7 +353,7 @@ function CycleTimeline({ c }: { c: any }) {
       </div>
       {!hasVal && <div className="text-[11.5px] faint mt-2" data-testid="cycle-no-val">{tr("This run has no val split: only dev was re-run and no val regression could be checked.")}</div>}
       {its.filter((x) => x.patch).map((it) => (
-        <details key={it.improvement_id} className="mt-2 rounded-lg p-2.5 text-[12px]" style={{ background: "var(--panel-2)" }} data-testid="cycle-patch" open={its.length <= 2}>
+        <details key={it.improvement_id} className="mt-2 rounded-lg p-2.5 text-[12px]" style={{ background: "var(--panel-2)" }} data-testid="cycle-patch" data-demo-target="cycle-patch" open={its.length <= 2}>
           <summary className="cursor-pointer flex flex-wrap items-center gap-2"><span className="faint num">{tr("Iter {n}", { n: it.iteration })}</span>
             <span className="tag mono">{it.patch.patch_type}</span><span className="tag mono">{it.patch.target_stage}/{it.patch.rule_code}</span>
             <span className="faint">{tr("model")}: <span className="mono">{it.patch.model_used}</span></span></summary>

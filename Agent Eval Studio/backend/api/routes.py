@@ -737,7 +737,13 @@ def bench_create(body: dict = Body(...)):
             raise HTTPException(409, "the video agent does not report its version, so results could not be told apart "
                                      "later; restart it with the current code")
         cfg = {"text_judge": True} if body.get("text_judge") else {}
-        if (av.kind == "real" or cfg) and not body.get("confirm_real"):
+        if body.get("task_ids"):                     # a verification subset of this dataset version (ids must belong to it)
+            have = {x.task_id for x in benchmark.samples_of(s, body["dataset_version_id"], body.get("splits"))}
+            bad = [t for t in body["task_ids"] if t not in have]
+            if bad:
+                raise HTTPException(400, f"task_ids not in this dataset version / splits: {bad[:5]}")
+            cfg["task_ids"] = list(dict.fromkeys(body["task_ids"]))
+        if (av.kind == "real" or cfg.get("text_judge")) and not body.get("confirm_real"):
             _404(s.get(DatasetVersion, body["dataset_version_id"]))
             est = benchmark.estimate(s, body["dataset_version_id"], av, body.get("splits"), cfg)
             raise HTTPException(400, {"message": "this benchmark calls paid APIs (the agent's language model, the text judge or "
@@ -855,9 +861,19 @@ def bench_get(bid: str, category: str | None = None, difficulty: str | None = No
 
 # ------------------------------------------------------------------ failures & improvements
 @api.get("/failures")
-def fail(agent: str | None = None, runs: str | None = None, domain_id: str | None = None, group_by: str | None = None):
+def fail(agent: str | None = None, runs: str | None = None, domain_id: str | None = None, group_by: str | None = None,
+         mode: str | None = None):
+    """mode=real keeps real agent runs only (live, workflow, imported), mode=mock the simulator only; none means both."""
     with session() as s:
-        return analysis.failures(s, agent, [r for r in (runs or "").split(",") if r] or None, domain_id, group_by)
+        return analysis.failures(s, agent, [r for r in (runs or "").split(",") if r] or None, domain_id, group_by, mode)
+
+
+@api.get("/demo/evidence")
+def demo_evidence():
+    """Guided Demo: concrete ids of real records for each step. Read-only, no model call, $0."""
+    from ..services import demo_evidence as de
+    with session() as s:
+        return de.evidence(s)
 
 
 @api.get("/improvements")

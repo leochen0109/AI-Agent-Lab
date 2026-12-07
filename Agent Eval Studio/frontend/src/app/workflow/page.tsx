@@ -81,7 +81,7 @@ export default function WorkflowPage() {
       )}
 
       <Card title={tr("Stage comparison")} sub={tr("Share of runs where each stage passes its hard rules. N/A stages are left out. Semantic results need the text judge.")} pad={false}
-        attrs={{ "data-testid": "stage-comparison", "data-demo-target": "4" }}>
+        attrs={{ "data-testid": "stage-comparison", "data-demo-target": "stage-comparison" }}>
         {!wfRuns.length ? <Empty>{tr("Import a report or run a benchmark on the fixtures to compare.")}</Empty> : (
           <div className="overflow-auto scroll-thin">
             {groups.length >= 2 && (
