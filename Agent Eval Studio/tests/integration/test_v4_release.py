@@ -95,7 +95,8 @@ def test_r2_fixture_is_54_distinct_requirements_over_all_skills_edits_and_edges(
 
 
 def test_r2_release_dataset_meets_the_gates_and_is_idempotent(client):
-    others = {d["name"]: [v["id"] for v in d["versions"]] for d in client.get("/api/datasets").json()}
+    others = {d["name"]: [v["id"] for v in d["versions"]] for d in client.get("/api/datasets").json()
+              if d["name"] != release.DATASET_NAME}     # the e2e module may already have imported it in this session
     r = client.post("/api/domains/video_agent/release-dataset/import").json()
     assert r["tasks"] == 54 and r["status"] == "published" and r["checks"] == {"ok": True, "leaking_groups": 0, "duplicates": 0,
                                                                                "groups": 54}

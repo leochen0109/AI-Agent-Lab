@@ -32,9 +32,9 @@ export const DEMO_STEPS: DemoStep[] = [
       "The Workflow Impact strip is the headline: the first versus the latest real workflow run.",
     ],
     cues: [
-      { text: "Read the source mix: real workflow and imported runs versus the mock simulator.", target: "source-mix" },
+      { text: "Read the source mix: live workflow runs and imported agent reports.", target: "source-mix" },
       { text: "Point at the Workflow Impact strip: first versus latest real run.", target: "impact-strip" },
-      { text: "On the trend card, Real Workflow is the default series; Mock Demo is one click away.", target: "trend-card" },
+      { text: "On the trend card: the Real Workflow series across releases.", target: "trend-card" },
     ],
   },
   {
@@ -60,7 +60,7 @@ export const DEMO_STEPS: DemoStep[] = [
     points: [
       "Same dataset version, rubric, judges and scoring version: the difference is attributable to the agent.",
       "The stage matrix shows where it improved: pass rate per workflow stage, first-failure counts in brackets.",
-      "Mock simulator runs are hidden from the run list by default; the Mock runs button brings them back.",
+      "Both runs are real Video Agent releases: no simulator data is part of the comparison.",
     ],
     cues: [
       { text: "Compare the KPI cards: success, quality, hard pass and cost.", target: "run-kpis" },
@@ -87,7 +87,7 @@ export const DEMO_STEPS: DemoStep[] = [
     route: "/failures/", stage: "Stage 8", title: "Failure Attribution on Real Runs",
     href: () => "/failures/",
     points: [
-      "Only real agent runs are analysed by default (Real only); mock data is one filter away.",
+      "Only real agent runs are analysed (Real only).",
       "Each failed run counts once, at its first failing stage: Intake, Script, Anchors, Storyboard, Prompts, Tool Calls, Edit Consistency, Assembly.",
       "Root causes are clusters of first failing stage and rule code, each with example executions.",
     ],
@@ -123,7 +123,7 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
     cues: [
       { text: "Judge calibration: agreement, false positives and false negatives.", target: "calibration" },
-      { text: "The queue, real runs first (Mock + real on request).", target: "review-queue" },
+      { text: "The queue, real runs first.", target: "review-queue" },
       { text: "Stage verdicts: confirm or overturn each stage (submitting is not part of the demo).", target: "stage-review" },
     ],
   },
@@ -140,7 +140,7 @@ export const DEMO_STEPS: DemoStep[] = [
       { text: "Leakage, duplicate and hidden-set checks.", target: "ds-checks" },
       { text: "Split, origin and difficulty distribution.", target: "ds-splits" },
       { text: "Hidden review: queues reference runs for a person (not clicked in the demo).", target: "ds-hidden-review" },
-      { text: "Freeze readiness: hidden references reviewed so far.", target: "freeze-pill" },
+      { text: "Freeze status: Release v1 is already frozen, with all 12/12 hidden references human-reviewed.", target: "freeze-pill" },
     ],
   },
   {
