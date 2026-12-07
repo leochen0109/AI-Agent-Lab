@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import React, { useState } from "react";
-import { agentColor, fileUrl, fx, pct } from "@/lib/api";
+import { agentColor, fileUrl, fx, pct, setQuery, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
 // ------------------------------------------------------------------ origin labels (spec §0.4)
@@ -321,5 +321,18 @@ export function StageStrip({ d }: { d: any }) {
         );
       })}
     </div>
+  );
+}
+
+
+/** The Domain Pack a list page shows (?domain=, default video_agent): domains never bleed into each other's views. */
+export function DomainSelect({ value, testId, extra }: { value: string; testId: string; extra?: Record<string, null> }) {
+  const tr = useT();
+  const doms = useApi<any[]>("/domains");
+  return (
+    <select className="select w-auto" data-testid={testId} value={value} aria-label={tr("Domain")}
+      onChange={(e) => setQuery({ domain: e.target.value === "video_agent" ? null : e.target.value, ...(extra || {}) }, true)}>
+      {(doms.data || [{ id: "video_agent", name: "Video Generation Agent" }]).map((x) => <option key={x.id} value={x.id}>{tr(x.name)}</option>)}
+    </select>
   );
 }

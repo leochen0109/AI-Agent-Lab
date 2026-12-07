@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { Chart, base } from "@/components/Chart";
-import { Agent, Card, Empty, ErrorBox, Field, Icon, KV, Loading, Origin, PageHead, Status, Toast } from "@/components/ui";
+import { Agent, Card, DomainSelect, Empty, ErrorBox, Field, Icon, KV, Loading, Origin, PageHead, Status, Toast } from "@/components/ui";
 import { api, setQuery, short, useApi, useQuery, when } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 
@@ -11,18 +11,23 @@ export default function Datasets() {
   const tr = useT();
   const q = useQuery();
   const vid = q.get("v");
-  const list = useApi<any[]>("/datasets");
+  const domain = q.get("domain") || "video_agent";          // one Domain Pack at a time
+  const list = useApi<any[]>(q.ready ? `/datasets?domain_id=${domain}` : null);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
     if (q.ready && !vid && list.data?.length && !creating) {
-      const vs = list.data[0].versions;
+      // the release benchmark (frozen / published, hidden split) first: that is where the real runs are
+      const d = list.data.find((x) => x.versions.some((y: any) => y.status === "frozen") && x.dataset_tier === "release")
+        || list.data.find((x) => x.dataset_tier === "release" && x.versions.length) || list.data[0];
+      const vs = d.versions;
       if (vs.length) setQuery({ v: vs[vs.length - 1].id }, true);
     }
   }, [vid, list.data, creating, q.ready]);
   return (
     <div className="fade-in">
       <PageHead title={tr("Dataset Manager")} sub={tr("Versioned evaluation sets with leakage-safe dev / val / hidden splits. Published versions are immutable; freezing needs an approver.")}
-        right={<button className="btn btn-primary" onClick={() => { setCreating(true); setQuery({ v: null }); }}>{tr("＋ New dataset")}</button>} />
+        right={<><DomainSelect value={domain} testId="datasets-domain" extra={{ v: null }} />
+          <button className="btn btn-primary" onClick={() => { setCreating(true); setQuery({ v: null }); }}>{tr("＋ New dataset")}</button></>} />
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-3 items-start">
         <Card pad={false} title={tr("Datasets")}>
           <div className="py-1 mt-1">
@@ -169,7 +174,7 @@ function Version({ id, onChange }: { id: string; onChange: () => void }) {
         <div className="flex flex-wrap items-end gap-2">
           <Field label={tr("Agent version")}>
             <select className="select w-[260px]" value={agent} onChange={(e) => setAgent(e.target.value)}>
-              {(agents.data || []).filter((a) => a.selectable).map((a) => <option key={a.key} value={a.key} disabled={a.kind === "real" && !a.health?.ok}>
+              {(agents.data || []).filter((a) => a.selectable && (a.domain_id || "video_agent") === (v.dataset.domain_id || "video_agent")).map((a) => <option key={a.key} value={a.key} disabled={a.kind === "real" && !a.health?.ok}>
                 {a.label} · {a.kind === "real" ? a.health?.version_tag || tr("version unknown") : a.key}{a.kind === "real" && !a.health?.ok ? " " + tr("(offline)") : ""}</option>)}
             </select>
           </Field>

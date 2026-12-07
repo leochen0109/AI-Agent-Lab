@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
-import { Agent, Card, Empty, ErrorBox, EvidenceRole, Icon, Json, KV, Loading, Origin, PageHead, Score, Source, StageStrip, Status, Tabs, useJudgeLabel, Verdict, Video } from "@/components/ui";
+import { Agent, Card, DomainSelect, Empty, ErrorBox, EvidenceRole, Icon, Json, KV, Loading, Origin, PageHead, Score, Source, StageStrip, Status, Tabs, useJudgeLabel, Verdict, Video } from "@/components/ui";
 import { ago, api, fileUrl, fx, secs, setQuery, short, usd, useApi, useQuery, when } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 import { WorkflowPanel } from "@/components/Workflow";
@@ -22,6 +22,8 @@ function List({ q }: { q: URLSearchParams }) {
   const mode = q.get("mode") || "real";
   for (const k of ["agent", "status", "failure", "task_id"]) if (q.get(k)) params.set(k, q.get(k)!);
   if (mode !== "all") params.set("mode", mode);
+  const domain = q.get("domain") || "video_agent";          // one Domain Pack at a time: no coding runs in the video view
+  params.set("domain_id", domain);
   const { data, error } = useApi<any[]>(`/executions?${params}`, 6000);
   const filter = (k: string, v: string) => setQuery({ [k]: v || null }, true);
   const [importing, setImporting] = useState(false);
@@ -29,6 +31,7 @@ function List({ q }: { q: URLSearchParams }) {
     <div className="fade-in">
       <PageHead title={tr("Executions")} sub={tr("Every agent run with its trajectory, artifacts and final verdict (human review overrides AI).")} />
       <div className="flex flex-wrap gap-2 mb-3">
+        <DomainSelect value={domain} testId="exec-domain" extra={{ agent: null, failure: null }} />
         <select className="select w-auto" value={q.get("agent") || ""} onChange={(e) => filter("agent", e.target.value)}>
           <option value="">{tr("All agents")}</option>{["V1", "V2", "V3", "REAL", "WF"].map((a) => <option key={a} value={a}>{a}</option>)}
         </select>

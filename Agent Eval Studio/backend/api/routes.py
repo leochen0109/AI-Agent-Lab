@@ -648,9 +648,11 @@ def _dataset_row(s, d: Dataset) -> dict:
 
 
 @api.get("/datasets")
-def ds_list():
+def ds_list(domain_id: str | None = None):
+    """domain_id (optional) keeps one Domain Pack's datasets, so domains never bleed into each other's views."""
     with session() as s:
-        return [_dataset_row(s, d) for d in s.scalars(select(Dataset).order_by(Dataset.created_at))]
+        return [_dataset_row(s, d) for d in s.scalars(select(Dataset).order_by(Dataset.created_at))
+                if not domain_id or (d.domain_id or domains.DEFAULT_DOMAIN) == domain_id]
 
 
 @api.get("/datasets/{did}")
@@ -881,9 +883,12 @@ def demo_evidence():
 
 
 @api.get("/improvements")
-def imp_list():
+def imp_list(domain_id: str | None = None):
+    """domain_id (optional): records whose baseline run belongs to that domain (a record without a run is the default domain)."""
     with session() as s:
-        return [i.to_dict() for i in s.scalars(select(ImprovementRecord).order_by(ImprovementRecord.created_at.desc()))]
+        dom = {r.id: (r.domain_id or domains.DEFAULT_DOMAIN) for r in s.scalars(select(BenchmarkRun))}
+        return [i.to_dict() for i in s.scalars(select(ImprovementRecord).order_by(ImprovementRecord.created_at.desc()))
+                if not domain_id or dom.get(i.before_run_id, domains.DEFAULT_DOMAIN) == domain_id]
 
 
 # ------------------------------------------------------------------ spec v5.3 E53-1 closed loop

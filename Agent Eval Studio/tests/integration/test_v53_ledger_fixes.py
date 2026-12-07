@@ -94,8 +94,12 @@ def test_verification_subset_run_is_comparable_task_by_task(client):
                                               "task_ids": pick, "baseline_run_id": rid, "name": "subset"})
     assert r.status_code == 200, r.text
     sub = r.json()["id"]
-    benchmark.start(sub, background=False)
-    run = client.get(f"/api/benchmarks/{sub}").json()
+    import time
+    for _ in range(600):                                   # the route starts the run in the background
+        run = client.get(f"/api/benchmarks/{sub}").json()
+        if run["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.1)
     assert run["status"] == "done" and {x["task_id"] for x in run["results"]} == set(pick)
     assert run["config"]["task_ids"] == pick
     with session() as s:

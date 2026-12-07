@@ -3,7 +3,7 @@
    The closed loop reads dev-split failures only and promotes a candidate only when dev rises with no val regression. */
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
-import { Card, Empty, ErrorBox, Field, Loading, PageHead, Status, Tabs, Toast } from "@/components/ui";
+import { Card, DomainSelect, Empty, ErrorBox, Field, Loading, PageHead, Status, Tabs, Toast } from "@/components/ui";
 import { api, ago, fx, pct, setQuery, short, useApi, useQuery } from "@/lib/api";
 import { useLang, useT } from "@/lib/i18n";
 import { ModelSelector } from "@/components/ModelSelector";
@@ -17,8 +17,9 @@ export default function Improvements() {
   const tr = useT();
   const q = useQuery();
   const tab = (q.get("tab") === "records" ? "records" : "auto") as "auto" | "records";
-  const { data, error, reload } = useApi<any[]>("/improvements");
-  const runs = useApi<any[]>("/benchmarks");
+  const domain = q.get("domain") || "video_agent";          // one Domain Pack at a time
+  const { data, error, reload } = useApi<any[]>(q.ready ? `/improvements?domain_id=${domain}` : null);
+  const runs = useApi<any[]>(q.ready ? `/benchmarks?domain_id=${domain}` : null);
   const [toast, setToast] = useState<string>();
   const [adding, setAdding] = useState(false);
   if (error) return <ErrorBox error={error} />;
@@ -36,7 +37,8 @@ export default function Improvements() {
   return (
     <div className="fade-in">
       <PageHead title={tr("Improvement Tracker")} sub={tr("Benchmark failures → proposals → accepted changes → verified on the next version, with regressions surfaced.")}
-        right={<button className="btn" onClick={() => { setQuery({ tab: "records" }, true); setAdding(!adding); }} data-testid="manual-record-btn">{tr("＋ Manual record")}</button>} />
+        right={<><DomainSelect value={domain} testId="imp-domain" extra={{ cycle: null }} />
+          <button className="btn" onClick={() => { setQuery({ tab: "records" }, true); setAdding(!adding); }} data-testid="manual-record-btn">{tr("＋ Manual record")}</button></>} />
       <div className="card px-4 py-2 mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px]" data-testid="imp-summary">
         {summary.map(([s, n, c]) => (
           <span key={s} className="inline-flex items-baseline gap-1.5"><span className="muted">{tr(s)}</span>
@@ -260,7 +262,7 @@ function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
       setLast(out); setPickCycle(""); cycles.reload(); onDone();
     } catch (e: any) { setErr(e); } finally { setBusy(false); }
   }
-  const history: any[] = cycles.data || [];
+  const history: any[] = (cycles.data || []).filter((c: any) => runs.some((r) => r.id === c.baseline_run_id));   // this domain only
   const shown = (pickCycle && history.find((c) => c.cycle_id === pickCycle)) || last || history[0];
   const hasVal = loopSplits(run).includes("val");
   const steps = ["1. Read dev-split failures", hasVal ? "2. Patch, re-run dev + val" : "2. Patch, re-run dev (this run has no val split)",
