@@ -2147,6 +2147,7 @@ def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop
     d = store.project_dir(pid) / "render"
     d.mkdir(exist_ok=True)
     clips, durs, trans, srt_rel, t = [], [], [], [], 0.0
+    src_px: tuple[int, int] = (0, 0)       # OBS-08: largest measured size among the AI-generated clips
     vwins: list[list[tuple[float, float]]] = []
     n = len(p["shots"])
     for i, shot in enumerate(p["shots"]):
@@ -2170,8 +2171,12 @@ def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop
             voices.append((store.abspath(pid, shot["narr_audio"]), narr_delay))
             narr_len = shot.get("narr_audio_len", 0)
         dur = max(float(shot["duration"]), dlg_len + narr_len + 0.6, (narr_delay + narr_len + 0.4) if narr_len else 0)
-        if shot.get("video_has_voice") and shot.get("video_real"):
-            dur = max(dur, media.probe(src)["duration"])
+        if shot.get("video_real") and shot.get("video") and src.exists():
+            pr = media.probe(src)
+            if pr["width"] * pr["height"] > src_px[0] * src_px[1]:
+                src_px = (pr["width"], pr["height"])
+            if shot.get("video_has_voice"):
+                dur = max(dur, pr["duration"])
         native_vol = 1.0 if shot.get("video_has_voice") else (0.3 if voices else 0.8)
         win = []
         if dlg_len:
@@ -2245,7 +2250,10 @@ def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop
                         "cover": store.rel(pid, cover) if cover else "", "duration": round(t, 1),
                         "stale": False, "made_at": time.time(),
                         "real_shots": sum(1 for s in px["shots"] if s.get("video_real")), "shots": len(px["shots"]),
-                        "resolution": f"{size[0]}x{size[1]}", "bgm": bgm_kind, "bgm_note": bgm_note,
+                        "resolution": f"{size[0]}x{size[1]}",
+                        # OBS-08: `resolution` is the final film; this is what the model actually returned
+                        "source_resolution": f"{src_px[0]}x{src_px[1]}" if src_px[0] else "",
+                        "upscaled": bool(src_px[0] and min(src_px) < min(size)), "bgm": bgm_kind, "bgm_note": bgm_note,
                         "loudness": loud,
                         "video_track": round(v_len, 2), "audio_track": round(a_len, 2),
                         "size_mb": round(final.stat().st_size / 1e6, 1)}

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: bug-ledger fixes
+- BUG-04: the ask-first gate now looks at the project's stored brief as well as the current turn, and the model is
+  shown the brief. A first turn that is only an instruction ("生成", "make it, 20s") on a project that has a subject
+  goes straight to production; a request with no subject anywhere still gets the questions.
+- OBS-07: delivered TTS WAV files get a real RIFF/data length (the streaming placeholder read as 44739 s for a 3.7 s
+  line). `media.wav_duration` is unchanged.
+- OBS-08: `output.source_resolution` (measured on the AI-generated clips) and `output.upscaled` next to the existing
+  `resolution` (the final film). The film tab shows "生成 … → 成片 …".
+
 ## Unreleased (2026-12-07): SOTA model presets
 - Defaults moved to the models verified on 2026-12-07: `qwen4-max` (LLM and VL), `wan2.7-image-pro`,
   `wan3.0-video-prime` (fallback `wan3.0-video`), `qwen3-tts-flash`, `videoretalk`, `qwen-audio-3.1-asr-flash`,

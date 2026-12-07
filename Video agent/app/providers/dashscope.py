@@ -87,6 +87,43 @@ def classify_error(status_code: int | None = None, api_code: str = "", message: 
     return "Network Error"
 
 
+def fix_wav_header(path: str | Path) -> bool:
+    """OBS-07: streaming TTS writes placeholder RIFF/data lengths (0x7FFFFFFF, read as ~44739 s for a 3.7 s line).
+    Rewrite both from the real byte count so any player reads the right duration. Returns True when the header
+    was changed. A file whose header already fits (including one with trailing chunks) is left alone, and a
+    non-WAV payload is ignored."""
+    import struct
+    path = Path(path)
+    try:
+        with open(path, "r+b") as f:
+            head = f.read(12)
+            if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WAVE":
+                return False
+            size = path.stat().st_size
+            block = 0
+            pos = 12
+            while pos + 8 <= size:
+                f.seek(pos)
+                cid, clen = struct.unpack("<4sI", f.read(8))
+                if cid == b"fmt " and clen >= 16:
+                    block = struct.unpack("<H", f.read(16)[12:14])[0]
+                if cid == b"data":
+                    avail = size - (pos + 8)
+                    if block:
+                        avail -= avail % block
+                    if clen <= avail and clen not in (0, 0xFFFFFFFF):
+                        return False                      # already a valid length
+                    f.seek(pos + 4)
+                    f.write(struct.pack("<I", avail))
+                    f.seek(4)
+                    f.write(struct.pack("<I", min(size - 8, 0xFFFFFFFF)))
+                    return True
+                pos += 8 + clen + (clen & 1)
+    except OSError:
+        return False
+    return False
+
+
 class DashScopeError(RuntimeError):
     def __init__(self, message: str, *, category: str = "", status_code: int | None = None,
                  api_code: str = "", task_id: str = "", model: str = ""):
@@ -503,6 +540,7 @@ class DashScope:
         audio = ((jb.get("output") or {}).get("audio") or {})
         if audio.get("url"):
             p = self.download(audio["url"], out)
+            fix_wav_header(p)
             self._audit("tts", model_used, http_status=200, elapsed_s=time.time() - t0, final_status="succeeded")
             return p
         if audio.get("data"):
@@ -510,6 +548,7 @@ class DashScope:
                 out_p = Path(out)
                 out_p.parent.mkdir(parents=True, exist_ok=True)
                 out_p.write_bytes(base64.b64decode(audio["data"]))
+                fix_wav_header(out_p)
             except OSError as e:
                 self._audit("tts", model_used, http_status=200, error_category="File Storage Error",
                             error_reason=str(e), elapsed_s=time.time() - t0, final_status="failed")

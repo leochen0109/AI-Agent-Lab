@@ -753,7 +753,7 @@ function filmHTML() {
     ${o.video && o.stale ? `<div class="warnbox">分镜或素材有更新，当前成片不是最新版本，建议重新合成。</div>` : ''}
     ${o.bgm_note ? `<div class="warnbox">${esc(o.bgm_note)}</div>` : ''}
     ${o.video ? `<video src="${F(o.video)}" controls ${o.cover ? `poster="${F(o.cover)}"` : ''}></video>
-      <div class="info"><span class="stat">时长 ${o.duration}s${o.resolution ? ' · ' + o.resolution : ''}${o.size_mb ? ' · ' + o.size_mb + ' MB' : ''}${o.bgm ? ' · 配乐：' + ({ uploaded: '已上传', ai: 'AI 生成' }[o.bgm] || '程序合成') : ''}${o.loudness && o.loudness.lufs != null ? ` · 响度 ${o.loudness.lufs} LUFS` : ''}</span><span class="stat">${o.shots} 个镜头 · ${o.real_shots} 个为 AI 生成视频${o.real_shots < o.shots ? '，其余为动态分镜' : ''}</span>
+      <div class="info"><span class="stat">时长 ${o.duration}s${o.source_resolution ? ` · 生成 ${o.source_resolution} → 成片 ${o.resolution}${o.upscaled ? '（放大）' : ''}` : (o.resolution ? ' · 成片 ' + o.resolution : '')}${o.size_mb ? ' · ' + o.size_mb + ' MB' : ''}${o.bgm ? ' · 配乐：' + ({ uploaded: '已上传', ai: 'AI 生成' }[o.bgm] || '程序合成') : ''}${o.loudness && o.loudness.lufs != null ? ` · 响度 ${o.loudness.lufs} LUFS` : ''}</span><span class="stat">${o.shots} 个镜头 · ${o.real_shots} 个为 AI 生成视频${o.real_shots < o.shots ? '，其余为动态分镜' : ''}</span>
       <a class="btn" href="${F(o.video)}" download="${esc(p.title)}.mp4">⬇ 下载 MP4</a><a class="btn" href="${F(o.srt)}" download="${esc(p.title)}.srt">⬇ 字幕 SRT</a><a class="btn" href="/api/projects/${p.id}/bundle.zip" download="${esc(p.title || p.id)}_bundle.zip">📦 导出成片包 (ZIP)</a></div>`
       : `<div class="empty"><b>还没有成片</b>${p.shots.length ? '分镜已就绪，点击下方「合成成片」即可（没有视频的镜头会自动用首帧做动态分镜）。' : '完成分镜后由剪辑 Agent 拼接、混音、加字幕。'}</div>`}
     <div class="toolbar" style="margin-top:14px">

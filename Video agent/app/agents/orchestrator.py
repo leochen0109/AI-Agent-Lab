@@ -29,6 +29,7 @@ SYSTEM = """你是「万镜 Agent」的制片人，一个本地运行的 AI 视�
    不要调用任何生产工具（write_script / design_anchors / plan_storyboard / run_production），也不要自己编一个用户没要的故事：
    用一句话说明还缺什么，然后问 2-3 个简短的问题（主题或内容、时长与画幅、风格或受众），等用户回答。
    只要给了具体的主题或画面（哪怕很短，例如「日落时分一个人在海滩奔跑，10秒 16:9」），就直接开工，不要来回追问。
+   上下文里有 [项目 brief：…] 且其中已有主题时，本轮即使只是「生成」「开始」「make it」这类指令，也按这个 brief 直接开工。
    同一个请求里画幅互相矛盾（例如同时出现 16:9 和 9:16、横屏和竖屏）时：能从用途判断就选一个，并在回复里写明选了哪个和原因，
    再 update_settings；判断不了就先问用户。时长极短（6 秒以内）可以只用 1-2 个镜头；时长很长也按目标时长规划，不要擅自缩短。
    用户用英文提需求时，用英文回复。
@@ -597,7 +598,13 @@ def _user_context(p: dict, text: str, mode: str, skill: str, attachments: list[d
                  f"生成模式：{'真实模型' if settings.project_media_mode(p) == 'real' else '模拟（未配置 DashScope Key，画面为占位图）'}]")
     for a in attachments:
         lines.append(f"[附件：{a['kind']} {a['name']} → upload_path={a['path']}]")
-    if not p.get("script") and not p.get("shots") and not attachments and mode == "create" and is_underspecified(text):
+    # BUG-04: the project's stored brief counts. A turn that is only an instruction ("生成", "make it, 20s")
+    # on a project that already has a subject goes straight to production; ask only when both are empty.
+    brief = (p.get("brief") or "").strip()
+    if brief and brief != (text or "").strip():
+        lines.append(f"[项目 brief：{brief[:600]}]")
+    if (not p.get("script") and not p.get("shots") and not attachments and mode == "create"
+            and is_underspecified(text) and is_underspecified(brief)):
         lines.append("[提示：这条需求没有具体的主题或画面。先问 2-3 个简短的问题，不要调用生产工具]")
     if aspect_conflict(text):
         lines.append("[提示：需求里的画幅互相矛盾。明确选一个并在回复里写明原因，或先问用户]")
