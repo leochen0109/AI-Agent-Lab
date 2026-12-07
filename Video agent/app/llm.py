@@ -195,7 +195,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
         else:
             if json_mode:
                 kwargs["response_format"] = {"type": "json_object"}
-            if m.startswith("qwen3") and not vision:
+            if m.startswith(("qwen3", "qwen4")) and not vision:
                 kwargs["extra_body"] = {"enable_thinking": False}
         try:
             text, calls, usage = _run(client, kwargs)

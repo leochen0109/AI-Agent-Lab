@@ -190,3 +190,47 @@ def test_catalogue_offers_omni_as_llm_and_vl_but_keeps_qwen4_max_recommended():
     assert models_catalog.sota_defaults()["llm_model"] == "qwen4-max" and models_catalog.sota_defaults()["vl_model"] == "qwen4-max"
     assert settings.DEFAULTS["llm_model"] == "qwen4-max" and settings.DEFAULTS["allow_model_fallback"] is False
     assert models_catalog.sota_defaults()["omni_model"] == "qwen3.5-omni-plus"        # the Omni slot is unchanged
+
+
+# ---------------------------------------------------------------- qwen4 thinking default
+@pytest.mark.parametrize("model", ["qwen4-max", "qwen3.8-max"])
+def test_qwen4_and_qwen3_send_enable_thinking_false(monkeypatch, model):
+    """DashScope turns deep thinking on by default for qwen4-max: ~4x output tokens and minutes per task."""
+    client = FakeClient()
+    seen = []
+
+    def create(**kw):
+        seen.append(kw)
+        return NS(choices=[NS(message=NS(content="ok", tool_calls=None))], usage=None)
+    client.chat.completions.create = create
+    use(monkeypatch, client, llm_model=model)
+    assert llm.chat([{"role": "user", "content": "u"}])["content"] == "ok"
+    assert seen[0]["model"] == model and seen[0]["extra_body"] == {"enable_thinking": False}
+
+
+def test_qwen4_thinking_only_400_still_retries_once_on_the_same_model(monkeypatch):
+    calls = []
+
+    def create(**kw):
+        calls.append((kw["model"], (kw.get("extra_body") or {}).get("enable_thinking")))
+        if (kw.get("extra_body") or {}).get("enable_thinking") is not True:
+            raise Err("parameter.enable_thinking must be set to true for this model")
+        return NS(choices=[NS(message=NS(content="ok", tool_calls=None))], usage=None)
+    client = FakeClient()
+    client.chat.completions.create = create
+    use(monkeypatch, client, llm_model="qwen4-max", allow=False)
+    assert llm.chat([{"role": "user", "content": "u"}])["model"] == "qwen4-max"
+    assert calls == [("qwen4-max", False), ("qwen4-max", True)]
+
+
+def test_vision_calls_keep_their_existing_thinking_behaviour(monkeypatch):
+    client = FakeClient()
+    seen = []
+
+    def create(**kw):
+        seen.append(kw)
+        return NS(choices=[NS(message=NS(content="ok", tool_calls=None))], usage=None)
+    client.chat.completions.create = create
+    use(monkeypatch, client, vl_model="qwen4-max")
+    llm.chat([{"role": "user", "content": "看图"}], vision=True)
+    assert "extra_body" not in seen[0]
