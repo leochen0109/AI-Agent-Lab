@@ -24,7 +24,7 @@ V5.0 新增内容（全部离线，$0）：
   （镜头干净率、未知引用、修改一致性及差值），并跟随“仅看里程碑 / 全部运行”视图。
 - `POST /api/reviews/{eid}` 现在会刷新所有评过这次执行的已完成基准的 `EvaluationResult` 和 `BenchmarkRun.metrics`
   （与文本评审用的是同一个函数），并返回 `refreshed_runs` / `skipped_runs`。AI 标注从不被修改。
-- `GET /api/meta` 当时返回 `platform_version: 5.0.0`（现为 `5.1.0`，`spec: docs/V5.1_Spec.md`）；规则、评分标准、计分和划分的版本标识都不变。
+- `GET /api/meta` 返回 `platform_version: 5.2.0`、`spec: docs/V5.2_Spec.md`；规则、评分标准、计分和划分的版本标识都不变。
 
 V4 新增内容（全部离线，$0）：
 - 只要媒体是模拟的，就可以选择 WF-LIVE：可以是全局模拟，也可以在视频 Agent 支持时按项目模拟（契约 I2）。
@@ -134,7 +134,7 @@ LDPS_FAST=1 .venv/bin/python -m backend.seed                          # 加 --re
 - 报告：每份报告成为一个 Agent 版本（`WF·<标签>`）和一次已完成的基准运行。导入不调用任何模型。
 - 规则（`backend/evaluation/workflow_rules.py`，`wf-rules-v1`）按 Agent 的 V4 §2 约定在本平台独立实现，不使用 Agent 自己的校验器。流程上第一个不通过的环节即失败分类。
 - 文本评审器（`text:<模型>:p<哈希>`）会产生费用，只在你要求时运行：环节视图的"运行文本评审器"按钮，或带 `text_judge: true` 的基准运行。在此之前，规则全部通过的运行记为 `needs_review`（等待文本评审），不进入复核队列。
-- 实时运行（Agent 选 `WF-LIVE`）原样发送任务文本，只有任务写明时才传 skill 和设置；Agent 报告的媒体模式不是 `mock` 时拒绝执行，因此不会产生图像或视频费用，大模型仍会收费。从 Agent 预置项目开始的编辑对话只能在其自带运行器中执行。
+- 实时运行（Agent 选 `WF-LIVE`）原样发送任务文本，只有任务写明时才传 skill 和设置；Agent 报告的媒体模式不是 `mock` 时拒绝执行，因此不会产生图像或视频费用，大模型仍会收费。从 Agent 预置项目开始的编辑对话，在 Agent 支持契约 I5（`supports_project_seed`，仅限模拟媒体）时可以实时运行：WF-LIVE 先通过 HTTP 预置基础项目，再发送编辑轮次（54 题 Release v1 的 10 组编辑就是这样跑的，通过 9 组）；不支持 I5 的 Agent 仍需导入其自带运行器的报告。
 - 抽查：逐镜头给出可接受或不可接受及原因。对 `v4_release` 使用与 Agent 的 `reports/V4/spot_review.md` 相同的 30 个镜头，"导出结论"可贴回该文件。
 - 模拟 V1 / V2 / V3 会产出带指定错误的工作流内容，离线也能演示和测试。
 
@@ -187,7 +187,8 @@ data/                    SQLite 数据库与产物（运行时生成，不入库
 
 ```bash
 pip install -r requirements-dev.txt && python -m playwright install chromium
-python -m pytest            # 91 个测试：单元、API 集成，以及覆盖页面与主要流程的浏览器测试
+LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e   # 193 个离线测试：单元与 API 集成
+python -m pytest tests/e2e   # 22 个 Playwright 浏览器测试：页面与主要流程（需先构建 web/）
 ```
 
 测试使用临时数据目录，全程离线。未构建 `web/` 或未安装浏览器时会跳过端到端测试。

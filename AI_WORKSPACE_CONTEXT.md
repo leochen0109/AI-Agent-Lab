@@ -21,7 +21,7 @@ This workspace contains two distinct software products with a strict **System Un
 1. **Video Agent (Wanjing Agent Local)** — *`Video agent/`*
    - An AI video-production Agent (Producer orchestrator + Screenwriter, Anchor Designer, Director, Prompt Engineer, Camera, Voice, Editor, QA).
    - Serves as the **first demonstration scenario** for Agent Eval Studio.
-   - Current specification: `Video agent/docs/V4_Spec.md`.
+   - Current specification: `Video agent/docs/V5.2_Spec.md` (on top of `V5.1`, `V5.0` and `V4_Spec.md`); current release `v5.2.2`.
 2. **Agent Eval Studio (LLM Data Processing Solution / LDPS)** — *`Agent Eval Studio/`*
    - A **general-purpose LLM Data Processing and Agent Evaluation Platform** designed to support multiple Agent domains (Video Generation Agents, Coding Agents, Customer Service Agents, Data Analysis Agents) via pluggable Domain Packs.
    - Retains the connected **eight-stage end-to-end data pipeline**:
@@ -33,7 +33,7 @@ This workspace contains two distinct software products with a strict **System Un
      6. Evaluation Dataset Construction
      7. Independent Evaluation & Benchmarking
      8. Improvement & Regression Testing
-   - Current specification: `Agent Eval Studio/docs/V3_Spec.md` (consolidating `v1.1`, `v2.0`, `v2.1`).
+   - Current specification: `Agent Eval Studio/docs/V5.2_Spec.md` (platform `5.2.0`, on top of `V5.1`, `V5.0`, `V4_Spec.md` and the `V3_Spec.md` architecture that consolidates `v1.1`, `v2.0`, `v2.1`).
 
 ---
 
@@ -61,15 +61,15 @@ AI Agent Lab/
 ├── PROJECT_STATUS.md                # Live cross-project status & verification tracker
 ├── Shared/
 │   └── INTEGRATION_CONTRACT.md      # Cross-project HTTP & file contract
-├── Video agent/                     # Video Agent (Git repo: wanjing-agent-local, branch v4)
+├── Video agent/                     # Video Agent (tracked by the AI-Agent-Lab monorepo, branch main)
 │   ├── AI_CONTEXT.md
 │   ├── README.md
-│   ├── docs/                        # V4_Spec.md, ARCHITECTURE.md, API.md
+│   ├── docs/                        # V5.x / V4 specs, ARCHITECTURE.md, API.md
 │   └── app/  eval/  reports/  tests/  web/
-└── Agent Eval Studio/               # General-purpose LDPS platform (independent repo target)
+└── Agent Eval Studio/               # General-purpose LDPS platform (same monorepo)
     ├── AI_CONTEXT.md
     ├── README.md / README.zh-CN.md
-    ├── docs/                        # V3_Spec.md + legacy v1.1/v2.0/v2.1
+    ├── docs/                        # V5.x / V4 / V3 specs + legacy v1.1/v2.0/v2.1, evidence & reports
     └── backend/  frontend/  web/  tests/
 ```
 

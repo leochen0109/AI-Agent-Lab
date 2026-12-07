@@ -757,8 +757,14 @@ def bench_create(body: dict = Body(...)):
 def bench_list(domain_id: str | None = None):
     with session() as s:
         avs = {a.id: a for a in s.scalars(select(AgentVersion))}
+        dvs = {v.id: v for v in s.scalars(select(DatasetVersion))}
+        names = {d.id: d.name for d in s.scalars(select(Dataset))}
+
+        def dataset(vid):                            # "<name> v<n>", never "… v1 v1" (same label as the Overview trend)
+            v = dvs.get(vid)
+            return analysis.dataset_label(names.get(v.dataset_id, "?"), v.version) if v else ""
         return [{**r.to_dict(), "label": avs[r.agent_version_id].label, "agent_key": avs[r.agent_version_id].key,
-                 "released_at": avs[r.agent_version_id].released_at}
+                 "released_at": avs[r.agent_version_id].released_at, "dataset": dataset(r.dataset_version_id)}
                 for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()))
                 if not domain_id or (r.domain_id or domains.DEFAULT_DOMAIN) == domain_id]
 

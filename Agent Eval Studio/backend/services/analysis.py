@@ -98,8 +98,8 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
             else s.scalar(select(func.count()).select_from(Execution).where(Execution.mode == "real")),
             "task_success_rate": round(sum(r["success"] for r in rows) / n, 4),
             "avg_quality": round(sum(r["score"] for r in rows) / n, 4),
-            "pending_reviews": s.scalar(select(func.count()).select_from(ReviewItem).where(ReviewItem.status == "open")),
-            "active_dataset_versions": s.scalar(select(func.count()).select_from(DatasetVersion).where(DatasetVersion.status.in_(["published", "frozen"]))),
+            "pending_reviews": _pending_reviews(s, domain_id),
+            "active_dataset_versions": _active_versions(s, domain_id),
             "latest_benchmark": next((p for p in trend if latest and p["run_id"] == latest.id), None),
         },
         "trend": trend,                                    # every run, as before (backward compatible)
@@ -119,6 +119,23 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
         "pinned_count": pinned_count,
         "workflow_impact": workflow_impact(s, wf_trend),
     }
+
+
+def _pending_reviews(s: Session, domain_id: str | None) -> int:
+    """Open review items; with a domain, only those whose execution's task is in it (coding_agent never shows video's)."""
+    q = select(func.count()).select_from(ReviewItem).where(ReviewItem.status == "open")
+    if domain_id:
+        q = q.join(Execution, Execution.id == ReviewItem.execution_id).join(Task, Task.id == Execution.task_id) \
+            .where(Task.domain_id == domain_id)
+    return s.scalar(q) or 0
+
+
+def _active_versions(s: Session, domain_id: str | None) -> int:
+    """Published or frozen dataset versions; with a domain, only versions of that domain's datasets."""
+    q = select(func.count()).select_from(DatasetVersion).where(DatasetVersion.status.in_(["published", "frozen"]))
+    if domain_id:
+        q = q.join(Dataset, Dataset.id == DatasetVersion.dataset_id).where(Dataset.domain_id == domain_id)
+    return s.scalar(q) or 0
 
 
 def is_pinned(run: BenchmarkRun) -> bool:

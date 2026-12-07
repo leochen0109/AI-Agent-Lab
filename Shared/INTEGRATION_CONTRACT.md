@@ -61,8 +61,9 @@ Used by `Agent Eval Studio/backend/adapters/wanjing_workflow.py` (`WanjingWorkfl
 - **Cancellation:** `POST {VIDEO_AGENT_URL}/api/projects/{pid}/cancel`
   - Video Agent checks cancellation between steps; LDPS waits up to `LDPS_REAL_STOP_WAIT_S` (default 90 s) and records `cancelled`.
 
-### 2.4 Known Limitation for Multi-Turn Edit Fixtures
-- Edit conversations that require starting from a pre-built base project (`spec.base` in `eval/edits.json`) cannot currently be constructed over HTTP alone. `WF-LIVE` explicitly rejects them with `error.type = "unsupported"` and directs the user to import the report produced by Video Agent's runner (`python -m app.tools.eval_workflow`).
+### 2.4 Multi-Turn Edit Fixtures (live seeding via I5)
+- Edit conversations that start from a pre-built base project (`spec.base` in `eval/edits.json`) are now run live: when the agent reports `supports_project_seed` (`GET /api/meta`), `WF-LIVE` seeds the base project over HTTP with Contract **I5** (§5, mock media only) and then sends the edit turns. The 54-task Release v1 benchmark ran its 10 edit conversations this way (`9/10` passed).
+- Only an agent without I5 (or not in mock media) still gets `error.type = "unsupported"` for these fixtures; for such an agent, import the report produced by Video Agent's runner (`python -m app.tools.eval_workflow`).
 
 ---
 
@@ -98,9 +99,9 @@ Used by `Agent Eval Studio/backend/services/workflow.py` (`POST /api/workflow/fi
 
 ---
 
-## 5. Contract Evolution (I1 to I4)
+## 5. Contract Evolution (I1 to I5)
 
-**Status: implemented in Video Agent on 2026-12-06 (offline-tested, not yet committed or released).** All four are additive: no existing field, endpoint or report key changed. Tests: `Video agent/tests/test_contract_extensions.py`.
+**Status: implemented & released** (I1 to I4 in `v4.0.x`, I5 in `v5.2.1`; current monorepo release `v5.2.2`). All five are additive: no existing field, endpoint or report key changed. Tests: `Video agent/tests/test_contract_extensions.py` covers I1 to I4; I5 was verified by the live 54-task run and has no dedicated automated test yet.
 
 ### I1. Stage traces: `GET /api/projects/{pid}/traces`
 

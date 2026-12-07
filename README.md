@@ -6,11 +6,11 @@
 
 围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
 
-![Release](https://img.shields.io/badge/release-v5.2.0-blueviolet)
+![Release](https://img.shields.io/badge/release-v5.2.2-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
-![Tests](https://img.shields.io/badge/offline%20tests-367%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/offline%20tests-390%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md) · [万镜 Video Agent](Video%20agent/README.md) · [集成契约](Shared/INTEGRATION_CONTRACT.md) · [项目进度](PROJECT_STATUS.md) · [AI 共享上下文](AI_WORKSPACE_CONTEXT.md)
@@ -136,8 +136,9 @@ AI Agent Lab/
 
 | 验证维度 | 实测结果 | 证据来源 |
 |---|---|---|
-| **离线自动化测试** | Agent Eval Studio **183 通过**（+22 Playwright E2E） · Video Agent **184 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + Playwright E2E + `scan_secrets` |
+| **离线自动化测试** | Agent Eval Studio **193 通过**（+22 Playwright E2E） · Video Agent **197 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + Playwright E2E + `scan_secrets` |
 | **发布级评测集（Release Tier）** | **54 条去重需求**（9 技能×4 + 8 边界 + 10 多轮编辑），固定 ID 确定性划分 **12/54 (22%) 隐藏集**，0 泄漏 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V4_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V4_Implementation_Notes.md) |
+| **54 题 Release v1 实测（`WF-LIVE`，v5.2.2 离线重评）** | 成功率 **`66.7% (36/54)`** · 平均质量 **`91.6%`** · dev `61.3%` / val `81.8%` / **hidden `66.7%`** · 多轮编辑（I5 实时预置）`9/10` · 干净镜头 `391/400` · 未知引用 `0` · 锚点误报 `10 → 1` | [v52_release_54_report.md](Agent%20Eval%20Studio/docs/v52_release_54_report.md) |
 | **V5.0 工作流硬规则通过率** | V3 基线 `45/73 (62%)` → V4 `121/123 (98.4%)` → **V5.0 `111/112 (99.1%)`**（任务级硬规则 **`88.9% (16/18)`**） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
 | **未知锚点引用** | V3 基线 `26` → V5.0 **`0`** | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
 | **多轮编辑一致性（I4 独立校验）** | V3 基线 `2/8` → V5.0 **`8/8 (100%)`**（经 I4 前后快照独立验证） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |

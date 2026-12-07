@@ -35,7 +35,11 @@ function ExportReport({ ids, lang }: { ids: string[]; lang: string }) {
 function pickDefault(runs: any[]): string[] {
   const done = runs.filter((r) => r.status === "done");
   if (!done.length) return [];
-  const dv = done[0].dataset_version_id; // newest first
+  // newest first: the newest dataset version with two or more finished runs, so the page opens on a real comparison;
+  // only when no dataset has two runs, the newest run's dataset
+  const count: Record<string, number> = {};
+  for (const r of done) count[r.dataset_version_id] = (count[r.dataset_version_id] || 0) + 1;
+  const dv = (done.find((r) => count[r.dataset_version_id] >= 2) || done[0]).dataset_version_id;
   const latest: Record<string, any> = {};
   for (const r of done.filter((r) => r.dataset_version_id === dv)) if (!latest[r.label]) latest[r.label] = r;
   const order = ["V1", "V2", "V3", "REAL", "CODE-V1", "CODE-V2"];
@@ -129,7 +133,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" disabled={r.status !== "done"} checked={sel.includes(r.id)} onChange={() => toggle(r.id)} /></td>
                   <td className="font-medium">{r.name}</td>
                   <td><Agent label={r.label} keyName={r.agent_key} /></td>
-                  <td className="mono text-[11.5px] faint">{r.dataset_version_id.slice(-6)}</td>
+                  <td className="text-[12px] muted whitespace-nowrap" data-testid="run-dataset" title={r.dataset_version_id}>{r.dataset || r.dataset_version_id.slice(-6)}</td>
                   <td><span className="inline-flex items-center gap-1.5">{r.status === "running" ? <Progress p={r.progress} /> : <Status s={r.status} />}
                     {(r.status === "cancelled" || r.status === "failed") && <button className="btn btn-sm" data-testid="resume-run"
                       onClick={(e) => { e.stopPropagation(); resumeRun(r.id); }}>{tr("Resume")}</button>}</span></td>

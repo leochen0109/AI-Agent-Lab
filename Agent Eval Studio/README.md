@@ -31,7 +31,7 @@ What V5.0 adds (all offline, $0):
 - `POST /api/reviews/{eid}` now refreshes `EvaluationResult` and `BenchmarkRun.metrics` of every finished benchmark that
   scored the execution (the same helper as the text judge) and returns `refreshed_runs` / `skipped_runs`. AI annotations
   are never modified.
-- `GET /api/meta` reported `platform_version: 5.0.0` (now `5.1.0`, `spec: docs/V5.1_Spec.md`); rule, rubric, scoring and split
+- `GET /api/meta` reports `platform_version: 5.2.0` and `spec: docs/V5.2_Spec.md`; rule, rubric, scoring and split
   identifiers are unchanged.
 
 What V4 added (all offline, $0):
@@ -157,7 +157,10 @@ reports (`reports/V4/eval_<label>.json`, real LLM with mocked media). This platf
   `needs_review` ("waiting for the text judge"), and it is not added to the review queue.
 - Live runs (agent `WF-LIVE`) send the task text unchanged, plus skill and settings only when the task states them.
   They refuse to start unless the agent reports media mode `mock`, so no image or video is ever paid for. The language
-  model is still paid. Edit conversations that start from the agent's prepared base project run only in its own runner.
+  model is still paid. Edit conversations that start from the agent's prepared base project run live when the agent
+  supports Contract I5 (`supports_project_seed`, mock media only): WF-LIVE seeds the base project over HTTP, then sends the
+  edit turns (the 54-task Release v1 ran its 10 edit conversations this way, 9 passed). For an agent without I5, import
+  the report of its own runner instead.
 - Spot review: per-shot OK / Not OK with a reason. For `v4_release` it uses the same 30 shots as the agent's
   `reports/V4/spot_review.md`, and "Export verdicts" gives text to paste back there.
 - Mock V1 / V2 / V3 produce workflow outputs with deliberate faults, so all of this also works offline.
@@ -217,7 +220,8 @@ data/                    SQLite DB and artifacts (created at runtime, git-ignore
 
 ```bash
 pip install -r requirements-dev.txt && python -m playwright install chromium
-python -m pytest            # 91 tests: unit, API integration, and browser tests of the pages and main flows
+LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e   # 193 offline tests: unit and API integration
+python -m pytest tests/e2e   # 22 Playwright browser tests of the pages and main flows (build web/ first)
 ```
 
 The suite runs offline on a temporary data directory. The e2e test is skipped when `web/` is not built or no browser is

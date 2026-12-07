@@ -1,6 +1,6 @@
 # Cross-Project Status & Verification Tracker
 
-> **Last Verified:** 2026-12-06 (grounded strictly in actual repository files, Git state, and report outputs — no assumptions).  
+> **Last Verified:** 2026-12-07 (grounded strictly in actual repository files, Git state, and report outputs — no assumptions).  
 > **Update Rule:** Update this file only with verified facts (commit hashes, executed test counts, dated report artifacts).
 
 ---
@@ -10,9 +10,9 @@
 | Item | Current Verified State |
 |---|---|
 | **Git Repository** | Single monorepo `AI-Agent-Lab` (`https://github.com/leochen0109/AI-Agent-Lab.git`) rooted at `AI Agent Lab/`, branch `main` tracking `origin/main` |
-| **Release Tag** | `v5.2.1` (Contract I5 live mock project seeding + `text_judge` batch retry + complete 54-task Release v1 live benchmark `51.9%` success / `86.3%` avg quality / `9/10` live edits / `391/400` clean shots + sanitized Studio DB snapshot) |
+| **Release** | **`v5.2.2`** on `main` (not tagged yet; latest tag `v5.2.1`). v5.2.2 = text-judge re-parse and offline re-score of the 54-task Release v1 (`71373cf`), Video Agent V5.2.2 fixes (`843800f`), Overview per-dataset trend tabs (`2b22085`), domain-scoped KPIs + `coding_agent` demo in the snapshot + per-dataset `/workflow/` & `/benchmarks/` defaults (this commit). |
 | **Directory Topology** | Parallel sibling folders under `AI Agent Lab/`: `Video agent/`, `Agent Eval Studio/`, and `Shared/`, all tracked by the one monorepo. |
-| **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded as the working repo by the monorepo. Agent Eval Studio V3 work is **uncommitted** in the working tree. `LDPS_VIDEO_AGENT_DIR` now defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
+| **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded by the monorepo, and all work is committed on `main`. `LDPS_VIDEO_AGENT_DIR` defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
 
 ---
 
@@ -25,7 +25,7 @@
 |---|---|---|
 | **M0–M3 (W1–W9 Implementation)** | **Implemented & Evaluated** | `app/trace.py`, `app/validate.py`, `app/consistency.py`, `app/version.py`, `app/tools/eval_workflow.py` committed on `v4`. |
 | **V4 Workflow Evaluation (`v4_release`)** | **Completed (Mock Media, Real LLM)** | `reports/V4/eval_v4_release.json`: 121/123 shots pass hard rules (98% vs. 45/73 baseline), 0 unknown refs (vs. 26 baseline), 8/8 edit conversations passed (vs. 2/8 baseline). |
-| **Targeted Follow-up Runs** | **Completed (Uncommitted)** | `reports/V4/eval_v4_final2.*`, `eval_v4_targeted3.*` present in workspace (uncommitted). |
+| **Targeted Follow-up Runs** | **Completed & Committed** | `reports/V4/eval_v4_final2.*`, `eval_v4_targeted3.*` tracked in the monorepo. |
 | **M4 Live Smoke Run (¥40 Cap)** | **Completed & Synced to Report** | `reports/V4/m4_live_result.json` (`2026-12-06 12:07:54`): 20 s brief, 5/5 shots `done`, `tool_errors: []`, 19.2 s film (`render/final_121402.mp4`), elapsed 378 s, spent ¥9.01 / ¥40.00. Synced into `V4_Execution_Report.md` §4. |
 | **Contract Extensions I1–I4** | **Implemented & Offline-Tested** | `GET /api/projects/{pid}/traces` (I1), per-project `media_mode` (I2), per-project & per-item `llm_usage` (I3), edit `before_snapshot`/`after_snapshot` (I4), documented in `Shared/INTEGRATION_CONTRACT.md` §5; 12 new tests in `tests/test_contract_extensions.py`. |
 | **Leo's 30-Shot Text Spot Review** | **Completed (24/30)** | `reports/V4/spot_review.md` & `V4_Execution_Report.md`: 24/30 acceptable (80.0%, target ≥ 26/30); 6 concrete workflow defects flagged. |
@@ -42,7 +42,7 @@
 
 | Track / Item | Verified Status | Evidence / Notes |
 |---|---|---|
-| **V2.1 Implementation (Workflow Evaluation)** | **Implemented (Uncommitted in workspace)** | `workflow_rules.py` (`wf-rules-v1`), `text_judge.py`, `wanjing_workflow.py` (`WF-LIVE`), `mock_workflow.py`, `services/workflow.py`, `frontend/src/app/workflow/`, `ShotReview` model. |
+| **V2.1 Implementation (Workflow Evaluation)** | **Implemented & Committed** | `workflow_rules.py` (`wf-rules-v1`), `text_judge.py`, `wanjing_workflow.py` (`WF-LIVE`), `mock_workflow.py`, `services/workflow.py`, `frontend/src/app/workflow/`, `ShotReview` model. |
 | **V2.1 Automated Tests (Offline)** | **Passing** | Per `docs/v21_evidence.md`: 118 tests passing in CI/cloud (incl. Playwright E2E); 106 local unit/integration tests passing offline. |
 | **V2.1 Offline Pre-Check (9 Imported Reports)** | **Completed ($0 Cost)** | All 9 `reports/V4/eval_*.json` imported on temp DB (`LDPS_OFFLINE=1`) and re-checked by `wf-rules-v1`; `v4_release` 30 spot-review shots matched 30/30. |
 | **V3/V4 Real-Use Evidence (`docs/v3_evidence.md`)** | **Live I1–I3 Interop + 5× Stability + Full `WF·v4_release` Text Judge (`72.2%`) Verified** | 2026-12-06: Live `WF-LIVE` run (`exe_2612063fadfb23`) verified I1 (`stage_logs_provided: true`, 1 storyboard self-repair), I2 (`media_mode: "mock"` under global `real`, $0 media), I3 (`12 calls, 26711 in / 5677 out`). Fixed P0 `text_judge.py` string-field bug (`text:qwen-max:pdcadd09c`); re-judging the 7 pending `WF·v4_release` requests passed 5/7, lifting `WF·v4_release` from `44.4%` (`needs_review: 7`) to **`72.2% (13/18)`** (`avg_quality: 92.6%`, `needs_review: 0`). |
@@ -64,14 +64,22 @@
   - **First Complete Live 54-Task `WF-LIVE` Release v1 Benchmark (`bench_26120661cc81b8`, `v5.2.1`, 2026-12-07):** Completed `54/54` (`status: done`, `54/54` project-level `media_mode=mock` / ¥0 media cost; report exported to `Agent Eval Studio/docs/v52_release_54_report.md`, sanitized DB snapshot saved to `Agent Eval Studio/snapshots/ldps_v52_release.db.gz`).
     - **V5.2.1 Fixes Applied:** Added Contract Extension **I5** (`supports_project_seed` / `seed_project` in mock mode only) across Video Agent & `wanjing_workflow.py` plus 1× `JSONDecodeError`/short-batch retry in `text_judge.py`.
     - **Verified Final Results:** **`51.9%` (`28/54`)** overall success (balanced across splits: `dev 48.4%`, `val 63.6%`, **`hidden 50.0%`**), **`86.3%`** avg quality, **`77.8%`** hard-rule pass, **`9/10 (90.0%)`** live multi-turn edits, **`391/400 (97.75%)`** clean shots, `0` unknown refs, `needs_review` reduced `12 → 2`. Stage pass rates: `script 100%`, `prompts 100%`, `tools 100%`, `assembly 100%`, `intake 97.7%`, `anchors 97.6%`, `edit 90.0%`, `storyboard 76.2%`.
+- **V5.2.2 (on `main`, 2026-12-07 — 390 offline + 22 E2E = 412 passing):**
+  - **Agent Eval Studio:** **193 offline + 22 Playwright E2E = 215 passed** (`PLATFORM_VERSION = "5.2.0"`, scoring / rule / rubric / split / text-judge prompt identifiers unchanged, `text:qwen-max:pdcadd09c`).
+    - `text_judge.py` re-parse fixes (`71373cf`): broken-JSON debris (`[`), stringified arrays, denied problems ("…一致，没有冲突"), field-name noise, prompt-timing remarks and bare anchor names are no longer conflicts; `start_state` / `end_state` sent to the judge.
+    - **54-task Release v1 re-scored offline ($0, stored replies re-parsed, annotations appended):** **`66.7% (36/54)`** success (was `57.4%` before the re-parse, `51.9%` in the v5.2.1 report), **`91.6%`** avg quality, `77.8%` hard-rule pass (unchanged), by split `dev 61.3%` / `val 81.8%` / **`hidden 66.7%`**; `Anchors` false positives cleared `10 → 1`, `Storyboard` `9 → 12` (stringified state-change arrays now counted item by item). Report: `Agent Eval Studio/docs/v52_release_54_report.md`.
+    - Overview (`2b22085`): one trend tab per dataset version, single-run baseline scorecard, Workflow Impact on one dataset only; KPIs `pending_reviews` / `active_dataset_versions` scoped to the selected domain; `/workflow/` stage comparison and `/benchmarks/` default selection per dataset (never 18-task and 54-task runs on the same columns); runs list shows the dataset name.
+    - Snapshot `ldps_v52_release.db.gz`: `coding_agent` demo restored (5 tasks, `CODE-V1` 0% → `CODE-V2` 100%, both pinned, 1 verified improvement), Release v1 run pinned; 0 secrets.
+  - **Video Agent (`843800f`):** **197 passed**, `0` secret findings: hard-first repair choice, silent b-roll pruning for short targets, speaker/anchor name alignment, voice-only edit scope, no-face lip-sync fallback.
 - **V5.3 (Planned):** Second **real** external Agent integration (real LLM-backed `coding_agent` running full 8-stage pipeline) to prove multi-domain platform generality.
 - **V5.4 (Planned):** Live Docker Compose + PostgreSQL deployment verification & complete open-source showcase package.
 
 ## 5. Open Decisions & Next Actions
 
 1. **Product Owner (Leo):**
-   - Authorize the live 54-task `WF-LIVE` benchmark run on `Video Agent Workflow Release v1` (project-level mock media = ¥0 media cost, LLM-only ≈ ¥10–20) + 12 hidden-set human baseline reviews to flip the release dataset to `frozen` and populate real Judge Calibration metrics (`n ≥ 30`).
+   - Review the 12 hidden-set reference executions of `Video Agent Workflow Release v1` (the live run is done) so the release dataset can be frozen, and add human reviews until Judge Calibration is conclusive (`n ≥ 30` real reviews).
+   - Decide whether to tag `v5.2.2` on `main`.
 2. **Software Engineer (Claude):**
-   - Stand by for V5.3 Spec once V5.2 live 54-task run & calibration close.
+   - Stand by for the V5.3 Spec.
 3. **Product Architect & Independent QA (Gemini):**
-   - Execute/verify the 54-task `WF-LIVE` run once Leo authorizes, then author V5.3 Spec.
+   - Independently review the v5.2.2 re-score and author the V5.3 Spec.
