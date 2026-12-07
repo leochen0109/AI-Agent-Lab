@@ -18,7 +18,7 @@ export function ModelSelector({ role, onChange, compact = false, variant }: { ro
   const tr = useT();
   const v: Variant = variant ?? (compact ? "compact" : "inline");
   const m = useApi<any>("/models");
-  const cat = useApi<any>("/models/catalog");
+  const cat = useApi<any>(`/models/catalog?role=${role}`);
   const [custom, setCustom] = useState(false);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState<string>();
@@ -59,7 +59,7 @@ export function ModelSelector({ role, onChange, compact = false, variant }: { ro
       <button className="btn btn-sm btn-ghost" onClick={() => setCustom(false)}>✕</button>
     </span>
   ) : (
-    <select className="select w-auto min-w-[190px] text-[12.5px]" value={active} aria-label={tr(ROLE_LABEL[role] || role)} data-testid={`model-picker-${role}`}
+    <select className={`select text-[12.5px] ${v === "field" ? "min-w-0 flex-1 basis-[150px]" : "w-auto min-w-[190px]"}`} value={active} aria-label={tr(ROLE_LABEL[role] || role)} data-testid={`model-picker-${role}`}
       onChange={(e) => { if (e.target.value === "__custom") { setDraft(""); setCustom(true); } else save(e.target.value); }}>
       {groups.map((g) => (
         <optgroup key={g.tier} label={tr(g.label)}>
@@ -93,7 +93,7 @@ export function ModelSelector({ role, onChange, compact = false, variant }: { ro
     return (
       <div data-testid={`model-select-${role}`}>
         <div className="flex items-center gap-1.5 text-[12px] muted mb-1 h-[18px]">{tr(ROLE_LABEL[role] || role)}{pill}</div>
-        <div className="flex items-center gap-1">{picker}{actions}</div>
+        <div className="flex flex-wrap items-center gap-1">{picker}<span className="inline-flex shrink-0 items-center gap-1">{actions}</span></div>
         <div className="flex flex-col gap-0.5 mt-1 empty:hidden">{notes}</div>
       </div>
     );

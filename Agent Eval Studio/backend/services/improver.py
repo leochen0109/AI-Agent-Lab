@@ -175,8 +175,14 @@ def _plan(ev: dict, table: dict, already_off: list[str], options: list[dict]) ->
     return sorted(best, key=lambda f: rank.get(f, 99)) if best else [options[0]["fault"]]
 
 
-def propose(ev: dict, domain: str, already_off: list[str], kind: str, model: str | None) -> tuple[dict | None, float]:
-    """The patch for the dev failures not handled yet. Returns (patch or None, estimated cost in USD)."""
+LANG_NAME = {"en": "English", "zh": "Simplified Chinese"}
+
+
+def propose(ev: dict, domain: str, already_off: list[str], kind: str, model: str | None,
+            lang: str = "en") -> tuple[dict | None, float]:
+    """The patch for the dev failures not handled yet. Returns (patch or None, estimated cost in USD).
+    The cost is booked only for a model call that answered; a failed call falls back to the rule and costs nothing.
+    `lang` is the UI language: the model is asked to write its rationale in it (field names stay English)."""
     table = FAULT_FOR_CODE.get(domain, {})
     options = []
     for c in ev["clusters"]:
@@ -193,7 +199,8 @@ def propose(ev: dict, domain: str, already_off: list[str], kind: str, model: str
         try:
             q = llm.chat_json(
                 "You improve an AI agent from its failure clusters (dev split only). Reply JSON "
-                '{"fault": "<one of the given faults>", "rationale": "<1-2 sentences>"}.',
+                '{"fault": "<one of the given faults>", "rationale": "<1-2 sentences>"}. '
+                f"Keep the JSON keys and the fault name exactly as given; write the rationale in {LANG_NAME.get(lang, 'English')}.",
                 f"Domain {domain}. Dev failure clusters, largest first: "
                 + "; ".join(f"{o['stage']}/{o['rule_code']} on {o['tasks']} tasks (fault {o['fault']})" for o in options[:6])
                 + ". Pick the fault whose fix gains the most dev tasks.", model=model, max_tokens=512)
@@ -202,8 +209,8 @@ def propose(ev: dict, domain: str, already_off: list[str], kind: str, model: str
             if chosen:
                 pick, used, rationale = chosen, model, str(q.get("rationale") or "")[:500] or None
                 faults = [chosen["fault"]] + [f for f in faults if f != chosen["fault"]][:MAX_FAULTS_PER_PATCH - 1]
-        except Exception:  # noqa: BLE001 (any model failure falls back to the deterministic rule)
-            cost = LLM_CALL_USD
+        except Exception:  # noqa: BLE001 (any model failure falls back to the deterministic rule; nothing is billed)
+            cost = 0.0
     ptype, _change, why = _patch_text(domain, pick["fault"])
     changes = []
     for f in faults:
@@ -240,7 +247,9 @@ def _candidate(s: Session, base: AgentVersion, ref: AgentVersion, faults: list[s
 
 # ------------------------------------------------------------------ the cycle
 def run_cycle(s: Session, baseline_run_id: str, max_iters: int = 2, improver_model: str | None = None,
-              budget_cap_usd: float = 2.0) -> dict:
+              budget_cap_usd: float = 2.0, lang: str = "en") -> dict:
+    if lang not in LANG_NAME:
+        raise ValueError("lang must be 'en' or 'zh'")
     run0 = s.get(BenchmarkRun, baseline_run_id)
     if run0 is None:
         raise LookupError("unknown benchmark run")
@@ -272,7 +281,7 @@ def run_cycle(s: Session, baseline_run_id: str, max_iters: int = 2, improver_mod
         if spent + (LLM_CALL_USD if not config.OFFLINE and llm.available() else 0) > float(budget_cap_usd):
             stop = "budget_cap"
             break
-        patch, cost = propose(ev, domain, _disabled(ref_av), kind, model)
+        patch, cost = propose(ev, domain, _disabled(ref_av), kind, model, lang)
         spent += cost
         if patch is None:
             stop = "plateau: no patchable dev cluster left"
@@ -286,7 +295,7 @@ def run_cycle(s: Session, baseline_run_id: str, max_iters: int = 2, improver_mod
             evidence={"cycle_id": cycle_id, "iteration": it, "parent_improvement_id": parent,
                       "baseline_run_id": run0.id, "reference_run_id": ref_run.id, "dev_only": True,
                       "dev_clusters": ev["clusters"][:8], "dev_tasks": ev["dev_tasks"], "patch": patch,
-                      "improver_model": model, "agent_kind": kind, "splits": splits})
+                      "improver_model": model, "agent_kind": kind, "splits": splits, "lang": lang})
         s.add(rec)
         records.append(rec)
         parent = rec.id
@@ -377,7 +386,8 @@ def cycle_summary(s: Session, cycle_id: str) -> dict | None:
     promoted = [i for i in iters[1:] if i["status"] == "promoted"]
     last = recs[-1].evidence or {}
     return {"cycle_id": cycle_id, "baseline_run_id": first.get("baseline_run_id"), "agent_kind": first.get("agent_kind"),
-            "improver_model": first.get("improver_model"), "created_at": recs[0].created_at, "iterations": iters,
+            "improver_model": first.get("improver_model"), "splits": first.get("splits"), "lang": first.get("lang"),
+            "created_at": recs[0].created_at, "iterations": iters,
             "promoted_run_id": promoted[-1].get("run_id") if promoted else None,
             "stop_reason": last.get("stop_reason"), "spent_usd": last.get("spent_usd")}
 

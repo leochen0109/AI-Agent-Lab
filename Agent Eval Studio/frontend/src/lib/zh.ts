@@ -1131,4 +1131,13 @@ Object.assign(ZH, {
   "Reasoning (thinking only)": "推理（仅思考模式）",
   "Third-party (verified)": "第三方（已验证）",
   "Other (listed live)": "其他（实时列出）",
+  "Menu": "菜单",
+  "Verification run": "验证运行",
+  "Cycle history": "历史闭环",
+  "est. spend": "预估花费",
+  "A budget estimate (a fixed amount per improver call plus the candidate runs' reported cost), not a bill": "预算估算（每次改进模型调用按固定金额，加上候选运行的上报成本），不是实际账单",
+  "2. Patch, re-run dev (this run has no val split)": "2. 修补后重跑 dev（该运行没有 val 拆分）",
+  "3. Promote if dev rises (no val gate)": "3. dev 上升即晋升（无 val 门）",
+  "Dev-split failures only → structured patch → candidate run on dev → promoted if dev rises. This run has no val split, so a val regression cannot be checked.": "仅读 dev 拆分失败 → 结构化补丁 → 在 dev 上重跑候选 → dev 上升即晋升。该运行没有 val 拆分，无法检查 val 回归。",
+  "This run has no val split: only dev was re-run and no val regression could be checked.": "该运行没有 val 拆分：只重跑了 dev，无法检查 val 回归。",
 });

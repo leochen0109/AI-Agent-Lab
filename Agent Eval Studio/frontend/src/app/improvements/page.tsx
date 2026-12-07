@@ -5,7 +5,7 @@ import Link from "next/link";
 import React, { useState } from "react";
 import { Card, Empty, ErrorBox, Field, Loading, PageHead, Status, Tabs, Toast } from "@/components/ui";
 import { api, ago, fx, pct, setQuery, short, useApi, useQuery } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 import { ModelSelector } from "@/components/ModelSelector";
 
 const FLOW = ["proposed", "accepted", "implemented", "verified"];
@@ -115,7 +115,7 @@ function Record({ r, runs, label, onChange }: { r: any; runs: any[]; label: (id?
                 </div>
               </>
             ) : <div className="text-[13px]" style={placeholder ? { color: "var(--ink-3)" } : undefined}>{tr(r.proposal)}</div>}
-            {placeholder && !editing && <div className="text-[11.5px] mt-1" style={{ color: "var(--warn)" }}>{tr("A generic template, not a real plan: write the proposal before accepting it.")}</div>}
+            {placeholder && !editing && r.status === "proposed" && <div className="text-[11.5px] mt-1" style={{ color: "var(--warn)" }}>{tr("A generic template, not a real plan: write the proposal before accepting it.")}</div>}
             {!editing && (
               <div className="flex flex-wrap gap-2 mt-3">
                 {r.status === "proposed" && <>
@@ -149,7 +149,7 @@ function Record({ r, runs, label, onChange }: { r: any; runs: any[]; label: (id?
               </>
             ) : (
               <div className="flex gap-2 mt-2">
-                <select className="select" value={after} onChange={(e) => setAfter(e.target.value)}>
+                <select className="select" value={after} onChange={(e) => setAfter(e.target.value)} aria-label={tr("Verification run")}>
                   <option value="">{tr("Pick the benchmark run after the change…")}</option>
                   {candidates.map((x) => <option key={x.id} value={x.id}>{x.name} · {pct(x.metrics?.success_rate, 0)}</option>)}
                 </select>
@@ -223,10 +223,13 @@ const failedOf = (r: any) => {
   if (m.tasks == null || m.success_rate == null) return 0;
   return Math.max(0, m.tasks - Math.round(m.success_rate * m.tasks));
 };
+/** The splits the closed loop actually uses on this run: only dev and val take part; a run without val has no val gate. */
+const loopSplits = (r?: any): string[] => ((r?.splits as string[] | undefined) || ["dev", "val"]).filter((x) => x === "dev" || x === "val");
 const isReal = (r: any) => Object.keys(r.execution_source_summary?.sources || {}).some((s) => REAL_SOURCES.includes(s));
 
 function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
   const tr = useT();
+  const { lang } = useLang();
   const cycles = useApi<any[]>("/improvements/cycles");
   // finished runs with stage metrics (workflow or coding); auto-improvement candidates are results, not baselines
   const pool = runs.filter((r) => r.status === "done" && r.metrics?.workflow && !/^AUTO-IMP-/.test(r.label || ""));
@@ -245,16 +248,19 @@ function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
   async function go() {
     setErr(undefined); setBusy(true);
     try {
-      const out = await api("/improvements/auto-cycle", { body: { benchmark_run_id: chosen, max_iters: iters, improver_model: model, budget_cap_usd: 2.0 } });
+      const out = await api("/improvements/auto-cycle", { body: { benchmark_run_id: chosen, max_iters: iters, improver_model: model, budget_cap_usd: 2.0, lang } });
       setLast(out); setPickCycle(""); cycles.reload(); onDone();
     } catch (e: any) { setErr(e); } finally { setBusy(false); }
   }
   const history: any[] = cycles.data || [];
   const shown = (pickCycle && history.find((c) => c.cycle_id === pickCycle)) || last || history[0];
-  const steps = ["1. Read dev-split failures", "2. Patch, re-run dev + val", "3. Promote only without regression"];
+  const hasVal = loopSplits(run).includes("val");
+  const steps = ["1. Read dev-split failures", hasVal ? "2. Patch, re-run dev + val" : "2. Patch, re-run dev (this run has no val split)",
+    hasVal ? "3. Promote only without regression" : "3. Promote if dev rises (no val gate)"];
   return (
     <Card attrs={{ "data-testid": "auto-cycle-card" }} title={tr("Closed-Loop Auto-Improve")}
-      sub={tr("Dev-split failures only → structured patch → candidate run on dev + val → promoted only if dev rises and no val task regresses.")}>
+      sub={tr(hasVal ? "Dev-split failures only → structured patch → candidate run on dev + val → promoted only if dev rises and no val task regresses."
+        : "Dev-split failures only → structured patch → candidate run on dev → promoted if dev rises. This run has no val split, so a val regression cannot be checked.")}>
       <div className="flex flex-wrap items-center gap-1.5 mb-3 text-[12px]" data-testid="auto-cycle-steps">
         {steps.map((s, i) => (
           <React.Fragment key={s}>
@@ -263,10 +269,10 @@ function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
           </React.Fragment>
         ))}
       </div>
-      <div className="grid gap-3 items-end grid-cols-1 lg:grid-cols-[minmax(280px,1.4fr)_110px_minmax(260px,1fr)_auto]" data-testid="auto-cycle-controls">
-        <div>
-          <div className="text-[12px] muted mb-1 h-[18px]">{tr("Baseline run")}</div>
-          <select className="select" value={chosen} onChange={(e) => setRid(e.target.value)} data-testid="auto-cycle-run">
+      <div className="flex flex-wrap items-start gap-3" data-testid="auto-cycle-controls">
+        <div className="min-w-0 flex-[1.4_1_240px]">
+          <label htmlFor="auto-cycle-run" className="block text-[12px] muted mb-1 h-[18px]">{tr("Baseline run")}</label>
+          <select id="auto-cycle-run" className="select" value={chosen} onChange={(e) => setRid(e.target.value)} data-testid="auto-cycle-run">
             {pool.map((r) => {
               const f = failedOf(r);
               return <option key={r.id} value={r.id}>{r.label} · {r.dataset || r.name} · {pct(r.metrics?.success_rate, 0)}{isReal(r) ? ` · ${tr("real")}` : ` · ${tr("mock")}`}
@@ -274,15 +280,16 @@ function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
             })}
           </select>
         </div>
-        <div>
-          <div className="text-[12px] muted mb-1 h-[18px]">{tr("Max iterations")}</div>
-          <select className="select" value={iters} onChange={(e) => setIters(Number(e.target.value))} data-testid="auto-cycle-iters">
+        <div className="w-[110px] shrink-0">
+          <label htmlFor="auto-cycle-iters" className="block text-[12px] muted mb-1 h-[18px]">{tr("Max iterations")}</label>
+          <select id="auto-cycle-iters" className="select" value={iters} onChange={(e) => setIters(Number(e.target.value))} data-testid="auto-cycle-iters">
             {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
-        <div className="self-start"><ModelSelector role="improver_model" variant="field" onChange={setModel} /></div>
-        <div>
-          <button className="btn btn-primary w-full lg:w-auto" disabled={busy || !chosen || nothing} onClick={go} data-testid="auto-cycle-run-btn"
+        <div className="min-w-0 flex-[1_1_240px]"><ModelSelector role="improver_model" variant="field" onChange={setModel} /></div>
+        <div className="max-w-full">
+          <div className="mb-1 h-[18px]" aria-hidden="true" />
+          <button className="btn btn-primary max-w-full" disabled={busy || !chosen || nothing} onClick={go} data-testid="auto-cycle-run-btn"
             title={nothing ? tr("This run has no failed task: nothing to improve") : undefined}>
             {busy ? tr("Running…") : `▶ ${tr("Run closed-loop self-improvement")}`}</button>
         </div>
@@ -295,7 +302,7 @@ function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <span className="text-[13px] font-semibold">{tr("Cycle timeline")}</span>
           {history.length > 0 && (
-            <select className="select w-auto text-[12px]" value={shown?.cycle_id || ""} onChange={(e) => setPickCycle(e.target.value)} data-testid="cycle-history">
+            <select className="select w-auto max-w-full text-[12px]" value={shown?.cycle_id || ""} onChange={(e) => setPickCycle(e.target.value)} data-testid="cycle-history" aria-label={tr("Cycle history")}>
               {history.map((c) => <option key={c.cycle_id} value={c.cycle_id}>{new Date((c.created_at || 0) * 1000).toLocaleString()} · {c.iterations?.[0]?.label} · {tr("{n} iteration(s)", { n: (c.iterations?.length || 1) - 1 })}</option>)}
             </select>
           )}
@@ -311,6 +318,7 @@ function CycleTimeline({ c }: { c: any }) {
   const its: any[] = c.iterations || [];
   const d = (a?: number | null, b?: number | null) => (a == null || b == null ? null : Math.round((b - a) * 100));
   const sign = (n: number | null) => (n === null ? "" : `${n >= 0 ? "+" : ""}${n}%`);
+  const hasVal = loopSplits(c).includes("val");
   return (
     <div data-testid="cycle-timeline">
       <div className="flex flex-wrap items-stretch gap-1.5">
@@ -335,6 +343,7 @@ function CycleTimeline({ c }: { c: any }) {
           );
         })}
       </div>
+      {!hasVal && <div className="text-[11.5px] faint mt-2" data-testid="cycle-no-val">{tr("This run has no val split: only dev was re-run and no val regression could be checked.")}</div>}
       {its.filter((x) => x.patch).map((it) => (
         <details key={it.improvement_id} className="mt-2 rounded-lg p-2.5 text-[12px]" style={{ background: "var(--panel-2)" }} data-testid="cycle-patch" open={its.length <= 2}>
           <summary className="cursor-pointer flex flex-wrap items-center gap-2"><span className="faint num">{tr("Iter {n}", { n: it.iteration })}</span>
@@ -346,7 +355,7 @@ function CycleTimeline({ c }: { c: any }) {
         </details>
       ))}
       {c.stop_reason && <div className="text-[12px] mt-2"><span className="faint">{tr("Stopped")}:</span> {c.stop_reason}
-        {c.spent_usd != null && <span className="faint"> · {tr("spent")} ${Number(c.spent_usd).toFixed(2)}</span>}</div>}
+        {c.spent_usd != null && <span className="faint" title={tr("A budget estimate (a fixed amount per improver call plus the candidate runs' reported cost), not a bill")}> · {tr("est. spend")} ${Number(c.spent_usd).toFixed(2)}</span>}</div>}
     </div>
   );
 }

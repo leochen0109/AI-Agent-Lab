@@ -5,6 +5,7 @@ The key is only ever sent in the Authorization header; it is never returned, log
 Nothing here chooses a model: the user picks one explicitly (POST /api/models)."""
 from __future__ import annotations
 
+import re
 import time
 
 import requests
@@ -34,20 +35,36 @@ def live_models() -> dict:
         return {"ok": False, "models": [], "error": _redact(type(e).__name__)}
 
 
-def catalog() -> dict:
+# What each role needs. The text roles send chat + JSON; the vision judge needs image input (only the vision tier).
+ROLE_TIERS = {r: ("flagship", "plus_flash", "reasoning", "third_party") for r in ("llm_model", "text_judge_model", "improver_model")}
+ROLE_TIERS["vlm_model"] = ("vision",)
+# DashScope's live list also carries embedding, speech, image and video models that can never answer a chat call.
+_NON_CHAT = re.compile(r"embed|rerank|tts|asr|sambert|paraformer|cosyvoice|sensevoice|gummy|wanx|(^|[-_])wan\d|image|flux|"
+                       r"stable-diffusion|ocr|realtime|livetranslate|audio|video|moderation", re.I)
+_VISION_NAME = re.compile(r"(^|[-_])(vl|vision|omni)([-_.]|$)", re.I)
+
+
+def catalog(role: str | None = None) -> dict:
+    if role is not None and role not in ROLE_TIERS:
+        raise ValueError(f"unknown model role {role!r}")
     live = live_models()
     listed = set(live["models"])
-    groups = []
+    groups, seen = [], set()
     for g in config.MODEL_CATALOG:
-        groups.append({**g, "models": [{**m, "live": (m["id"] in listed) if live["ok"] else None} for m in g["models"]]})
+        if role and g["tier"] not in ROLE_TIERS[role]:
+            continue
+        ms = [m for m in g["models"] if not role or m["id"] not in seen]       # per role: each model once
+        seen.update(m["id"] for m in ms)
+        groups.append({**g, "models": [{**m, "live": (m["id"] in listed) if live["ok"] else None} for m in ms]})
     known = {m["id"] for g in config.MODEL_CATALOG for m in g["models"]}
     if live["ok"]:
-        extra = [{"id": m, "live": True} for m in live["models"] if m not in known]
+        keep = (lambda m: not _NON_CHAT.search(m) and (role != "vlm_model" or _VISION_NAME.search(m))) if role else (lambda m: True)
+        extra = [{"id": m, "live": True} for m in live["models"] if m not in known and keep(m)]
         if extra:
             groups.append({"tier": "live_other", "label": "Other (listed live)", "models": extra})
     return {"verified": config.CATALOG_VERIFIED, "groups": groups, "live": {"ok": live["ok"], "error": live["error"],
                                                                          "count": len(live["models"])},
-            "defaults": config.default_models(), "sut_model": config.SUT_MODEL}
+            "defaults": config.default_models(), "sut_model": config.SUT_MODEL, "role": role}
 
 
 def probe(model: str) -> dict:

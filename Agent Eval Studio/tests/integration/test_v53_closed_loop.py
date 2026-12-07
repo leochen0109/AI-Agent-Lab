@@ -175,7 +175,7 @@ def test_a_patch_that_regresses_val_is_rejected_and_stops_the_loop(client, monke
     rid, _vid = _release_baseline("av_v2")
     # a patch with a side effect: once applied, every production tool call fails (val successes regress)
     monkeypatch.setitem(mock_workflow.FAULTS, "V2", {**mock_workflow.FAULTS["V2"], "tool_fail": 1.0})
-    monkeypatch.setattr(improver, "propose", lambda ev, dom, off, kind, model: (
+    monkeypatch.setattr(improver, "propose", lambda ev, dom, off, kind, model, lang="en": (
         {"patch_type": "validator", "target_stage": "storyboard", "rule_code": "bad_value",
          "changes": [{"op": "disable_fault", "fault": "bad_enum", "from": "enabled", "to": "disabled", "rule": "enum check"}],
          "rationale": "test", "model_used": improver.OFFLINE_RULES, "dev_tasks_affected": 1, "predicted_dev_fixes": 0}, 0.0))

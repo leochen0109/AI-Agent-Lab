@@ -476,3 +476,62 @@ def test_benchmarks_export_report_and_resume(server, ui):
         time.sleep(0.2)
     with session() as s:
         assert s.get(BenchmarkRun, rid).status == "done"
+
+
+# ---- bug ledger regressions on /improvements (BUG-01, BUG-02, BUG-03) -------------------------------------------
+CONTROLS = ["auto-cycle-run", "auto-cycle-iters", "model-picker-improver_model", "auto-cycle-run-btn"]
+
+
+@pytest.fixture()
+def ui_resize(ui):
+    """The shared page, with its viewport restored afterwards even when an assertion fails."""
+    yield ui
+    ui.set_viewport_size({"width": 1440, "height": 900})
+
+
+def _box(pg, tid):
+    return pg.get_by_test_id(tid).bounding_box()
+
+
+def test_bug01_controls_stay_aligned_after_the_model_probe(server, ui_resize):
+    """BUG-01: the probe result used to grow the model column and push the other controls 21px off."""
+    ui = ui_resize
+    ui.set_viewport_size({"width": 1440, "height": 900})
+    ui.goto(server + "/improvements/", wait_until="networkidle")
+    ui.get_by_test_id("model-probe-improver_model").click()
+    ui.get_by_test_id("model-probe-result-improver_model").wait_for()
+    boxes = [_box(ui, t) for t in CONTROLS]
+    tops, bottoms = [b["y"] for b in boxes], [b["y"] + b["height"] for b in boxes]
+    assert max(tops) - min(tops) <= 1 and max(bottoms) - min(bottoms) <= 1, boxes
+
+
+@pytest.mark.parametrize("width", [1024, 1100, 1200, 1440])
+def test_bug02_no_horizontal_scroll_and_button_inside_card(server, ui_resize, width):
+    """BUG-02: between 1024 and 1150 the four-column grid was wider than the card."""
+    ui = ui_resize
+    ui.set_viewport_size({"width": width, "height": 900})
+    ui.goto(server + "/improvements/", wait_until="networkidle")
+    assert ui.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    card, btn = _box(ui, "auto-cycle-card"), _box(ui, "auto-cycle-run-btn")
+    assert btn["x"] + btn["width"] <= card["x"] + card["width"] + 0.5, (card, btn)
+    ui.get_by_test_id("model-probe-improver_model").click()
+    ui.get_by_test_id("model-probe-result-improver_model").wait_for()
+    assert ui.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+def test_bug03_phone_width_has_no_horizontal_scroll_and_the_sidebar_is_a_drawer(server, ui_resize):
+    """BUG-03: at 500px the fixed 232px sidebar left 268px and the model row overflowed."""
+    ui = ui_resize
+    ui.set_viewport_size({"width": 500, "height": 844})
+    ui.goto(server + "/improvements/", wait_until="networkidle")
+    assert ui.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    assert _box(ui, "sidebar")["x"] + _box(ui, "sidebar")["width"] <= 0 + 1          # off-canvas until opened
+    ui.get_by_test_id("model-probe-improver_model").click()
+    ui.get_by_test_id("model-probe-result-improver_model").wait_for()
+    assert ui.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    ui.get_by_test_id("nav-toggle").click()
+    ui.wait_for_function("document.querySelector('[data-testid=sidebar]').getBoundingClientRect().x >= 0")   # slide-in transition
+    assert _box(ui, "sidebar")["x"] >= 0
+    ui.set_viewport_size({"width": 1440, "height": 900})
+    ui.goto(server + "/improvements/", wait_until="networkidle")
+    assert _box(ui, "sidebar")["x"] >= 0 and _box(ui, "sidebar")["width"] > 200      # desktop layout unchanged

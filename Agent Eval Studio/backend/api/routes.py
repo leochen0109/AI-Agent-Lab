@@ -883,7 +883,7 @@ def imp_auto_cycle(body: dict = Body(...)):
         _404(s.get(BenchmarkRun, rid))
         try:
             return improver.run_cycle(s, rid, max_iters=max_iters, improver_model=body.get("improver_model") or None,
-                                      budget_cap_usd=cap)
+                                      budget_cap_usd=cap, lang=body.get("lang") or "en")
         except improver.CycleError as e:
             raise HTTPException(409, str(e))
         except ValueError as e:
@@ -912,10 +912,15 @@ def models_get():
 
 
 @api.get("/models/catalog")
-def models_catalog():
-    """Verified 2026-12-07 catalog by tier, merged with DashScope's live list when a key is set (the key never leaves)."""
+def models_catalog(role: str | None = None):
+    """Verified 2026-12-07 catalog by tier, merged with DashScope's live list when a key is set (the key never leaves).
+    With ?role=<role> only the models that can serve that role are listed, each once (no vision duplicates, no
+    embedding / speech / image models from the live list); without it the full catalog is returned as before."""
     from ..services import models_catalog as mc
-    return mc.catalog()
+    try:
+        return mc.catalog(role)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @api.post("/models/probe")

@@ -40,6 +40,8 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const tr = useT();
   const path = usePathname() || "/";
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => { setNavOpen(false); }, [path]);
   const meta = useApi("/meta", 15000);
   const reviews = useApi<any[]>("/reviews", 10000);
 
@@ -58,7 +60,10 @@ function ShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex">
-      <aside className="w-[232px] shrink-0 border-r hair sticky top-0 h-screen flex flex-col" style={{ background: "var(--panel)" }}>
+      {/* below md the sidebar is a drawer opened from a top bar, so a phone-width page keeps its full width */}
+      {navOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setNavOpen(false)} data-testid="nav-backdrop" />}
+      <aside className={`w-[232px] shrink-0 border-r hair fixed md:sticky top-0 left-0 z-40 h-screen flex flex-col transition-transform md:translate-x-0 ${navOpen ? "translate-x-0" : "-translate-x-full"}`}
+        style={{ background: "var(--panel)" }} data-testid="sidebar">
         <div className="px-4 h-14 flex items-center gap-2.5 border-b hair">
           <div className="w-7 h-7 rounded-lg grid place-items-center text-white text-[13px] font-bold" style={{ background: "linear-gradient(135deg,var(--accent),var(--s7))" }}>E</div>
           <div className="leading-tight">
@@ -109,7 +114,11 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <main className="flex-1 min-w-0">
-        <div className="max-w-[1440px] mx-auto px-7 py-6">{children}</div>
+        <div className="md:hidden sticky top-0 z-20 h-12 px-3 flex items-center gap-2 border-b hair" style={{ background: "var(--panel)" }}>
+          <button className="btn btn-sm btn-ghost" onClick={() => setNavOpen(!navOpen)} aria-label={tr("Menu")} aria-expanded={navOpen} data-testid="nav-toggle">☰</button>
+          <span className="text-[13px] font-semibold">Agent Eval Studio</span>
+        </div>
+        <div className="max-w-[1440px] mx-auto px-4 md:px-7 py-6">{children}</div>
       </main>
     </div>
   );
