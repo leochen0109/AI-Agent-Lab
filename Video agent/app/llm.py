@@ -84,6 +84,29 @@ def _is_model_error(e: Exception) -> bool:
                                    "not supported", "unsupported model", "access denied", "model is not"))
 
 
+def _thinking_only(e: Exception, kwargs: dict) -> bool:
+    """True when DashScope answers 400 that `enable_thinking` can only be true (e.g. qwen3.8-2.4t-a95b, glm-5.4)
+    and this request did not already ask for thinking."""
+    msg = str(e).lower()
+    if "enable_thinking" not in msg or "true" not in msg:
+        return False
+    if getattr(e, "status_code", 400) not in (400, None):
+        return False
+    return (kwargs.get("extra_body") or {}).get("enable_thinking") is not True
+
+
+def _create(client, kwargs: dict):
+    """One completion call. On the thinking-only 400, retry ONCE on the exact same model with
+    enable_thinking=True. This never changes the model, whatever allow_model_fallback says."""
+    try:
+        return client.chat.completions.create(**kwargs)
+    except Exception as e:  # noqa: BLE001
+        if not _thinking_only(e, kwargs):
+            raise
+        kw = {**kwargs, "extra_body": {**(kwargs.get("extra_body") or {}), "enable_thinking": True}}
+        return client.chat.completions.create(**kw)
+
+
 def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool = False,
          temperature: float = 0.7, model: str | None = None, vision: bool = False) -> dict:
     """Returns {"content": str, "tool_calls": [{"id","name","arguments"}]}"""
@@ -107,17 +130,17 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
         if m.startswith("qwen3") and not vision:
             kwargs["extra_body"] = {"enable_thinking": False}
         try:
-            r = client.chat.completions.create(**kwargs)
+            r = _create(client, kwargs)
         except Exception as e:  # noqa: BLE001
             last = e
             if _is_model_error(e):
                 continue
             # some endpoints reject extra_body / response_format: retry once without them
-            if "extra_body" in kwargs or "response_format" in kwargs:
+            if ("extra_body" in kwargs or "response_format" in kwargs) and "enable_thinking" not in str(e).lower():
                 kwargs.pop("extra_body", None)
                 kwargs.pop("response_format", None)
                 try:
-                    r = client.chat.completions.create(**kwargs)
+                    r = _create(client, kwargs)
                 except Exception as e2:  # noqa: BLE001
                     last = e2
                     if _is_model_error(e2):

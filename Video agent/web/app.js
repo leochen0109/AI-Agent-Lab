@@ -965,19 +965,29 @@ async function renderAssets() {
 }
 async function renderSettings() {
   $('#main').onclick = null;
-  const s = await api('GET', '/api/settings');
+  const [s, cat] = await Promise.all([api('GET', '/api/settings'), api('GET', '/api/models/available')]);
+  const slot = {}; cat.slots.forEach(x => { slot[x.key] = x; });
   const row = (k, label, help, type = 'text', opts) => `<div class="row"><label>${label}</label>${opts
     ? `<select data-k="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(s[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select>`
     : type === 'checkbox' ? `<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''} style="justify-self:start">`
     : `<input type="${type}" data-k="${k}" value="${esc(Array.isArray(s[k]) ? s[k].join(',') : s[k])}" ${type === 'password' ? 'autocomplete="off"' : ''}>`}${help ? `<small>${help}</small>` : ''}</div>`;
-  // V5.3: preset dropdown plus a custom value; the saved value is whatever is shown
-  const pick = (k, label, presets, help) => {
-    const cur = String(s[k] || ''); const custom = cur && !presets.includes(cur);
-    return `<div class="row"><label>${label}</label><div class="mpick"><select data-mpick="${k}">${presets.map(v => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('')}
+  // V5.4: selectors come from /api/models/available; the saved value is whatever is shown (preset or custom)
+  const mlabel = (m, sl) => `${m.id}${m.id === sl.default ? '  ★ SOTA' : ''}${m.tag ? `  · ${m.tag}` : ''}`;
+  const pick = (k, help) => {
+    const sl = slot[k]; const models = cat.domains[sl.domain].models;
+    const cur = String(s[k] || ''); const custom = cur && !models.some(m => m.id === cur);
+    return `<div class="row"><label>${sl.label}</label><div class="mpick"><select data-mpick="${k}">${models.map(m => `<option value="${m.id}" ${m.id === cur ? 'selected' : ''}>${esc(mlabel(m, sl))}</option>`).join('')}
       <option value="__custom" ${custom ? 'selected' : ''}>自定义…</option></select>
-      <input data-k="${k}" value="${esc(cur)}" placeholder="自定义模型名" class="${custom ? '' : 'hidden'}"></div>${help ? `<small>${help}</small>` : ''}</div>`;
+      <input data-k="${k}" value="${esc(cur)}" placeholder="自定义模型名" class="${custom ? '' : 'hidden'}"><span class="sbadge" data-sb="${k}"></span></div>${help ? `<small>${help}</small>` : ''}</div>`;
   };
-  $('#main').innerHTML = `<div class="page"><h2>设置</h2><div class="desc">所有配置保存在本地 data/settings.json。Key 只保存在你的电脑上。</div><div class="form">
+  const sotaBox = `<div class="sotabox"><div class="sotah"><div><b>当前使用的模型</b><span class="stat"> · 预设核验日期 ${esc(cat.verified_on)}</span></div>
+      <button class="btn pri" id="applySota" title="只改模型名称；API Key 和其他设置保持不变">一键应用 SOTA 预设 / Apply SOTA Defaults</button></div>
+    <div class="sotagrid">${cat.slots.map(x => `<div class="sotacell ${x.is_sota ? 'ok' : 'old'}"><span class="k">${esc(x.label)}</span><code>${esc(x.current || '（未设置）')}</code>
+      <span class="sbadge ${x.is_sota ? 'sota' : 'old'}">${x.is_sota ? 'SOTA' : `非 SOTA · 推荐 ${esc(x.default)}`}</span></div>`).join('')}</div>
+    <div class="notice ${s.allow_model_fallback ? 'warn' : ''}">${s.allow_model_fallback
+      ? '⚠ 已开启自动回退：所选模型失败时会改用备用模型。'
+      : '手动选择模式：只调用你选的模型，失败时直接报错，不会悄悄换模型（allow_model_fallback 关闭）。'}</div></div>`;
+  $('#main').innerHTML = `<div class="page"><h2>设置</h2><div class="desc">所有配置保存在本地 data/settings.json。Key 只保存在你的电脑上。</div>${sotaBox}<div class="form">
     <h3>阿里云百炼 · DashScope</h3>
     ${row('dashscope_api_key', 'DashScope API Key', '在 百炼控制台 → API-KEY 获取。填写后图片/视频/配音使用真实模型；不填则为免费的模拟模式。', 'password')}
     ${row('dashscope_region', '地域', '', 'text', [['cn', '中国内地（北京）dashscope.aliyuncs.com'], ['intl', '国际（新加坡）dashscope-intl.aliyuncs.com']])}
@@ -985,17 +995,21 @@ async function renderSettings() {
     <h3>大模型（Agent 大脑）</h3>
     ${row('llm_base_url', 'LLM Base URL', '留空 = 百炼 OpenAI 兼容接口。也可以填 DeepSeek / OpenAI / 本地 LM Studio（http://127.0.0.1:1234/v1）等任何 OpenAI 兼容接口。')}
     ${row('llm_api_key', 'LLM API Key', '留空 = 使用上面的 DashScope Key', 'password')}
-    ${pick('llm_model', 'LLM 模型', ['qwen3.7-plus', 'qwen3.6-plus', 'qwen-max', 'qwen-plus'], '需要支持 function calling。')}
+    ${pick('llm_model', '需要支持 function calling。')}
     ${row('allow_model_fallback', '允许失败时自动回退备用模型', '默认关闭：只调用你选的模型，失败时直接报错，不会悄悄换模型。开启后才会使用下面的备用模型、镜头类型路由和 kf2v 回退', 'checkbox')}
     ${row('llm_fallback_models', '备用模型', '逗号分隔，仅在允许自动回退时依次尝试')}
-    ${row('vl_model', '视觉模型', '用于识别上传图片、质检分镜')}
+    ${pick('vl_model', '用于识别上传图片、质检分镜')}
     <h3>生成模型（V3 质量优先）</h3>
-    ${pick('image_model', '图像模型', ['wan2.7-image-pro', 'wan2.7-image'], '支持多参考图保持一致性')}
-    ${pick('video_model', '主视频模型', ['wan3.0-video', 'wan2.7-i2v', 'wan2.7-r2v', 'happyhorse-1.0-i2v'], '')}
-    ${row('video_fallback_model', '备用视频模型', '仅在允许自动回退时使用：主模型不支持首尾帧或口型参数时换用')}
-    ${row('r2v_model', '参考生视频模型', 'wan2.7-r2v / happyhorse-1.0-r2v')}
+    ${pick('image_model', '支持多参考图保持一致性。qwen-image-3.0 系列的多参考图 i2i 协议未验证，标记为实验')}
+    ${pick('video_model', '')}
+    ${pick('video_fallback_model', '仅在允许自动回退时使用：主模型不支持首尾帧或口型参数时换用')}
+    ${pick('r2v_model', '')}
     ${row('video_resolution', '视频分辨率', '', 'text', [['1080P', '1080P（V3 默认高清）'], ['720P', '720P']])}
-    ${pick('tts_model', '配音模型', ['qwen3-tts-instruct-flash', 'qwen3-tts-flash'], 'instruct 版带表演情绪指令')}
+    ${pick('tts_model', 'qwen3-tts-instruct-flash 在当前 Key 上返回 404；选 instruct 版需要你的账号确实可用')}
+    ${pick('lipsync_model', '')}
+    ${pick('asr_model', '用于旁白时间轴检查')}
+    ${pick('music_model', '')}
+    ${pick('omni_model', '')}
     ${row('narrator_voice', '默认旁白音色', '', 'text', S.meta.voices.map(v => [v.id, v.name]))}
     <h3>行为</h3>
     ${row('media_mode', '生成模式', '', 'text', [['auto', '自动（有 Key 用真实模型）'], ['real', '真实模型'], ['mock', '模拟（不花钱，用于调试流程）']])}
@@ -1023,10 +1037,42 @@ async function renderSettings() {
     <h3>质检校准</h3><div id="calBox" class="stat">加载中…</div>
   </div></div>`;
   loadProbe(); loadCovers(); loadService(); loadModelCompare(); loadCalibration();
-  $$('[data-mpick]').forEach(sel => sel.onchange = () => {
-    const inp = $(`input[data-k="${sel.dataset.mpick}"]`);
-    if (sel.value === '__custom') { inp.classList.remove('hidden'); inp.focus(); } else { inp.value = sel.value; inp.classList.add('hidden'); }
+  const modelInfo = (k, v) => { const m = cat.domains[slot[k].domain].models.find(x => x.id === v); return m || null; };
+  const refreshBadge = k => {
+    const v = ($(`input[data-k="${k}"]`).value || '').trim(); const m = modelInfo(k, v); const b = $(`[data-sb="${k}"]`);
+    if (!b) return;
+    if (v === slot[k].default) { b.className = 'sbadge sota'; b.textContent = 'SOTA'; b.title = ''; }
+    else if (m && m.experimental) { b.className = 'sbadge exp'; b.textContent = m.tag || '实验'; b.title = m.note || ''; }
+    else if (m) { b.className = 'sbadge'; b.textContent = ''; b.title = m.note || ''; }
+    else { b.className = 'sbadge exp'; b.textContent = '自定义'; b.title = '不在核验列表中'; }
+  };
+  $$('[data-mpick]').forEach(sel => {
+    sel.onchange = () => {
+      const inp = $(`input[data-k="${sel.dataset.mpick}"]`);
+      if (sel.value === '__custom') { inp.classList.remove('hidden'); inp.focus(); } else { inp.value = sel.value; inp.classList.add('hidden'); }
+      refreshBadge(sel.dataset.mpick);
+    };
+    $(`input[data-k="${sel.dataset.mpick}"]`).oninput = () => refreshBadge(sel.dataset.mpick);
+    refreshBadge(sel.dataset.mpick);
   });
+  $('#applySota').onclick = async () => {
+    const n = cat.slots.filter(x => !x.is_sota).length;
+    if (!confirm(n ? `把 ${n} 项模型设置改为 SOTA 预设？API Key 和其他设置不会改动。` : '所有模型已经是 SOTA 预设，仍要重新写入吗？')) return;
+    const r = await api('POST', '/api/settings/apply-sota', {});
+    S.meta = await api('GET', '/api/meta'); renderFoot();
+    toast(`已应用 SOTA 预设（改动 ${Object.keys(r.applied).length} 项）`); renderSettings();
+  };
+  // live DashScope model ids (LLM and VL only), added below the verified list; never blocks the page
+  api('GET', '/api/models/available?live=1').then(d => {
+    const extra = (d.live && d.live.extra) || [];
+    if (!extra.length) return;
+    ['llm_model', 'vl_model'].forEach(k => {
+      const sel = $(`select[data-mpick="${k}"]`); if (!sel) return;
+      const g = document.createElement('optgroup'); g.label = '百炼实时列表（未核验）';
+      extra.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = id; g.appendChild(o); });
+      sel.insertBefore(g, sel.querySelector('option[value="__custom"]'));
+    });
+  }).catch(() => {});
   $('#v2tools').onclick = v2toolsClick;
   $('#saveSet').onclick = async () => {
     const patch = {};

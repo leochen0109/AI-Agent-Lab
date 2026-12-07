@@ -453,7 +453,10 @@ class DashScope:
     def tts(self, text: str, out: str | Path, voice: str = "Cherry", model: str | None = None,
             instructions: str = "", language: str = "zh") -> Path:
         model = model or self.s.get("tts_model", "qwen3-tts-flash")
-        if instructions and "instruct" not in model and "qwen3-tts-instruct-flash" not in settings.probed_unavailable():
+        # the instruct voice model is an automatic model switch: only when fallback is allowed and the model
+        # is not known to be missing on this key (it returns 404 as of 2026-12-07)
+        if (instructions and "instruct" not in model and settings.fallback_allowed(self.s)
+                and "qwen3-tts-instruct-flash" not in (settings.probed_unavailable() | settings.KNOWN_UNAVAILABLE)):
             model_used = "qwen3-tts-instruct-flash"
         else:
             model_used = model

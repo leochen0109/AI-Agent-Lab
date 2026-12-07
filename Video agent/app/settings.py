@@ -45,19 +45,18 @@ DEFAULTS: dict = {
     # ---- LLM (any OpenAI-compatible endpoint; default = DashScope compatible mode) ----
     "llm_base_url": "",                # empty -> {dashscope}/compatible-mode/v1
     "llm_api_key": "",                 # empty -> dashscope_api_key
-    "llm_model": "qwen3.7-plus",
+    "llm_model": "qwen4-max",             # V5.4: SOTA presets verified 2026-12-07 (see app/models_catalog.py)
     "llm_fallback_models": ["qwen3.6-plus", "qwen-max", "qwen-plus"],
-    # V3 (§2.1, §4.1): qwen3.6-plus promoted to primary VL judge (77.8% vs 55.6% human agreement in V2)
-    "vl_model": "qwen3.6-plus",
+    "vl_model": "qwen4-max",               # verified 200 with image input
     "vl_fallback_models": ["qwen3-vl-plus"],
 
     # ---- generation models (V3 quality-first defaults, §2.1 & §3.1) ----
     "image_model": "wan2.7-image-pro",     # t2i + i2i (up to 9 reference images)
-    "video_model": "wan3.0-video",         # upgraded from wan2.7-i2v; probe_models --apply promotes wan3.0-video-prime if available
-    "video_fallback_model": "wan2.7-i2v",  # automatic fallback when primary rejects a mode (e.g. driving_audio / FLF)
+    "video_model": "wan3.0-video-prime",   # highest verified tier
+    "video_fallback_model": "wan3.0-video",  # only used when allow_model_fallback is on
     "r2v_model": "wan2.7-r2v",             # reference images -> video
     "video_resolution": "1080P",           # V3 quality-first: 1080P default
-    "tts_model": "qwen3-tts-instruct-flash",  # V3 emotion-aware TTS (auto-falls back to qwen3-tts-flash)
+    "tts_model": "qwen3-tts-flash",       # qwen3-tts-instruct-flash returns HTTP 404 on the project key
     "narrator_voice": "Ethan",
 
     # ---- behaviour ----
@@ -103,7 +102,8 @@ DEFAULTS: dict = {
 
 SECRET_KEYS = ("dashscope_api_key", "llm_api_key")
 # probed on the project key (2026-12-05): these names return 404 / 403
-KNOWN_UNAVAILABLE = {"qwen-vl-max", "qwen3-vl-max", "qwen-vl-max-latest", "fun-music-v1", "fun-music-preview"}
+KNOWN_UNAVAILABLE = {"qwen-vl-max", "qwen3-vl-max", "qwen-vl-max-latest", "fun-music-v1", "fun-music-preview",
+                     "qwen3-tts-instruct-flash"}   # 404 on 2026-12-07
 MODEL_KEYS = ("llm_model", "vl_model", "image_model", "video_model", "video_fallback_model", "r2v_model",
               "tts_model", "omni_model", "asr_model", "music_model", "lipsync_model")
 CAPABILITIES_FILE = DATA_DIR / "model_capabilities.json"

@@ -14,7 +14,7 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import ab, calibration, consistency, eval_bridge, llm, pipeline, qa, runs, settings, store, trace, version
+from . import ab, calibration, consistency, eval_bridge, llm, models_catalog, pipeline, qa, runs, settings, store, trace, version
 from .agents import orchestrator as orch
 from .agents import skills as sk
 from .providers.dashscope import VOICES, DashScope
@@ -105,6 +105,22 @@ def get_settings():
 def post_settings(patch: dict = Body(...)):
     settings.save(patch)
     return settings.public_view()
+
+
+# V5.4: curated model catalogue and one-click SOTA preset
+@app.get("/api/models/available")
+def models_available(live: bool = False):
+    return models_catalog.available(live=live)
+
+
+@app.post("/api/settings/apply-sota")
+def settings_apply_sota(body: dict = Body(default={})):
+    """Set every model key to the 2026-12-07 SOTA preset. API keys and non-model settings are untouched."""
+    only = body.get("keys") if isinstance(body, dict) else None
+    if only is not None and not (isinstance(only, list) and all(isinstance(k, str) for k in only)):
+        raise HTTPException(400, "keys 必须是模型设置名的列表")
+    res = models_catalog.apply_sota(only)
+    return {**res, "settings": settings.public_view(), "models": models_catalog.available()}
 
 
 @app.post("/api/test_connection")

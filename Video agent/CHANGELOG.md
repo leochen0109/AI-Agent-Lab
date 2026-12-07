@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (2026-12-07): SOTA model presets
+- Defaults moved to the models verified on 2026-12-07: `qwen4-max` (LLM and VL), `wan2.7-image-pro`,
+  `wan3.0-video-prime` (fallback `wan3.0-video`), `qwen3-tts-flash`, `videoretalk`, `qwen-audio-3.1-asr-flash`,
+  `qwen-audio-3.1-tts-next`, `qwen3.5-omni-plus`. `allow_model_fallback` stays off.
+- Fix: the old TTS default `qwen3-tts-instruct-flash` returns HTTP 404. It is no longer a default and is flagged in
+  the model warnings. TTS no longer switches to it on its own.
+- New: `GET /api/models/available` (curated per-domain lists, optional live DashScope ids with `?live=1`) and
+  `POST /api/settings/apply-sota` (model names only; keys and other settings are kept).
+- New: Settings shows the active models with SOTA / experimental badges and an "Apply SOTA Defaults" button.
+- Fix: a 400 saying `enable_thinking` must be true is retried once on the same model.
+
 ## 0.2.0 (2026-12-05) — verified end to end against live DashScope (Beijing)
 - Fix: Wan 2.7 / 3.0 image-to-video and reference-to-video now use the `input.media` protocol
   (`first_frame`, `driving_audio`, `reference_image`); the old `img_url` / `reference_image_urls`

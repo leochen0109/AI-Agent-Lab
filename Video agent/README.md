@@ -126,13 +126,15 @@ python run.py [--port 8765] [--demo] [--no-browser]
 |---|---|---|
 | DashScope API Key | 空 | 不填 = 模拟模式 |
 | 地域 | 中国内地（北京） | 国际站 Key 选新加坡 |
-| LLM | `qwen3.7-plus` → `qwen3.6-plus` → `qwen-plus` | 可换任何支持 function calling 的 OpenAI 兼容接口（DeepSeek、OpenAI、LM Studio…） |
+| LLM / 视觉 | `qwen4-max` | 可换任何支持 function calling 的 OpenAI 兼容接口（DeepSeek、OpenAI、LM Studio…）。默认只用你选的模型，失败直接报错 |
 | 图像模型 | `wan2.7-image-pro` | 最多 9 张参考图 |
-| 视频模型 | `wan2.7-i2v` / `wan2.7-r2v` | 也可填 `happyhorse-1.0-i2v` |
-| 配音 | `qwen3-tts-flash` | 22 个音色可选 |
+| 视频模型 | `wan3.0-video-prime`（参考生视频 `wan2.7-r2v`） | 备用 `wan3.0-video`，仅在允许自动回退时使用 |
+| 配音 | `qwen3-tts-flash` | 22 个音色可选（`qwen3-tts-instruct-flash` 在当前 Key 上返回 404） |
 | 镜头视频方式 | 首帧图生视频 | 参考图生视频 / 动态分镜（免费） |
 | 台词音频 | TTS 驱动口型 | 后期叠加 / 模型原生 |
 | 质检 Agent | 关 | 开启后更稳但更贵更慢 |
+
+> 已经保存过旧模型名？在「设置」顶部点「一键应用 SOTA 预设」，只改模型名，不动 API Key 和其他设置。模型清单于 2026-12-07 核验。
 
 > 💰 视频生成是主要成本。推荐先用「动态分镜」确认分镜与节奏，再对满意的镜头点「生成视频」。默认 720P。
 
