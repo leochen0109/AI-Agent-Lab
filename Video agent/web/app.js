@@ -145,8 +145,9 @@ function composerHTML(big) {
       ${skill ? `<span class="pill on">/${esc(skill.name)} <a id="cskillx" style="cursor:pointer">✕</a></span>` : ''}
       ${home ? `<select id="caspect" title="画幅"><option value="">画幅 自动</option>${['16:9','9:16','1:1'].map(a => `<option ${d.aspect === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
       <select id="cdur" title="时长"><option value="">时长 自动</option>${[15,30,45,60,90,120].map(a => `<option value="${a}" ${+d.duration === a ? 'selected' : ''}>${a} 秒</option>`).join('')}</select>
-      <select id="cstyle" title="风格"><option value="">风格 自动</option>${st.map(s => `<option value="${s.id}" ${d.style === s.id ? 'selected' : ''}>${esc(s.name_zh)}</option>`).join('')}</select>` : ''}
-      <span class="pill" title="在设置里切换模型">⚙ 自动模型</span>
+      <select id="cstyle" title="风格"><option value="">风格 自动</option>${st.map(s => `<option value="${s.id}" ${d.style === s.id ? 'selected' : ''}>${esc(s.name_zh)}</option>`).join('')}</select>
+      <select id="clang" title="语言 / Language"><option value="">语言 自动</option><option value="zh" ${d.language === 'zh' ? 'selected' : ''}>中文</option><option value="en" ${d.language === 'en' ? 'selected' : ''}>English</option></select>` : ''}
+      ${modelBadge('pill')}
       ${!home && S.proj && S.proj.running ? `<button class="stop" id="cstop">■ 停止</button>` : `<button class="send" id="csend" title="发送 (Ctrl+Enter)">➤</button>`}
     </div>
   </div>`;
@@ -176,6 +177,7 @@ function bindComposer(onSend) {
   $('#caspect', root) && ($('#caspect', root).onchange = e => S.draft.aspect = e.target.value);
   $('#cdur', root) && ($('#cdur', root).onchange = e => S.draft.duration = e.target.value);
   $('#cstyle', root) && ($('#cstyle', root).onchange = e => S.draft.style = e.target.value);
+  $('#clang', root) && ($('#clang', root).onchange = e => S.draft.language = e.target.value);
   $('#cup', root).onclick = async () => {
     const files = await pickFiles('image/*,.txt,.md,audio/*');
     for (const f of files) {
@@ -258,6 +260,7 @@ async function sendHome() {
   if (d.aspect) body.aspect = d.aspect;
   if (d.duration) body.target_duration = +d.duration;
   if (d.style) body.style_id = d.style;
+  if (d.language) body.language = d.language;
   const { id } = await api('POST', '/api/projects', body);
   const paths = [];
   for (const a of d.atts) {
@@ -314,10 +317,17 @@ function autoTab() {
   if (p.quick && p.quick.length) return 'film';
   return 'script';
 }
+// V5.3 (VA53-2): the models actually in use; "自动回退" only when the user allowed fallback
+function modelBadge(cls) {
+  const st = (S.meta && S.meta.settings) || {};
+  const llmM = st.llm_model || '?', vid = st.video_model || '?';
+  const fb = st.allow_model_fallback ? ' · 自动回退' : '';
+  return `<span class="${cls}" title="在「设置」里选择模型。${st.allow_model_fallback ? '已允许失败时自动换用备用模型' : '只使用所选模型，失败时直接报错'}">⚙ LLM ${esc(llmM)} · Video ${esc(vid)}${fb}</span>`;
+}
 function renderHeaderPills() {
   const p = S.proj; const box = $('#hpills');
   if (!box) return;
-  const html = checksPill(p) + usagePill(p) + modePill(p.media_mode, p.media_mode_override);
+  const html = checksPill(p) + usagePill(p) + modelBadge('mbadge') + modePill(p.media_mode, p.media_mode_override);
   if (box.dataset.sig !== html) {
     box.innerHTML = html; box.dataset.sig = html;
     const j = $('#checksJump'); if (j) j.onclick = jumpToChecks;
@@ -761,6 +771,7 @@ function psettingsHTML() {
   return `<div class="form">
     <div class="row"><label>画幅</label><select data-ps="aspect">${['16:9','9:16','1:1'].map(a => `<option ${st.aspect === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
     <div class="row"><label>目标时长（秒）</label><input type="number" data-ps="target_duration" value="${st.target_duration}" min="10" max="300"></div>
+    <div class="row"><label>语言 / Language</label><select data-ps="language">${[['zh', '中文'], ['en', 'English']].map(([k, v]) => `<option value="${k}" ${(st.language || 'zh') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="row"><label>叙事方式</label><select data-ps="narrative_mode">${[['dialogue','对白演绎'],['narration','旁白解说'],['first_person','第一人称解说']].map(([k, v]) => `<option value="${k}" ${st.narrative_mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="row"><label>旁白音色</label><select data-ps="narrator_voice"><option value="">默认</option>${S.meta.voices.map(v => `<option value="${esc(v.id)}" ${st.narrator_voice === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
     <div class="row"><label>同场景尾帧衔接</label><input type="checkbox" data-ps="chain_last_frame" ${st.chain_last_frame ? 'checked' : ''} style="justify-self:start"></div>
@@ -959,6 +970,13 @@ async function renderSettings() {
     ? `<select data-k="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(s[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select>`
     : type === 'checkbox' ? `<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''} style="justify-self:start">`
     : `<input type="${type}" data-k="${k}" value="${esc(Array.isArray(s[k]) ? s[k].join(',') : s[k])}" ${type === 'password' ? 'autocomplete="off"' : ''}>`}${help ? `<small>${help}</small>` : ''}</div>`;
+  // V5.3: preset dropdown plus a custom value; the saved value is whatever is shown
+  const pick = (k, label, presets, help) => {
+    const cur = String(s[k] || ''); const custom = cur && !presets.includes(cur);
+    return `<div class="row"><label>${label}</label><div class="mpick"><select data-mpick="${k}">${presets.map(v => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('')}
+      <option value="__custom" ${custom ? 'selected' : ''}>自定义…</option></select>
+      <input data-k="${k}" value="${esc(cur)}" placeholder="自定义模型名" class="${custom ? '' : 'hidden'}"></div>${help ? `<small>${help}</small>` : ''}</div>`;
+  };
   $('#main').innerHTML = `<div class="page"><h2>设置</h2><div class="desc">所有配置保存在本地 data/settings.json。Key 只保存在你的电脑上。</div><div class="form">
     <h3>阿里云百炼 · DashScope</h3>
     ${row('dashscope_api_key', 'DashScope API Key', '在 百炼控制台 → API-KEY 获取。填写后图片/视频/配音使用真实模型；不填则为免费的模拟模式。', 'password')}
@@ -967,16 +985,17 @@ async function renderSettings() {
     <h3>大模型（Agent 大脑）</h3>
     ${row('llm_base_url', 'LLM Base URL', '留空 = 百炼 OpenAI 兼容接口。也可以填 DeepSeek / OpenAI / 本地 LM Studio（http://127.0.0.1:1234/v1）等任何 OpenAI 兼容接口。')}
     ${row('llm_api_key', 'LLM API Key', '留空 = 使用上面的 DashScope Key', 'password')}
-    ${row('llm_model', 'LLM 模型', '需要支持 function calling。')}
-    ${row('llm_fallback_models', '备用模型', '逗号分隔，主模型不可用时依次尝试')}
+    ${pick('llm_model', 'LLM 模型', ['qwen3.7-plus', 'qwen3.6-plus', 'qwen-max', 'qwen-plus'], '需要支持 function calling。')}
+    ${row('allow_model_fallback', '允许失败时自动回退备用模型', '默认关闭：只调用你选的模型，失败时直接报错，不会悄悄换模型。开启后才会使用下面的备用模型、镜头类型路由和 kf2v 回退', 'checkbox')}
+    ${row('llm_fallback_models', '备用模型', '逗号分隔，仅在允许自动回退时依次尝试')}
     ${row('vl_model', '视觉模型', '用于识别上传图片、质检分镜')}
     <h3>生成模型（V3 质量优先）</h3>
-    ${row('image_model', '图像模型', 'wan2.7-image-pro / wan2.7-image / qwen-image-2.0-pro（支持多参考图保持一致性）')}
-    ${row('video_model', '主视频模型', 'wan3.0-video-prime / wan3.0-video / wan2.7-i2v')}
-    ${row('video_fallback_model', '备用视频模型', '当主模型不支持首尾帧或口型参数时自动回退（推荐 wan3.0-video 或 wan2.7-i2v）')}
+    ${pick('image_model', '图像模型', ['wan2.7-image-pro', 'wan2.7-image'], '支持多参考图保持一致性')}
+    ${pick('video_model', '主视频模型', ['wan3.0-video', 'wan2.7-i2v', 'wan2.7-r2v', 'happyhorse-1.0-i2v'], '')}
+    ${row('video_fallback_model', '备用视频模型', '仅在允许自动回退时使用：主模型不支持首尾帧或口型参数时换用')}
     ${row('r2v_model', '参考生视频模型', 'wan2.7-r2v / happyhorse-1.0-r2v')}
     ${row('video_resolution', '视频分辨率', '', 'text', [['1080P', '1080P（V3 默认高清）'], ['720P', '720P']])}
-    ${row('tts_model', '配音模型', 'qwen3-tts-instruct-flash（带表演情绪指令，自动回退 qwen3-tts-flash）')}
+    ${pick('tts_model', '配音模型', ['qwen3-tts-instruct-flash', 'qwen3-tts-flash'], 'instruct 版带表演情绪指令')}
     ${row('narrator_voice', '默认旁白音色', '', 'text', S.meta.voices.map(v => [v.id, v.name]))}
     <h3>行为</h3>
     ${row('media_mode', '生成模式', '', 'text', [['auto', '自动（有 Key 用真实模型）'], ['real', '真实模型'], ['mock', '模拟（不花钱，用于调试流程）']])}
@@ -1004,6 +1023,10 @@ async function renderSettings() {
     <h3>质检校准</h3><div id="calBox" class="stat">加载中…</div>
   </div></div>`;
   loadProbe(); loadCovers(); loadService(); loadModelCompare(); loadCalibration();
+  $$('[data-mpick]').forEach(sel => sel.onchange = () => {
+    const inp = $(`input[data-k="${sel.dataset.mpick}"]`);
+    if (sel.value === '__custom') { inp.classList.remove('hidden'); inp.focus(); } else { inp.value = sel.value; inp.classList.add('hidden'); }
+  });
   $('#v2tools').onclick = v2toolsClick;
   $('#saveSet').onclick = async () => {
     const patch = {};

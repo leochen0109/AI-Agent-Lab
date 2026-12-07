@@ -160,6 +160,7 @@ def test_video_model_fallback_and_post_lipsync_payload(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "load", lambda: {
         **settings.DEFAULTS, "dashscope_api_key": "sk-test123456", "media_mode": "real",
         "video_model": "wan3.0-video-prime", "video_fallback_model": "wan3.0-video",
+        "allow_model_fallback": True,          # V5.3: fallback only when the user allows it
     })
     tried = []
 

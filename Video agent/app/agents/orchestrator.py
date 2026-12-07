@@ -67,8 +67,9 @@ MAX_STEPS = 18
 RESULT_LIMIT = 6000
 TOOLS = [
     _fn("get_project_state", "查看当前项目的设置、剧本概要、主体锚点、分镜和成片状态。"),
-    _fn("update_settings", "修改项目设置（画幅、时长、叙事方式、视觉风格）。", {
+    _fn("update_settings", "修改项目设置（画幅、时长、叙事方式、视觉风格、台词语言）。", {
         "aspect": {"type": "string", "enum": ["16:9", "9:16", "1:1"]},
+        "language": {"type": "string", "enum": ["zh", "en"], "description": "台词、旁白、字幕和配音的语言"},
         "target_duration": {"type": "integer", "description": "目标总时长（秒）"},
         "narrative_mode": {"type": "string", "enum": ["dialogue", "narration", "first_person"]},
         "style_id": {"type": "string", "description": "风格预设 id，见 list_styles"},
@@ -286,7 +287,7 @@ class Runner:
         with store.edit(self.pid) as p:
             st = p["settings"]
             before = dict(st)
-            for k in ("aspect", "target_duration", "narrative_mode", "style_prompt"):
+            for k in ("aspect", "target_duration", "narrative_mode", "style_prompt", "language"):
                 if kw.get(k):
                     st[k] = kw[k]
             if preset:
@@ -591,7 +592,8 @@ def _user_context(p: dict, text: str, mode: str, skill: str, attachments: list[d
     s = sk.SKILL_MAP.get(skill)
     if s:
         lines.append(f"[技能：/{s['name']}]")
-    lines.append(f"[项目设置：画幅 {st['aspect']}，目标时长 {st['target_duration']}s，叙事 {st['narrative_mode']}，风格 {st.get('style_name') or '未定'}；"
+    lines.append(f"[项目设置：画幅 {st['aspect']}，目标时长 {st['target_duration']}s，叙事 {st['narrative_mode']}，"
+                 f"语言 {'English' if st.get('language') == 'en' else '中文'}，风格 {st.get('style_name') or '未定'}；"
                  f"生成模式：{'真实模型' if settings.project_media_mode(p) == 'real' else '模拟（未配置 DashScope Key，画面为占位图）'}]")
     for a in attachments:
         lines.append(f"[附件：{a['kind']} {a['name']} → upload_path={a['path']}]")

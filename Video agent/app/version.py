@@ -16,7 +16,7 @@ BEHAVIOUR_KEYS = ("video_mode", "video_resolution", "dialogue_audio", "lipsync_s
                   "llm_fallback_models", "vl_fallback_models", "omni_fallback_models", "state_confirm_models",
                   "video_model_routes", "narrator_voice", "render_height", "render_crf", "burn_subtitles",
                   "auto_bgm", "bgm_source", "duck_db", "target_lufs", "target_true_peak",
-                  "watermark")
+                  "watermark", "allow_model_fallback")
 
 
 def _code_hash() -> str:

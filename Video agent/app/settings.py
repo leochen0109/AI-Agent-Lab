@@ -70,6 +70,9 @@ DEFAULTS: dict = {
     "keyframe_review": True,     # QA agent checks keyframes against anchors with a VL model
     "video_review": False,       # optional model review of generated videos; workflow checks always run (V4 W8)
     "video_max_attempts": 1,     # video generations per shot in a run (image retries use max_retries)
+    # V5.3 (VA53-2): False = only the models the user picked are called; a failure is reported, never
+    # silently retried on llm_fallback_models / vl_fallback_models / video_fallback_model / routes / kf2v
+    "allow_model_fallback": False,
     "qa_threshold": 80,          # 0..100 pass mark for QA engine
     "max_retries": 3,            # max total generation attempts per shot asset (configurable)
     "budget_limit_cny": 500.0,   # per-project CNY budget circuit breaker
@@ -195,6 +198,21 @@ def project_media_mode(p: dict | None, s: dict | None = None) -> str:
     if override in ("mock", "real"):
         return override
     return media_mode(s)
+
+
+def fallback_allowed(s: dict | None = None) -> bool:
+    return bool((s or load()).get("allow_model_fallback", False))
+
+
+def text_language(text: str) -> str:
+    """"en" for text that has Latin letters and fewer than 20% CJK characters, else "zh" (VA53-1)."""
+    import re as _re
+    t = text or ""
+    latin = len(_re.findall(r"[A-Za-z]", t))
+    cjk = len(_re.findall(r"[\u3400-\u9fff]", t))
+    if not latin:
+        return "zh"
+    return "en" if cjk / (latin + cjk) < 0.2 else "zh"
 
 
 def probed_unavailable() -> set[str]:

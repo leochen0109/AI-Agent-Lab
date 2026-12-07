@@ -92,12 +92,12 @@ class Media:
         self._tl.cost = est
         return self.ds.music(prompt, out)
 
-    def tts(self, text: str, out: Path, voice: str, instructions: str = "") -> Path:
+    def tts(self, text: str, out: Path, voice: str, instructions: str = "", language: str = "zh") -> Path:
         if self.ds:
             est = qa.estimate_cost_cny("tts")
             qa.check_budget(self.pid, est, self.s)
             self._tl.cost = est
-            return self.ds.tts(text, out, voice=voice, instructions=instructions)
+            return self.ds.tts(text, out, voice=voice, instructions=instructions, language=language)
         return media.silent_wav(out, max(1.2, len(text) * 0.23))
 
     def post_lipsync(self, video_path: Path, audio_path: Path, out: Path) -> Path:
@@ -116,7 +116,8 @@ class Media:
               refs: list[Path], audio: Path | None, duration: int, aspect: str, negative: str,
               movement: str, model: str | None = None, shot: dict | None = None) -> tuple[Path, bool]:
         """Returns (path, is_real_model_output). take_notes() lists anything the request could not carry."""
-        if model is None and shot is not None:
+        strict = not settings.fallback_allowed(self.s)
+        if model is None and shot is not None and not strict:
             model = route_model(shot, mode=mode, audio=audio, last_image=last_image, s=self.s)
         notes = self._tl.notes = []
         if shot is not None and shot.get("dialogue") and validate.no_face_close_up(shot):
@@ -147,10 +148,15 @@ class Media:
                      duration=duration, aspect=aspect, prompt=prompt, negative=negative, notes=list(notes))
         if self.ds and mode != "animatic":
             strat = resolve_dialogue_strategy(shot, self.s) if (shot and audio is not None) else ""
-            if strat == "tts_drive" and model is None:
+            if strat == "tts_drive" and model is None and not strict:
                 model = "wan2.7-i2v"
             primary = model or self.s.get("video_model", "wan3.0-video")
             unavailable = settings.probed_unavailable() | settings.KNOWN_UNAVAILABLE
+            if strict and mode == "i2v" and primary in unavailable:
+                raise DashScopeError(f"所选视频模型 {primary} 在当前 Key 上不可用（未开启自动回退）。请在设置里换一个视频模型。",
+                                     category="Model Unavailable", model=primary)
+            if strict and strat == "tts_drive" and primary.startswith("wan3"):
+                strat = "wan3_drive"          # keep the chosen Wan 3.0 model; the voice goes through post lip-sync
             if mode == "i2v" and primary in unavailable:
                 fb0 = self.s.get("video_fallback_model")
                 if not fb0 or fb0 in unavailable:
@@ -181,6 +187,9 @@ class Media:
                     duration=duration, ratio=aspect, negative=negative, model=primary, cancelled=self.cancelled,
                 )
             except DashScopeError as err1:
+                if strict:
+                    raise DashScopeError(f"所选视频模型 {primary} 调用失败（未开启自动回退）：{err1}",
+                                         category=err1.category, model=primary) from err1
                 fb = self.s.get("video_fallback_model") or "wan2.7-i2v"
                 # Model or parameter mismatch on primary (e.g. wan3.0-video-prime on driving_audio / FLF): fallback cleanly
                 if mode == "i2v" and fb and fb != primary and err1.category in ("Model Unavailable", "Invalid Parameters", "Invalid Endpoint"):
@@ -934,7 +943,7 @@ def synth_voices(pid: str, ids: list[str] | None = None, force: bool = False, pr
         voice = _voice_for(p, shot, kind == "narration")
         instr = _tts_instructions(p, shot, kind == "narration")
         out = store.project_dir(pid) / "audio" / f"{shot['id']}_{kind}_{int(time.time()*1000)}.wav"
-        m.tts(text, out, voice, instructions=instr)
+        m.tts(text, out, voice, instructions=instr, language=(p.get("settings") or {}).get("language", "zh"))
         dur = media.wav_duration(out)
         field = "audio" if kind == "dialogue" else "narr_audio"
         with store.edit(pid) as px:
@@ -2176,7 +2185,7 @@ def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop
         subs, srt_items = [], []
         cursor = 0.2
         if shot.get("dialogue"):
-            dl = shot.get("audio_len") or max(1.5, len(shot["dialogue"]) * 0.25)
+            dl = shot.get("audio_len") or max(1.5, validate.spoken_units(shot["dialogue"]) / validate.CHARS_PER_S)
             end = cursor + dl if shot.get("narration") else dur - 0.05
             srt_items.append((shot["dialogue"], cursor, end))
             cursor = end + 0.2

@@ -117,6 +117,21 @@ SCREENWRITER_SYS = """你是「万镜」视频创作团队的编剧 Agent，擅�
 }"""
 
 
+ENGLISH_SCRIPT = ("Language: ENGLISH. Write title, logline, summary, every dialogue line and every narration line in "
+                  "natural, idiomatic English (never Chinese). Speak at about 2.5 words per second when timing lines. "
+                  "Keep the JSON keys exactly as specified; scene location names may be English.")
+ENGLISH_BOARD = ("Language: ENGLISH. Copy dialogue and narration from the script verbatim in English, never translate "
+                 "them into Chinese. Keep shot_size / angle / movement / transition strictly to the allowed Chinese "
+                 "values listed in the rules (for example 中景, 平视, 固定, 切); action, beats and states may be English.")
+
+
+def _language_line(project: dict, stage: str) -> str:
+    """VA53-1: an English project gets English lines; camera enums stay in the allowed set."""
+    if (project.get("settings") or {}).get("language") != "en":
+        return ""
+    return ENGLISH_SCRIPT if stage == "script" else ENGLISH_BOARD
+
+
 def write_script(project: dict, brief: str, instruction: str = "") -> dict:
     st = project["settings"]
     style_ids = ", ".join(f"{s['id']}({s['name_zh']})" for s in sk.styles())
@@ -126,6 +141,7 @@ def write_script(project: dict, brief: str, instruction: str = "") -> dict:
         f"叙事方式：{NARRATIVE.get(st.get('narrative_mode', 'dialogue'))}",
         f"目标时长：约 {st.get('target_duration', 60)} 秒；画幅 {st.get('aspect', '16:9')}。",
         f"当前视觉风格：{_style_line(project)}；可选风格 id：{style_ids}",
+        _language_line(project, "script"),
     ]
     if project.get("uploads"):
         parts.append("用户上传的素材：" + "；".join(f"{u['name']}（{u.get('note') or u['kind']}）" for u in project["uploads"]))
@@ -306,6 +322,7 @@ def plan_storyboard(project: dict, instruction: str = "") -> dict:
         f"锚点：{_compact(anchor_briefs(project))}",
         f"叙事方式：{NARRATIVE.get(st.get('narrative_mode', 'dialogue'))}；目标总时长约 {st.get('target_duration', 60)} 秒；画幅 {st.get('aspect')}",
         _budget_line(st.get("target_duration", 60)),
+        _language_line(project, "storyboard"),
         _skill_guide(project),
     ]
     if project.get("shots") and instruction:
@@ -384,6 +401,8 @@ def _prune_silent(project: dict, data: dict, target: float, coverage: bool) -> N
 PROMPT_SYS = """你是「万镜」视频创作团队的提示词工程师 Agent，负责把分镜翻译成图像/视频模型最容易理解的提示词。
 对每个镜头输出：
 - image_prompt：首帧画面的中文提示词（80-160字），画的是 start_state（动作开始之前），不要画出动作的结果。
+  首帧是 start_state 那一瞬间的静止画面：照 start_state 的人物姿态、位置、手中物件、表情、灯光和天气写，
+  不要写「准备…」「即将…」「正要…」「打算…」「伸手去…」这类动作将要发生的说法，也不要写 end_state 才有的表情、物件状态或结果。
   首帧是一张静止图：只写 start_state 那一刻的样子，不写 end_state 才有的东西（如 start_state 平静时不写微笑），
   不写「逐渐」「愈发」「由…变为…」这类过程词，过程只写进 video_prompt。
   结构：景别+角度 → 主体（用【锚点名】逐字指代角色/场景/道具，并点出其最关键的1-2个外观特征）→ 姿态与表情 → 环境与光线 → 构图。

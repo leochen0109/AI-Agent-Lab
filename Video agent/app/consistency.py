@@ -201,6 +201,8 @@ def apply_settings_change(p: dict, before: dict) -> list[str]:
         for s in p.get("shots", []):
             drop_audio(s, "narr_audio")
         notes.append("旁白音色已改：旁白需要重新配音")
+    if differs("language") and p.get("script"):
+        notes.append("语言已改：剧本、台词和配音需要用新语言重写（write_script 传 instruction）")
     if differs("narrative_mode", "target_duration") and p.get("shots"):
         p.setdefault("stale_stages", {})["storyboard"] = "时长或叙事方式已改"
         notes.append("时长或叙事方式已改：分镜需要重新规划")

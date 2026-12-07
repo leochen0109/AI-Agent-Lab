@@ -90,10 +90,11 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
     if _override is not None:
         return _note_usage(_override.chat(messages, tools=tools, json_mode=json_mode, model=model))
     s = settings.load()
+    strict = not settings.fallback_allowed(s)
     if vision:
-        chain = _model_chain(model or s["vl_model"], s.get("vl_fallback_models", []))
+        chain = _model_chain(model or s["vl_model"], [] if strict else s.get("vl_fallback_models", []))
     else:
-        chain = _model_chain(model or s["llm_model"], s.get("llm_fallback_models", []))
+        chain = _model_chain(model or s["llm_model"], [] if strict else s.get("llm_fallback_models", []))
     client = _client()
     last: Exception | None = None
     for m in chain:
@@ -131,6 +132,8 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
         u = getattr(r, "usage", None)
         usage = {"prompt_tokens": u.prompt_tokens, "completion_tokens": u.completion_tokens} if u else {}
         return _note_usage({"content": msg.content or "", "tool_calls": calls, "model": m, "usage": usage})
+    if strict:
+        raise LLMError(f"所选模型 {chain[0] if chain else '（未设置）'} 不可用（未开启自动回退）：{last}")
     raise LLMError(f"所有候选模型都不可用：{chain}，最后错误：{last}")
 
 

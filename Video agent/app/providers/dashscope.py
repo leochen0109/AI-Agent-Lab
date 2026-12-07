@@ -451,14 +451,16 @@ class DashScope:
 
     # ------------------------------------------------------------------ TTS
     def tts(self, text: str, out: str | Path, voice: str = "Cherry", model: str | None = None,
-            instructions: str = "") -> Path:
+            instructions: str = "", language: str = "zh") -> Path:
         model = model or self.s.get("tts_model", "qwen3-tts-flash")
         if instructions and "instruct" not in model and "qwen3-tts-instruct-flash" not in settings.probed_unavailable():
             model_used = "qwen3-tts-instruct-flash"
         else:
             model_used = model
         t0 = time.time()
-        payload = {"model": model_used, "input": {"text": text, "voice": voice, "language_type": "Chinese"}}
+        english = language == "en" or settings.text_language(text) == "en"
+        payload = {"model": model_used, "input": {"text": text, "voice": voice,
+                                                  "language_type": "English" if english else "Chinese"}}
         if instructions and "instruct" in model_used:
             payload["input"]["instructions"] = instructions
         try:

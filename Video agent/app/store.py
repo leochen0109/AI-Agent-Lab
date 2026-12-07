@@ -34,7 +34,7 @@ def runtime(pid: str) -> dict:
         return _runtime.setdefault(pid, {"running": False, "cancel": False, "busy": 0})
 
 
-def new_project(brief: str = "", skill: str = "", title: str = "") -> dict:
+def new_project(brief: str = "", skill: str = "", title: str = "", language: str | None = None) -> dict:
     pid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
     d = project_dir(pid)
     for sub in ("anchors", "keyframes", "audio", "videos", "uploads", "render", "quick"):
@@ -55,7 +55,7 @@ def new_project(brief: str = "", skill: str = "", title: str = "") -> dict:
             "negative_prompt": "",
             "target_duration": 60,
             "narrative_mode": "dialogue",   # dialogue | narration | first_person
-            "language": "zh",
+            "language": language if language in ("zh", "en") else _detect_language(brief),
         },
         "script": None,
         "anchors": [],
@@ -72,6 +72,11 @@ def new_project(brief: str = "", skill: str = "", title: str = "") -> dict:
     _cache[pid] = p
     save(p)
     return p
+
+
+def _detect_language(brief: str) -> str:
+    from .settings import text_language
+    return text_language(brief)
 
 
 def get(pid: str) -> dict:

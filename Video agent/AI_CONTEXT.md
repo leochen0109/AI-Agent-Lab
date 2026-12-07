@@ -8,8 +8,8 @@
 
 - **Project:** Wanjing Agent Local (`wanjing-agent-local`, FastAPI on `http://127.0.0.1:8765`).
 - **Role in Portfolio:** Primary demonstration **System Under Test (SUT)** for Agent Eval Studio.
-- **Version:** 5.2.2 (`pyproject.toml`, reported by `GET /api/meta` as `version.app_version`).
-- **Active Specification:** `docs/V5.2_Spec.md`, built on `docs/V5.1_Spec.md`, `docs/V5.0_Spec.md` and `docs/V4_Spec.md` (W1 to W9).
+- **Version:** 5.3.0 (`pyproject.toml`, reported by `GET /api/meta` as `version.app_version`).
+- **Active Specification:** `docs/V5.3_Spec.md` (English creation, explicit model selection, first-frame alignment), built on `docs/V5.2_Spec.md`, `docs/V5.1_Spec.md`, `docs/V5.0_Spec.md` and `docs/V4_Spec.md` (W1 to W9).
 - **Integration:** Contract I1 to I5 in `../Shared/INTEGRATION_CONTRACT.md` (stage traces endpoint, per-project `media_mode`, per-project `llm_usage`, edit before/after snapshots, mock-only `seed_project`).
 - **Core Objective (V4 onward):** Given a user request or multi-turn edit instruction, produce a valid, internally consistent, and traceable **script, anchors (with state variants), storyboard (with start/end states), prompts, and tool calls** *before* any video is rendered.
 - **Non-Goals (V4 onward):**

@@ -141,7 +141,10 @@ def create_project(body: dict = Body(default={})):
     override = body.get("media_mode") or ""
     if override not in ("", "mock", "real"):
         raise HTTPException(400, "media_mode 只能是 mock 或 real")
-    p = store.new_project(body.get("brief", ""), body.get("skill", ""), body.get("title", ""))
+    language = body.get("language") or None
+    if language not in (None, "zh", "en"):
+        raise HTTPException(400, "language 只能是 zh 或 en")
+    p = store.new_project(body.get("brief", ""), body.get("skill", ""), body.get("title", ""), language)
     skill = sk.SKILL_MAP.get(body.get("skill", ""))
     with store.edit(p["id"]) as px:
         px["media_mode_override"] = override
@@ -252,8 +255,10 @@ def patch_settings(pid: str, body: dict = Body(...)):
     with store.edit(pid) as p:
         st = p["settings"]
         before = dict(st)
+        if "language" in body and body["language"] not in ("zh", "en"):
+            raise HTTPException(400, "language 只能是 zh 或 en")
         for k in ("aspect", "target_duration", "narrative_mode", "style_prompt", "negative_prompt",
-                  "narrator_voice", "chain_last_frame"):
+                  "narrator_voice", "chain_last_frame", "language"):
             if k in body:
                 st[k] = body[k]
         if body.get("style_id"):

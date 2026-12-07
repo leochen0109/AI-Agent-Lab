@@ -114,6 +114,8 @@ def font(size: int) -> ImageFont.FreeTypeFont:
 
 
 def _wrap(draw: ImageDraw.ImageDraw, text: str, fnt, max_w: int) -> list[str]:
+    if _mostly_latin(text):
+        return _wrap_words(draw, text, fnt, max_w)
     lines, cur = [], ""
     for ch in text:
         if ch == "\n":
@@ -128,6 +130,29 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, fnt, max_w: int) -> list[str]:
     if cur:
         lines.append(cur)
     return lines
+
+
+def _mostly_latin(text: str) -> bool:
+    import re
+    latin = len(re.findall(r"[A-Za-z]", text or ""))
+    cjk = len(re.findall(r"[\u3400-\u9fff]", text or ""))
+    return latin > 0 and cjk / (latin + cjk) < 0.2
+
+
+def _wrap_words(draw: ImageDraw.ImageDraw, text: str, fnt, max_w: int) -> list[str]:
+    """English subtitles break on spaces (VA53-1); a single word wider than the line stays whole."""
+    lines: list[str] = []
+    for para in (text or "").split("\n"):
+        cur = ""
+        for word in para.split():
+            trial = f"{cur} {word}" if cur else word
+            if cur and draw.textlength(trial, font=fnt) > max_w:
+                lines.append(cur)
+                cur = word
+            else:
+                cur = trial
+        lines.append(cur)
+    return [ln for ln in lines if ln] or [""]
 
 
 # ------------------------------------------------------------------ sizes
