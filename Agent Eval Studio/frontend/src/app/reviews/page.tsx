@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Agent, Card, Empty, ErrorBox, Field, Icon, Loading, Origin, PageHead, Score, Tabs, Toast, useJudgeLabel, Verdict, Video } from "@/components/ui";
 import { api, ago, fx, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
-import { STAGE_LABEL } from "@/components/Workflow";
+import { STAGE_LABEL, WorkflowPreview } from "@/components/Workflow";
 
 const REASON: Record<string, string> = {
   low_confidence: "Judge confidence < 0.7", judge_conflict: "Judges disagree by ≥ 0.5", hidden_set_gate: "Entering the hidden test set",
@@ -32,11 +32,16 @@ export default function Reviews() {
     <div className="fade-in">
       <PageHead title={tr("Human QA & Review")} sub={tr("Human review of routed executions, stage by stage. Confirm or correct the AI verdicts; the human verdict becomes the final result (VERIFIED).")} />
       <Calibration />
-      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 items-start">
-        <Card pad={false} attrs={{ "data-demo-target": "review-queue" }} title={<Tabs value={status} onChange={setStatus} items={[["open", status === "open" && queue.data ? tr("Queue · {n}", { n: items.length }) : tr("Queue")], ["done", "Reviewed"]]} />}
-          right={hasReal ? <select className="select w-auto text-[12px]" value={src} data-testid="reviews-source" aria-label={tr("Source")}
-            onChange={(e) => setQuery({ src: e.target.value === "real" ? null : e.target.value }, true)}>
-            <option value="real">{tr("Real only")}</option><option value="all">{tr("Mock + real")}</option></select> : undefined}>
+      <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-3 items-start" data-testid="reviews-layout">
+        <Card pad={false} attrs={{ "data-demo-target": "review-queue" }} title={<span className="whitespace-nowrap" data-testid="reviews-tabs"><Tabs value={status} onChange={setStatus} items={[["open", status === "open" && queue.data ? tr("Queue · {n}", { n: items.length }) : tr("Queue")], ["done", "Reviewed"]]} /></span>}>
+          {hasReal && (
+            <div className="flex items-center gap-2 px-4 py-2 mt-2 border-b hair text-[12px]" data-testid="reviews-source-bar">
+              <span className="faint whitespace-nowrap">{tr("Source")}</span>
+              <select className="select w-auto text-[12px] ml-auto" value={src} data-testid="reviews-source" aria-label={tr("Source")}
+                onChange={(e) => setQuery({ src: e.target.value === "real" ? null : e.target.value }, true)}>
+                <option value="real">{tr("Real only")}</option><option value="all">{tr("Mock + real")}</option></select>
+            </div>
+          )}
           <div className="max-h-[calc(100vh-200px)] overflow-auto scroll-thin py-1 mt-2">
             {!queue.data ? <Loading /> : !items.length ? <Empty>{tr(status === "open" ? "Queue is empty. 🎉" : "Nothing reviewed yet.")}</Empty> :
               items.map((r) => (
@@ -73,8 +78,13 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
   const [toast, setToast] = useState<string>();
   const ann = d?.annotations?.[d.annotations.length - 1];
   // spec v3 §5 Stage 5: workflow runs are reviewed stage by stage; media is demonstration evidence only
-  const stages = useApi<any>(plain && !plain.hidden ? `/executions/${id}/stages` : null);   // hidden samples: 403 by design
+  // hidden samples: /stages stays masked (403); once unlocked, the logged /hidden-review open carries the stage verdicts
+  const stagesApi = useApi<any>(plain && !plain.hidden ? `/executions/${id}/stages` : null);
+  const stages = { data: opened ? opened.stages : stagesApi.data, reload: () => { if (!opened) stagesApi.reload(); } };   // an opened sample is re-read by reload() below
   const stageRows = (stages.data?.stages || []).filter((x: any) => x.status === "pass" || x.status === "fail");
+  // what the agent produced (script, anchors, shots, tools): the same masking rule as the stages above
+  const wfApi = useApi<any>(plain && !plain.hidden && plain.output?.workflow ? `/executions/${id}/workflow` : null);
+  const wf = opened ? opened.workflow : wfApi.data;
   const stageFirst = stageRows.length > 0;
   const [stageOv, setStageOv] = useState<Record<string, { verdict: string; reason: string }>>({});
 
@@ -133,17 +143,21 @@ function ReviewPane({ id, onDone }: { id: string; onDone: () => void }) {
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-3 items-start">
+    <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_400px] gap-3 items-start min-w-0" data-testid="review-pane">
       <div className="space-y-3 min-w-0">
         <Card title={d.task?.title} sub={<span className="flex items-center gap-2 mt-1"><Agent label={d.agent.label} /><Origin o={d.origin} /><span>{d.context} · {ago(d.created_at)}</span>
           <Link className="underline ml-1" href={`/executions/?id=${id}`}>{tr("trace")}</Link></span>}>
-          {stageFirst ? (video ? <details className="rounded-lg" data-testid="demo-video" style={{ border: "1px dashed var(--line-strong)" }}>
+          {video ? (stageFirst ? <details className="rounded-lg" data-testid="demo-video" style={{ border: "1px dashed var(--line-strong)" }}>
             <summary className="px-3 py-2 text-[12.5px] faint cursor-pointer">{tr("Demonstration Artifact — Not Scored")}</summary>
-            <div className="p-2"><Video artifact={video} /></div></details> : null) : <Video artifact={video} />}
+            <div className="p-2"><Video artifact={video} /></div></details> : <Video artifact={video} />)
+            : (stageFirst || d.media_mode === "mock" || d.output?.workflow)
+              ? <div className="text-[12px] faint" data-testid="media-mocked">{tr("Media is mocked for this workflow run: the stages are scored, there is no video to review.")}</div>
+              : <Video artifact={video} />}
           <div className="mt-3 text-[13px] rounded-lg p-3" style={{ background: "var(--panel-2)", border: "1px solid var(--line)" }}>
             <div className="faint text-[11.5px] mb-0.5">{tr("Requirement")}</div>{d.input?.prompt}
           </div>
         </Card>
+        {wf && <WorkflowPreview key={`${id}:${opened ? "open" : "plain"}`} v={wf} />}
         {stageFirst && (
           <Card attrs={{ "data-demo-target": "stage-review" }} title={tr("Stage verdicts")} sub={tr("Pass or fail a whole workflow stage. The first failing stage becomes the failure category; the AI record is kept.")}>
             <div className="space-y-2" data-testid="stage-review">

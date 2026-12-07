@@ -107,3 +107,26 @@ def test_verification_subset_run_is_comparable_task_by_task(client):
     out = client.patch(f"/api/improvements/{rec['id']}", json={"after_run_id": sub, "decided_by": "t"}).json()["outcome"]
     same = out["same_tasks"]
     assert same["tasks"] == 8 and same["subset"] is True and same["success_after"] is not None
+
+
+def test_unlocked_hidden_workflow_sample_carries_its_stage_verdicts(client):
+    """/reviews/ bug 3 (2026-12-07): a hidden workflow sample opened through hidden review needs its stage verdicts for the
+    Stage verdicts panel; /executions/{eid}/stages stays masked, the logged open carries them."""
+    from backend.models import AccessLog, EvaluationResult
+    from sqlalchemy import func, select
+    from tests.integration.test_v53_closed_loop import _release_baseline, _split_tasks
+    rid, vid = _release_baseline("av_v1")
+    hidden = _split_tasks(vid)["hidden"]
+    with session() as s:
+        eid = next(r.execution_id for r in s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id == rid))
+                   if r.task_id in hidden)
+        logs = s.scalar(select(func.count()).select_from(AccessLog))
+    assert client.get(f"/api/executions/{eid}/stages").status_code == 403
+    d = client.get(f"/api/hidden-review/{eid}", params={"reviewer": "t"}).json()
+    rows = [x for x in d["stages"]["stages"] if x["status"] in ("pass", "fail")]
+    assert d["hidden"] is True and rows and d["stages"]["domain_id"] == "video_agent"
+    wf = d["workflow"]                                                                   # the output preview payload
+    assert wf and wf["execution_id"] == eid and wf["shots"] and {"script", "anchors", "tools", "stages"} <= set(wf)
+    assert client.get(f"/api/executions/{eid}/workflow").status_code == 403              # still masked outside the open
+    with session() as s:
+        assert s.scalar(select(func.count()).select_from(AccessLog)) == logs + 1          # the open is still logged once

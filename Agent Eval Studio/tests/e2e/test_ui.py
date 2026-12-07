@@ -560,3 +560,46 @@ def test_bug03_phone_width_has_no_horizontal_scroll_and_the_sidebar_is_a_drawer(
     ui.set_viewport_size({"width": 1440, "height": 900})
     ui.goto(server + "/improvements/", wait_until="networkidle")
     assert _box(ui, "sidebar")["x"] >= 0 and _box(ui, "sidebar")["width"] > 200      # desktop layout unchanged
+
+
+@pytest.mark.parametrize("width", [1280, 1440])
+def test_reviews_layout_fits_and_queue_header_stays_one_line(server, ui_resize, width):
+    """/reviews/ bugs 1 and 2 (2026-12-07): no horizontal clipping of the review pane, tab header on one line (zh too)."""
+    ui = ui_resize
+    ui.set_viewport_size({"width": width, "height": 900})
+    for lang in ("en", "zh"):
+        ui.goto(server + "/", wait_until="networkidle")
+        ui.evaluate(f"localStorage.setItem('ldps-lang', '{lang}')")
+        ui.goto(server + "/reviews/", wait_until="networkidle")
+        ui.get_by_test_id("reviews-tabs").wait_for()
+        assert ui.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        assert ui.get_by_test_id("reviews-tabs").bounding_box()["height"] <= 40
+        lay = ui.get_by_test_id("reviews-layout").bounding_box()
+        pane = ui.locator("[data-testid=reviews-layout] > *").nth(1).bounding_box()
+        assert pane["x"] + pane["width"] <= lay["x"] + lay["width"] + 1
+    ui.evaluate("localStorage.setItem('ldps-lang', 'en')")
+
+
+def test_reviews_workflow_output_preview_and_hidden_unlock(server, ui):
+    """/reviews/ (2026-12-07): a workflow run shows what the agent produced (script, anchors, shots, tools, issues) next
+    to the stage verdicts; a hidden sample shows it only after the logged open, with its stage verdicts, no empty video box."""
+    from backend.models import EvaluationResult
+    from backend.services import benchmark as bsvc, release
+    with session() as s:
+        rel = release.import_release(s)
+        rid = bsvc.create(s, rel["version_id"], "av_v1", name="e2e preview").id
+    bsvc.start(rid, background=False)
+    with session() as s:
+        hidden = {x.task_id for x in bsvc.samples_of(s, rel["version_id"], ["hidden"])}
+        res = list(s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id == rid)))
+        plain = next(r.execution_id for r in res if r.task_id not in hidden)
+        hid = next(r.execution_id for r in res if r.task_id in hidden)
+    ui.goto(f"{server}/reviews/?id={plain}", wait_until="networkidle")
+    ui.get_by_test_id("wf-preview").wait_for()
+    assert ui.get_by_test_id("wf-preview-shots").count() == 1 and ui.get_by_test_id("wf-preview-shot").count() >= 1
+    ui.goto(f"{server}/reviews/?id={hid}", wait_until="networkidle")
+    assert ui.get_by_test_id("wf-preview").count() == 0                   # masked until opened with a name
+    ui.get_by_role("button", name="Open for review").click()
+    ui.get_by_test_id("wf-preview").wait_for()
+    ui.get_by_test_id("stage-review").wait_for()
+    assert ui.locator("text=No video artifact").count() == 0

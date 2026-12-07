@@ -90,6 +90,15 @@ function judgeLine(j: any, agent: boolean) {
   return bits;
 }
 
+/** One judgeLine() bit in the UI language. */
+function judgeText(x: string, tr: (k: string, v?: Record<string, any>) => string): string {
+  const m = /^(\d+) actions, (\d+) changes$/.exec(x);
+  if (m) return tr("{a} actions, {c} changes", { a: m[1], c: m[2] });
+  const r = /^reference ([^:]+): (.*)$/.exec(x);
+  if (r) return tr("reference {a}: {w}", { a: r[1], w: r[2] });
+  return tr(x);
+}
+
 export function WorkflowPanel({ executionId }: { executionId: string }) {
   const tr = useT();
   const { data: v, error, reload } = useApi<any>(`/executions/${executionId}/workflow`);
@@ -149,6 +158,94 @@ export function WorkflowPanel({ executionId }: { executionId: string }) {
           </tbody>
         </table>
       )}
+    </Card>
+  );
+}
+
+/** What the agent actually produced in one workflow run, for a reviewer deciding stage pass / fail on one screen:
+ *  script, anchors, storyboard shots (duration, lines, prompts) with rule and text-judge issues, tool calls / edit.
+ *  Takes the /executions/{id}/workflow payload, or the one carried by a logged hidden-review open. Read-only. */
+export function WorkflowPreview({ v }: { v: any }) {
+  const tr = useT();
+  if (!v) return null;
+  const shots: any[] = v.shots || [];
+  const total = shots.reduce((a, s) => a + (Number(s.duration) || 0), 0);
+  const target = v.target_s || v.settings?.target_duration;
+  const stageIssues = (v.stages || []).flatMap((st: any) => [
+    ...(st.issues || []).map((i: any) => ({ stage: st.stage, where: i.where, message: i.message, hard: i.hard, by: "rules" })),
+    ...(st.problems || []).map((p: any) => ({ stage: Array.isArray(p) ? p[0] : st.stage, where: "", message: Array.isArray(p) ? p[1] : (p?.message || JSON.stringify(p)), hard: false, by: "text judge" })),
+  ]);
+  const scenes: any[] = v.script?.scenes || [];
+  const Section = ({ id, title, count, open, children }: { id: string; title: string; count?: React.ReactNode; open?: boolean; children: React.ReactNode }) => (
+    <details className="rounded-lg" open={open} data-testid={`wf-preview-${id}`} style={{ border: "1px solid var(--line)" }}>
+      <summary className="px-3 py-2 text-[12.5px] font-medium cursor-pointer flex items-center gap-2">{tr(title)}{count !== undefined && <span className="faint num font-normal">{count}</span>}</summary>
+      <div className="px-3 pb-3 text-[12.5px] min-w-0">{children}</div>
+    </details>
+  );
+  return (
+    <Card title={tr("Workflow output preview")} attrs={{ "data-testid": "wf-preview" }}
+      sub={<span>{tr(v.kind === "edit" ? "Edit conversation" : "Request")} · {[v.settings?.aspect, target ? `${tr("target")} ${target}s` : "", shots.length ? `${shots.length} ${tr("shots")} · ${Math.round(total * 10) / 10}s` : "", v.settings?.style_name].filter(Boolean).join(" · ")}</span>}>
+      <div className="space-y-2">
+        {stageIssues.length > 0 && (
+          <Section id="issues" title="AI and text-judge issues" count={stageIssues.length} open>
+            <ul className="space-y-0.5">{stageIssues.map((i: any, k: number) => (
+              <li key={k} style={{ color: i.hard ? "var(--bad)" : "var(--ink-2)" }}>{i.hard ? "✗" : "·"} <span className="faint">[{tr(STAGE_LABEL[i.stage] || i.stage)}{i.where ? ` · ${i.where}` : ""} · {tr(i.by)}]</span> {i.message}</li>))}</ul>
+          </Section>
+        )}
+        {v.script && (
+          <Section id="script" title="Script" count={scenes.length ? `${scenes.length} ${tr("scenes")}` : undefined}>
+            {v.script.title && <div className="font-semibold">{v.script.title}</div>}
+            {v.script.logline && <div className="muted mt-0.5">{v.script.logline}</div>}
+            {(v.script.genre || v.script.tone) && <div className="faint mt-0.5">{[v.script.genre, v.script.tone].filter(Boolean).join(" · ")}</div>}
+            <ol className="mt-2 space-y-1.5">{scenes.map((sc: any) => (
+              <li key={sc.id}><div className="font-medium">{sc.heading || sc.location || sc.id}</div>
+                {sc.summary && <div className="muted">{sc.summary}</div>}
+                {(sc.lines || []).length > 0 && <ul className="mt-0.5 pl-3">{sc.lines.map((l: any, k: number) => (
+                  <li key={k} className="break-words"><span className="faint">{l.type === "dialogue" ? `${l.speaker || "?"}：` : l.type === "narration" ? `${tr("Narration")}：` : ""}</span>{l.text}</li>))}</ul>}
+              </li>))}</ol>
+          </Section>
+        )}
+        {(v.anchors || []).length > 0 && (
+          <Section id="anchors" title="Character and scene anchors" count={v.anchors.length}>
+            <ul className="space-y-1">{v.anchors.map((a: any) => (
+              <li key={a.id} className="break-words"><span className="tag mr-1">{tr(a.type)}</span><span className="font-medium">{a.name}</span>
+                {a.voice && <span className="faint"> · {tr("voice")} {a.voice}</span>}
+                {(a.visual_prompt || a.description) && <div className="muted">{a.visual_prompt || a.description}</div>}</li>))}</ul>
+          </Section>
+        )}
+        {shots.length > 0 && (
+          <Section id="shots" title="Storyboard shots" count={shots.length} open>
+            <div className="space-y-1.5">{shots.map((sh: any) => {
+              const tj = judgeLine(sh.text_judge, false) || [];
+              const bad = (sh.issues || []).some((i: any) => i.hard);
+              return (
+                <details key={sh.id} className="rounded-md" open={bad || tj.length > 0} data-testid="wf-preview-shot"
+                  style={{ border: "1px solid var(--line)", background: bad ? "var(--bad-soft)" : "var(--panel)" }}>
+                  <summary className="px-2.5 py-1.5 cursor-pointer flex items-center gap-2 min-w-0">
+                    <span className="mono shrink-0">{sh.id}</span><span className="num faint shrink-0">{sh.duration != null ? `${sh.duration}s` : "–"}</span>
+                    <span className="truncate min-w-0">{sh.action}</span>
+                    {(sh.issues || []).length > 0 && <span className="ml-auto shrink-0 text-[11px]" style={{ color: bad ? "var(--bad)" : "var(--warn)" }}>{tr("{n} issue(s)", { n: sh.issues.length })}</span>}
+                  </summary>
+                  <div className="px-2.5 pb-2"><ShotText sh={sh} />
+                    {(sh.issues || []).length > 0 && <ul className="mt-1.5 text-[12px]">{sh.issues.map((i: any, k: number) => <li key={k} style={{ color: i.hard ? "var(--bad)" : "var(--ink-2)" }}>{i.hard ? "✗" : "·"} {i.message}</li>)}</ul>}
+                    {tj.length > 0 && <div className="mt-1 text-[12px]" style={{ color: "var(--warn)" }}>{tr("Text judge")}: {tj.map((x) => judgeText(x, tr)).join("; ")}</div>}
+                  </div>
+                </details>
+              );
+            })}</div>
+          </Section>
+        )}
+        {((v.tools || []).length > 0 || v.edit || v.last_message) && (
+          <Section id="tools" title="Edit and tool calls" count={(v.tools || []).length || undefined}>
+            <ul className="space-y-0.5">{(v.tools || []).map((t: any, k: number) => (
+              <li key={k} className="break-words"><span className="mono">{t.name}</span> <span style={{ color: t.status === "done" ? "var(--good)" : "var(--bad)" }}>{tr(t.status)}</span>
+                {t.args && Object.keys(t.args).length > 0 && <span className="faint mono text-[11.5px]"> {JSON.stringify(t.args).slice(0, 160)}</span>}
+                {t.error && <span style={{ color: "var(--bad)" }}> {t.error}</span>}</li>))}</ul>
+            {v.last_message && <div className="mt-2"><div className="faint text-[11.5px]">{tr("Agent reply")}</div>
+              <div className="whitespace-pre-wrap break-words max-h-[220px] overflow-auto scroll-thin">{v.last_message}</div></div>}
+          </Section>
+        )}
+      </div>
     </Card>
   );
 }

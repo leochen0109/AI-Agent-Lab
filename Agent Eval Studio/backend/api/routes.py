@@ -544,6 +544,10 @@ def hidden_open(eid: str, reviewer: str = ""):
         visibility.log_access(s, who, "hidden_open", eid, e.task_id)
         d = execution.detail(s, e)
         d["hidden"], d["opened_by"] = True, who
+        # the stage verdicts of the unlocked sample come with this logged open (/executions/{eid}/stages stays masked)
+        from ..services import stages
+        d["stages"] = stages.view(s, e)
+        d["workflow"] = workflow.view(s, e) if workflow.is_workflow_execution(e) else None   # the output preview
         for a in d["artifacts"]:
             a["access_token"] = visibility.artifact_token(a["id"])
         return d
