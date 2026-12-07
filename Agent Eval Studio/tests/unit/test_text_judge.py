@@ -175,3 +175,82 @@ def test_chat_json_sends_max_tokens(monkeypatch):
     llm.chat_json("s", "u", model="qwen-max")
     llm.chat_json("s", "u", max_tokens=8000)
     assert sent[0]["max_tokens"] == 4096 and sent[1]["max_tokens"] == 8000
+
+
+# ------------------------------------------------------------------ WF-LIVE Release v1 (54 tasks) QA: broken-JSON debris
+from backend.evaluation.text_judge import _empty, _non_conflict, known_anchor_names, merge_batches  # noqa: E402
+
+
+def test_stray_brackets_are_empty_and_stringified_arrays_unpack():
+    # qwen-max wrote arrays as broken JSON; what survived in the stored replies was "[" (and "]", "[\n]")
+    for debris in ("[", "]", "[\n]", " [ ", "[]"):
+        assert _empty(debris) and as_list(debris) == [] and as_conflicts(debris) == []
+    assert as_list(["["]) == [] and as_conflicts([{"anchor": "?", "why": "["}]) == []
+    assert as_list('["a", "b"]') == ["a", "b"] and as_list("['a', 'b']") == ["a", "b"]
+    assert as_list(['["站长闭上双眼", "胸口起伏"]', "c"]) == ["站长闭上双眼", "胸口起伏", "c"]       # stored list of one string
+    assert as_list("[动作一]") == ["[动作一]"]                                                     # not an array: kept as text
+    assert as_conflicts('[{"anchor": "A", "why": "白天引用夜景"}]') == [{"anchor": "A", "why": "白天引用夜景"}]
+    stored = {"anchor": "?", "why": "[{'anchor': '小禾', 'why': '角色已脱下雨衣，却引用穿雨衣的外观'}]"}
+    assert as_conflicts([stored]) == [{"anchor": "小禾", "why": "角色已脱下雨衣，却引用穿雨衣的外观"}]
+    # a shot whose lists were only debris is not crowded any more
+    shot = {"id": "S01", "actions": ["["], "state_changes": ["["], "reference_conflicts": [{"anchor": "?", "why": "["}]}
+    assert shot_ok(shot) and problems(shot) == []
+    assert normalise(normalise(shot)) == normalise(shot)                                           # idempotent
+
+
+def test_missing_variants_drop_notes_that_say_nothing_is_missing():
+    res = {"shots": [{"id": "S01", "actions": ["a"]}],
+           "missing_variants": ["均已通过锚点变体覆盖，没有缺失", "[", "小禾湿身后的外观变体"]}
+    assert summarise(res, 1)["missing_variants"] == ["小禾湿身后的外观变体"]
+    merged = merge_batches([{"shots": [{"id": "S01"}], "missing_variants": ["无明显缺失", "x"]},
+                            {"shots": [{"id": "S02"}], "missing_variants": "['x', '雨后街道变体']"}], [["S01"], ["S02"]])
+    assert merged["missing_variants"] == ["x", "雨后街道变体"]
+
+
+def test_non_conflict_strips_denials_before_looking_for_contrasts():
+    for ok in ("锚点外观中【生病的绿萝】描述与镜头内容一致，没有冲突", "锚点外观中【林恩】和【生病的绿萝】描述与镜头内容一致，没有冲突",
+               "女主播的外观与锚点描述一致，符合锚点描述。无冲突。", "并无明显矛盾", "未发现问题", "无冲突"):
+        assert _non_conflict(ok), ok
+    for bad in ("角色已脱下雨衣，却引用穿雨衣的外观", "白天引用夜景", "没有冲突，但白天引用夜景", "镜头是平静海面却引用暴风雨场景"):
+        assert not _non_conflict(bad), bad
+    assert as_conflicts([{"anchor": "绿萝", "why": "锚点外观中【生病的绿萝】描述与镜头内容一致，没有冲突"}]) == []
+
+
+def test_conflict_noise_prompt_timing_and_bare_anchor_names_are_dropped():
+    known = {"农人", "小禾"}
+    noise = ["anchor", "covers_script", {"anchor": "image_prompt", "why": "图像提示描绘的是站长睁开眼睛的状态，而镜头是闭眼的过程"},
+             {"anchor": "?", "why": "anchor"}, {"anchor": "why", "why": "x"}]
+    assert as_conflicts(noise) == [] and as_conflicts(noise, known) == []
+    timing = {"anchor": "农人", "why": "image_prompt 描述的是准备挥砍的动作，而非正在挥砍的状态"}
+    assert as_conflicts([timing]) == []                                       # a first-frame remark, not a reference conflict
+    look = {"anchor": "小禾", "why": "image_prompt 中小禾穿着雨衣，但锚点外观是脱下雨衣后的样子"}
+    assert as_conflicts([look]) == [look]                                     # an appearance clash stays
+    # a bare anchor name is a conflict without a reason: dropped only when the snapshot's anchors are known
+    assert as_conflicts(["农人", "小禾（湿）"], known) == []
+    assert as_conflicts([{"anchor": "?", "why": "农人"}, {"anchor": "农人"}], known) == []
+    assert as_conflicts(["农人"]) == [{"anchor": "?", "why": "农人"}]
+    assert as_conflicts(["白天引用夜景"], known) == [{"anchor": "?", "why": "白天引用夜景"}]
+    # unchanged without known anchors
+    assert as_conflicts([{"anchor": "", "why": ""}, "白天引用夜景", {"why": "x"}]) == [
+        {"anchor": "?", "why": "白天引用夜景"}, {"anchor": "?", "why": "x"}]
+    snap = {"anchors": [{"name": "小禾（雨衣）"}, {"name": "农人"}, {"type": "scene"}]}
+    assert known_anchor_names(snap) == {"小禾（雨衣）", "小禾", "农人"}
+    d = summarise({"shots": [{"id": "S01", "actions": ["a"], "reference_conflicts": ["农人"]}]}, 1, known_anchors=known)
+    assert d["shots_ok"] == 1 and d["score"] == 1.0
+
+
+def test_judge_sends_shot_states_and_uses_the_snapshot_anchors(fake_llm):
+    snap = _snap(2)
+    snap["anchors"] = [{"type": "character", "name": "农人", "visual_prompt": "x"}]
+    snap["shots"][0].update(start_state="农人站立，手握镰刀", end_state="农人弯腰")
+
+    def reply(brief, k):
+        return {"shots": [{**_good(s["id"]), "reference_conflicts": ["农人"]} for s in brief["分镜"]],
+                "covers_script": True, "follows_skill": True}
+    calls = fake_llm(reply)
+    r = text_judge.judge(snap)
+    sent = calls[0]["分镜"][0]
+    assert sent["start_state"] == "农人站立，手握镰刀" and sent["end_state"] == "农人弯腰"
+    assert "start_state" not in calls[0]["分镜"][1]                            # empty fields are still left out
+    assert r["score"] == 1.0 and r["detail"]["shots_ok"] == 2                 # a bare anchor name is not a conflict
+    assert text_judge.version() == f"text:{text_judge.model()}:pdcadd09c"      # the prompt (and its hash) is unchanged

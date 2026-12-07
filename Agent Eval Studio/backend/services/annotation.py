@@ -108,7 +108,8 @@ def _workflow_results(s: Session, exe: Execution, crits: list[dict], status: str
                         "judge": "text" if use_text_judge or exe.mode != "mock" else "heuristic", "judge_version": ver})
             det = res.get("detail") or {}
             extra[c["code"]] = {"text_judge": det,
-                                "problems": [p for j in det.get("shots") or [] for p in text_judge.problems(j)]}
+                                "problems": [p for j in det.get("shots") or []
+                                             for p in text_judge.problems(j, text_judge.known_anchor_names(snap))]}
     shot_sum = workflow_rules.shot_summary(snap, stages) if snap else {}
     return out, {"extra": extra, "shot_summary": shot_sum}
 

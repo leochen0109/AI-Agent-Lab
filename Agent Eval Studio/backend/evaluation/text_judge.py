@@ -3,6 +3,7 @@ prompts), never pictures. It is a paid model call, so it runs only when a user a
 or on an ordinary run). Version = model + prompt hash, so any change gives a new version."""
 from __future__ import annotations
 
+import ast
 import json
 import re
 
@@ -61,47 +62,133 @@ def _empty(v) -> bool:
     if not isinstance(v, str):
         return False
     s = v.strip().lower()
-    return s in EMPTY or bool(NONE_SAID.match(s.strip(STRIP)))
+    # a stray bracket ("[", "]", "[\n]") is what is left of an array qwen-max wrote as broken JSON
+    return s in EMPTY or s.strip(STRIP) == "" or bool(NONE_SAID.match(s.strip(STRIP)))
+
+
+def _parse_array(s: str):
+    """A list written as a string ('["a"]', "['a']", '[{"anchor": "A", "why": "B"}]'), else None."""
+    t = s.strip()
+    if not (t.startswith("[") and t.endswith("]")):
+        return None
+    for load in (json.loads, ast.literal_eval):
+        try:
+            got = load(t)
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            continue
+        return got if isinstance(got, list) else None
+    return None
 
 
 def as_list(v) -> list:
-    """A list field as a list of items: never a string, so len() counts items, not characters."""
+    """A list field as a list of items: never a string, so len() counts items, not characters. A stringified array,
+    on its own or as an item of a list, is unpacked into its items."""
     if _empty(v):
         return []
     if isinstance(v, str):
+        arr = _parse_array(v)
+        if arr is not None:
+            return as_list(arr)
         parts = [x.strip() for x in SPLIT.split(v)]
-        return [x for x in parts if x and x.lower() not in EMPTY] or [v.strip()]
+        return [x for x in parts if x and not _empty(x)] or [v.strip()]
     if isinstance(v, (list, tuple)):
-        return [x for x in v if not _empty(x)]
+        out = []
+        for x in v:
+            if isinstance(x, str) and _parse_array(x) is not None:
+                out.extend(as_list(x))
+            elif not _empty(x):
+                out.append(x)
+        return out
     return [v]
 
 
 _CONFIRM = re.compile(r"符合|一致|匹配|准确|正常|正确|相符|吻合")
 _CONTRA = re.compile(r"不符|不一致|不匹配|冲突|矛盾|错|缺|漏|但是|但|然而|却|反而|不同|相反|未|没有|没|并非|不是")
+# "没有冲突" / "无明显矛盾" / "未发现问题": a problem word that is denied. Removed before looking for real contrasts, so the
+# denial itself no longer reads as one (the old check saw "没有" and "冲突" and called "…一致，没有冲突" a conflict).
+_NEGATED = re.compile(r"(?:没有|并无|毫无|无|不存在|未见|未发现)(?:任何|明显)?(?:的)?(?:参考)?"
+                      r"(?:冲突|矛盾|不符|不一致|不匹配|问题|缺失|遗漏|异常|错误)")
 
 
-def _non_conflict(why: str) -> bool:
-    """True when the judge wrote a positive confirmation note instead of an actual conflict."""
+def _non_conflict(why) -> bool:
+    """True when the judge wrote a confirmation ("与镜头内容一致，没有冲突") or a denial ("无明显冲突") instead of a
+    conflict. A real contrast left after removing the denials ("却", "但", "不符") keeps it a conflict."""
     if _empty(why):
         return True
-    return bool(_CONFIRM.search(why)) and not bool(_CONTRA.search(why))
+    s = str(why)
+    stripped = _NEGATED.sub("", s)
+    if _CONTRA.search(stripped):
+        return False
+    return stripped != s or bool(_CONFIRM.search(stripped))
 
 
-def as_conflicts(v) -> list[dict]:
-    """reference_conflicts as [{"anchor", "why"}]: a bare string becomes one conflict whose reason is that string."""
+# field names and placeholders the model sometimes leaves as an "anchor" or a bare conflict string
+_NOISE = {"anchor", "why", "shots", "covers_script", "follows_skill", "missing_variants", "first_frame_ok",
+          "video_prompt_ok", "matches_shot", "actions", "state_changes", "reference_conflicts", "image_prompt",
+          "video_prompt", "end_image_prompt"}
+# a "conflict" that only compares the prompts with the shot's timing is a first-frame / prompt question, not a reference
+# (anchor appearance) conflict: those are scored by first_frame_ok and video_prompt_ok
+_PROMPT_TALK = re.compile(r"image_prompt|video_prompt|end_image_prompt|图像提示|视频提示|首帧")
+_APPEARANCE = re.compile(r"外观|服装|衣|穿|发型|妆|造型|颜色|色调|参考图|锚点外观|天气|白天|夜|季节|年龄|场景不")
+
+
+def _prompt_timing_only(why: str) -> bool:
+    return bool(_PROMPT_TALK.search(why)) and not _APPEARANCE.search(why)
+
+
+def _no_anchor(a) -> bool:
+    return _empty(a) or str(a).strip() == "?"          # "?" is this module's own placeholder for an unnamed anchor
+
+
+def _known(name: str, known_anchors) -> bool:
+    if not known_anchors:
+        return False
+    from .workflow_rules import root
+    n = str(name).strip()
+    return n in known_anchors or root(n) in known_anchors
+
+
+def as_conflicts(v, known_anchors=None) -> list[dict]:
+    """reference_conflicts as [{"anchor", "why"}]: a bare string becomes one conflict whose reason is that string.
+    Dropped: confirmations and denials, field names and placeholders, prompt-timing remarks, and (when the snapshot's
+    anchors are known) a bare anchor name with no reason."""
     out = []
     for x in as_list(v):
         if isinstance(x, dict):
-            why = x.get("why")
-            if isinstance(why, str) and why.strip() and _non_conflict(why):
+            anchor, why = x.get("anchor"), x.get("why")
+            if str(anchor or "").strip().lower() in _NOISE:
+                continue
+            if _no_anchor(anchor) and isinstance(why, str) and _parse_array(why) is not None:
+                out.extend(as_conflicts(_parse_array(why), known_anchors))      # a stringified array as the reason
+                continue
+            if isinstance(why, str) and why.strip() and (_non_conflict(why) or _prompt_timing_only(why)):
                 continue                                   # {"anchor": "小禾", "why": "无冲突" / "符合描述"}: not a conflict
-            if not (_empty(x.get("anchor")) and _empty(why)):
-                out.append({**x, "anchor": x.get("anchor") or "?", "why": x.get("why") or ""})
+            if _no_anchor(anchor) and isinstance(why, str) and why.strip().lower() in _NOISE:
+                continue                                   # stored {"anchor": "?", "why": "anchor"}
+            if _no_anchor(anchor) and isinstance(why, str) and _known(why, known_anchors):
+                continue                                   # stored {"anchor": "?", "why": "农人"}: a name, no reason
+            if known_anchors and not _no_anchor(anchor) and _empty(why) and _known(anchor, known_anchors):
+                continue                                   # {"anchor": "农人"}: a name, no reason
+            if not (_no_anchor(anchor) and _empty(why)):
+                out.append({**x, "anchor": anchor if not _empty(anchor) else "?", "why": why or ""})
         else:
             s = str(x)
-            if not _non_conflict(s):
-                out.append({"anchor": "?", "why": s})
+            if s.strip().lower() in _NOISE or _non_conflict(s) or _prompt_timing_only(s) or _known(s, known_anchors):
+                continue
+            out.append({"anchor": "?", "why": s})
     return out
+
+
+def known_anchor_names(snap: dict) -> set[str]:
+    """The snapshot's anchor names and their root names (a state variant keeps its root: 小禾（湿）is 小禾)."""
+    from .workflow_rules import root
+    names = {str(a.get("name") or "").strip() for a in (snap or {}).get("anchors") or [] if isinstance(a, dict)}
+    return {n for n in names | {root(n) for n in names} if n}
+
+
+def _missing(v) -> list:
+    """missing_variants without the notes that say nothing is missing ("均已通过锚点变体覆盖，没有缺失")."""
+    return [m for m in as_list(v) if not (isinstance(m, str) and _non_conflict(m))]
 
 
 def _flag(v):
@@ -112,27 +199,27 @@ def _flag(v):
     return v
 
 
-def normalise(j: dict) -> dict:
+def normalise(j: dict, known_anchors=None) -> dict:
     """One judged shot with every field in the shape the checks expect. Idempotent."""
     j = dict(j or {})
     j["actions"], j["state_changes"] = as_list(j.get("actions")), as_list(j.get("state_changes"))
-    j["reference_conflicts"] = as_conflicts(j.get("reference_conflicts"))
+    j["reference_conflicts"] = as_conflicts(j.get("reference_conflicts"), known_anchors)
     for k in ("first_frame_ok", "video_prompt_ok", "matches_shot"):
         if k in j:
             j[k] = _flag(j[k])
     return j
 
 
-def shot_ok(j: dict) -> bool:
-    j = normalise(j)
+def shot_ok(j: dict, known_anchors=None) -> bool:
+    j = normalise(j, known_anchors)
     return (len(j["actions"]) <= MAX_ACTIONS and len(j["state_changes"]) <= MAX_CHANGES
             and j.get("first_frame_ok") is not False and j.get("video_prompt_ok") is not False
             and j.get("matches_shot") is not False and not j["reference_conflicts"])
 
 
-def problems(j: dict) -> list[tuple[str, str]]:
+def problems(j: dict, known_anchors=None) -> list[tuple[str, str]]:
     """(stage, message) for one judged shot."""
-    j = normalise(j)
+    j = normalise(j, known_anchors)
     out = []
     if len(j.get("actions") or []) > MAX_ACTIONS or len(j.get("state_changes") or []) > MAX_CHANGES:
         out.append(("storyboard", f"动作 {len(j.get('actions') or [])} 个、状态变化 {len(j.get('state_changes') or [])} 处，过于拥挤"))
@@ -147,14 +234,14 @@ def problems(j: dict) -> list[tuple[str, str]]:
     return out
 
 
-def summarise(res: dict, n_shots: int, require_all: bool = False) -> dict:
+def summarise(res: dict, n_shots: int, require_all: bool = False, known_anchors=None) -> dict:
     """Score = shots without problems / shots. With require_all (the live judge), a reply that judged fewer shots than
     the storyboard has is incomplete: score None ("text_judge_incomplete"), never a 0 for the shots it skipped."""
     res = {**res, "covers_script": _flag(res.get("covers_script")), "follows_skill": _flag(res.get("follows_skill"))}
-    shots = [normalise(j) for j in (res.get("shots") or []) if isinstance(j, dict)]
-    ok = sum(1 for j in shots if shot_ok(j))
+    shots = [normalise(j, known_anchors) for j in (res.get("shots") or []) if isinstance(j, dict)]
+    ok = sum(1 for j in shots if shot_ok(j, known_anchors))
     out = {"shots_ok": ok, "shots_judged": len(shots), "covers_script": res.get("covers_script"),
-           "follows_skill": res.get("follows_skill"), "missing_variants": as_list(res.get("missing_variants")), "shots": shots}
+           "follows_skill": res.get("follows_skill"), "missing_variants": _missing(res.get("missing_variants")), "shots": shots}
     if require_all and len(shots) < n_shots:
         return {"score": None, "incomplete": True, "reason": "text_judge_incomplete", **out}
     score = ok / max(n_shots, len(shots), 1)
@@ -183,7 +270,7 @@ def merge_batches(replies: list[dict], batches: list[list[str]]) -> dict:
             if sid in ids and sid not in seen:
                 seen.add(sid)
                 shots.append({**j, "id": sid})
-        for m in as_list(res.get("missing_variants")):
+        for m in _missing(res.get("missing_variants")):
             if m not in missing:
                 missing.append(m)
     order = {sid: k for k, sid in enumerate(i for ids in batches for i in ids)}
@@ -200,7 +287,7 @@ def judge(snap: dict, skill: str = "") -> dict:
     if not available():
         return {"score": None, "evidence": "text judge unavailable (no key or offline)", "detail": {}, "confidence": 0.0}
     keep = ("id", "scene", "characters", "props", "shot_size", "angle", "movement", "duration", "action", "dialogue",
-            "speaker", "narration", "image_prompt", "video_prompt", "end_image_prompt")
+            "speaker", "narration", "image_prompt", "video_prompt", "end_image_prompt", "start_state", "end_state")
     base = {"类型": skill or "未指定", "剧本": snap.get("script") or {},
             "锚点": [{k: a.get(k) for k in ("type", "name", "visual_prompt", "variant_of") if a.get(k)} for a in snap.get("anchors") or []]}
     rows = [{k: s.get(k) for k in keep if s.get(k)} for s in shots]
@@ -236,7 +323,7 @@ def judge(snap: dict, skill: str = "") -> dict:
     except Exception as e:  # noqa: BLE001
         return {"score": None, "evidence": f"text judge error: {str(e)[:200]}", "detail": {}, "confidence": 0.0}
     res = merge_batches(replies, [[ids[i] for i in b] for b in batches]) if len(batches) > 1 else replies[0]
-    d = summarise(res, len(shots), require_all=True)
+    d = summarise(res, len(shots), require_all=True, known_anchors=known_anchor_names(snap))
     d["batches"] = len(batches)
     if d["score"] is None:
         return {"score": None, "confidence": 0.0, "detail": d,
