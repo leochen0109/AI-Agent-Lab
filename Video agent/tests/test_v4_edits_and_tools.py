@@ -126,8 +126,8 @@ class Looping(DemoLLM):
 def test_step_limit_and_truncation_are_reported(monkeypatch):
     llm.set_backend(Looping())
     monkeypatch.setattr(orch, "RESULT_LIMIT", 200)
-    pid = store.new_project(brief="x")["id"]
-    orch.run_turn(pid, "x")
+    pid = store.new_project(brief="雨夜狐仙借伞")["id"]       # a real subject: a bare "x" now asks first
+    orch.run_turn(pid, "开始制作")
     p = store.get(pid)
     assert "步上限" in p["chat"][-1]["text"]
     assert "已截断" in next(m["content"] for m in p["llm_messages"] if m["role"] == "tool")

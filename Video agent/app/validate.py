@@ -247,6 +247,29 @@ def check_anchors(anchors: list[dict], script: dict | None, voices: set[str] | N
 # ---------------------------------------------------------------- storyboard
 _SEQUENCE = re.compile(r"然后|随后|接着|随即|[，,]\s*(?:再|之后|最后)")
 
+# Kinds of visible state change a reader counts separately (calibrated on dev-split judge labels:
+# a shot whose action has two or more kinds was judged "more than one state change" 70% of the time).
+CHANGE_CUES: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
+    "expression": r"露出[^，。；]{0,8}(?:笑|微笑|笑容)|(?:表情|神情|神色|眼神)[^，。；]{0,6}(?:变|转|舒展|放松)|眉头舒展|嘴角上扬|破涕为笑",
+    "posture": r"弯腰|直起|站起|坐下|蹲下|起身|转身|停下|躺下|跪下|抬起头|低下头|侧身转向",
+    "appear": r"浮现|弹出|亮起|熄灭|消失|显现|出现在|飞入",
+    "open_close": r"打开|合上|关上|推开|拉开|掀开|盖上",
+    "wear": r"戴上|戴入|摘下|穿上|脱下|披上",
+    "take": r"取出|拿起|放下|捧起|递出|接过|掏出|抓起",
+    "move_to": r"走向|走到|跑向|走进|进入|离开|冲向|扑向|来到",
+    "transform": r"由[^，。；]{1,12}(?:变|转)(?:为|成)|变为|转为|切换为|转化为|化为",
+}.items()}
+
+
+CHANGE_NAMES = {"expression": "表情转变", "posture": "姿态变化", "appear": "出现/消失", "open_close": "开合",
+                "wear": "穿戴", "take": "拿放物件", "move_to": "位置移动", "transform": "状态转变"}
+
+
+def change_kinds(text: str) -> list[str]:
+    """Which kinds of state change a text describes (heuristic, for a non-blocking reviewer note)."""
+    t = text or ""
+    return [k for k, p in CHANGE_CUES.items() if p.search(t)]
+
 
 def sequence_count(text: str) -> int:
     """Sequential steps written into one text ("A，然后B，随后C" = 3). V5-2."""
@@ -319,6 +342,13 @@ def check_storyboard(shots: list[dict], anchors: list[dict], script: dict | None
             changes = s.get("state_changes")
             if isinstance(changes, list) and len(changes) > 1:
                 out.append(issue("shot_crowded", sid, f"本镜头有 {len(changes)} 处状态变化，最多 1 处，{split}"))
+            else:
+                kinds = change_kinds(s.get("action") or "")
+                if len(kinds) > 1:   # non-blocking: drives the one repair pass, never stops production
+                    names = "、".join(CHANGE_NAMES[k] for k in kinds)
+                    out.append(issue("review_state_changes", sid,
+                                     f"action 里写了 {len(kinds)} 类状态变化（{names}），最多 1 处：删去次要的变化，"
+                                     "两处都必不可少时再拆镜头"))
     if target_s and abs(total - target_s) > target_s * DURATION_TOLERANCE:
         delta = total - target_s
         advice = (f"超出目标约 {delta:.0f} 秒，请删减冗余镜头或压缩空镜时长" if delta > 0

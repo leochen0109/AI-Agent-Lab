@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: Release v1 dev-split failure patterns (imp_2612072e03dea0)
+- Ask-first is enforced, not only hinted: when neither the turn nor the stored brief has a subject, production tools
+  are refused for that turn and the turn always ends on a question (zh / en fallback if the model did not ask).
+- Storyboard: the director and reviewer use one definition of a state change (open/close, wear, take/put, posture,
+  position, expression, text/Logo appearing, environment change). Over one change: drop the minor one first, split
+  only when both are needed (short films: drop). Lines get their time first, wordless shots take what is left.
+- New non-blocking `review_state_changes` note when an action names two kinds of change; it drives the one repair pass.
+- `_prune_silent` last resort: when no fully silent shot is left, wordless shots that only carry a state change are
+  dropped to bring a short film back within +15% (never spoken shots, at least two shots kept).
+- Prompt engineer: video_prompt keeps to the shot's beats and its one change; no appended 随后/然后 steps.
+
 ## Unreleased: Omni models as llm_model / vl_model
 - `llm.chat` streams any model whose name contains "omni" (DashScope rejects non-streaming calls for them): no
   `response_format` or `enable_thinking`, JSON mode becomes a system-prompt instruction, chunks and usage are folded

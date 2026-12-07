@@ -42,8 +42,8 @@ def test_one_click_film_and_edit():
 
 
 def test_direct_actions_library_and_shots():
-    pid = c.post("/api/projects", json={"brief": "x"}).json()["id"]
-    c.post(f"/api/projects/{pid}/chat", json={"text": "x"})
+    pid = c.post("/api/projects", json={"brief": "雨夜狐仙借伞"}).json()["id"]   # a bare "x" now asks first
+    c.post(f"/api/projects/{pid}/chat", json={"text": "开始制作"})
     p = wait_idle(pid)
     aid = p["anchors"][0]["id"]
     # card buttons

@@ -603,8 +603,7 @@ def _user_context(p: dict, text: str, mode: str, skill: str, attachments: list[d
     brief = (p.get("brief") or "").strip()
     if brief and brief != (text or "").strip():
         lines.append(f"[项目 brief：{brief[:600]}]")
-    if (not p.get("script") and not p.get("shots") and not attachments and mode == "create"
-            and is_underspecified(text) and is_underspecified(brief)):
+    if must_ask_first(p, text, mode, attachments):
         lines.append("[提示：这条需求没有具体的主题或画面。先问 2-3 个简短的问题，不要调用生产工具]")
     if aspect_conflict(text):
         lines.append("[提示：需求里的画幅互相矛盾。明确选一个并在回复里写明原因，或先问用户]")
@@ -620,6 +619,23 @@ _FILLER = re.compile(
     r"\d+\s*(?:秒|s|分钟|min)|横屏|竖屏|\d+\s*[:：]\s*\d+|"
     r"\b(?:please|can|could|you|me|i|want|need|make|create|generate|a|an|the|some|any|random|short|cool|nice|"
     r"video|clip|film|movie|for|something|just|do|it|asap|quickly|fast)\b", re.I)
+
+
+# production tools refused in a turn that must ask first (no subject in the turn nor the stored brief)
+ASK_FIRST_BLOCKED = {"write_script", "design_anchors", "create_anchor_from_upload", "render_anchor_images",
+                     "plan_storyboard", "render_keyframes", "synthesize_voice", "render_shot_videos", "assemble_film",
+                     "run_production", "quick_image", "quick_video"}
+ASK_FIRST_FALLBACK = ("想先确认几点再开工：1）你想拍什么主题或故事（人物、产品、场景都可以）？"
+                      "2）大概多长、横屏还是竖屏？3）偏好什么风格，比如写实、动画或水墨？")
+ASK_FIRST_FALLBACK_EN = ("A few quick questions before I start: 1) What should the video be about (a story, product or "
+                         "scene)? 2) How long, and landscape or portrait? 3) Any style you prefer, e.g. realistic or animated?")
+
+
+def must_ask_first(p: dict, text: str, mode: str = "create", attachments: list | None = None) -> bool:
+    """VA52-2 / BUG-04: nothing to build from yet. Enforced in the tool loop, not only hinted to the model."""
+    brief = (p.get("brief") or "").strip()
+    return (not p.get("script") and not p.get("shots") and not attachments and mode == "create"
+            and is_underspecified(text) and is_underspecified(brief))
 
 
 def is_underspecified(text: str) -> bool:
@@ -655,6 +671,7 @@ def _run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attach
     try:
         p = store.get(pid)
         history = _trim_history(p.get("llm_messages", []))
+        ask_first = must_ask_first(p, text, mode, attachments or [])
         user_msg = {"role": "user", "content": _user_context(p, text, mode, skill, attachments or [])}
         history.append(user_msg)
         for _ in range(MAX_STEPS):
@@ -680,7 +697,11 @@ def _run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attach
                 try:
                     if rt.get("cancel"):
                         raise pipeline.Cancelled()
-                    result = {"error": bad_args} if bad_args else getattr(runner, c["name"])(**args)
+                    if ask_first and c["name"] in ASK_FIRST_BLOCKED:
+                        result = {"error": "需求里还没有主题或画面，本轮不能开始生产。请直接用 2-3 个简短的问题问用户想拍什么，"
+                                           "不要再调用生产工具。"}
+                    else:
+                        result = {"error": bad_args} if bad_args else getattr(runner, c["name"])(**args)
                     ok = not (isinstance(result, dict) and result.get("error"))
                     store.chat_update(pid, eid, status="done" if ok else "failed", result=result,
                                       elapsed=round(time.time() - t0, 1))
@@ -704,6 +725,13 @@ def _run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attach
             note = f"已达到单轮 {MAX_STEPS} 步上限，本轮到此为止，可能还有步骤没做完。回复「继续」我会接着做。"
             history.append({"role": "assistant", "content": note})
             store.chat_add(pid, {"role": "assistant", "text": note})
+        if ask_first and not rt.get("cancel"):
+            last = next((m.get("content") or "" for m in reversed(history) if m.get("role") == "assistant"), "")
+            if not re.search(r"[?？]", last):          # the turn must end on a question to the user
+                en = (store.get(pid).get("settings") or {}).get("language") == "en"
+                q = ASK_FIRST_FALLBACK_EN if en else ASK_FIRST_FALLBACK
+                history.append({"role": "assistant", "content": q})
+                store.chat_add(pid, {"role": "assistant", "text": q})
         with store.edit(pid) as px:
             px["llm_messages"] = history
     except llm.LLMError as e:

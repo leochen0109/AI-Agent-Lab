@@ -248,7 +248,13 @@ DIRECTOR_SYS = """你是「万镜」视频创作团队的导演 / 分镜师 Agen
 规则：
 1. 一个镜头 = 一个主要动作/一个视觉节拍；每个镜头 2-10 秒（最长不超过 15 秒）。
    - beats：按先后顺序列出本镜头里的动作，最多 2 个。
-   - state_changes：本镜头内发生的离散状态变化（灯亮/灯灭、点燃、门开/关、穿上/脱下、倒下/站起等），最多 1 处，没有就填 []。
+   - state_changes：本镜头内发生的离散状态变化，最多 1 处，没有就填 []。下面每一类都算 1 处变化：
+     开关（灯亮/灯灭、屏幕亮起、门开/关、盒盖打开）、穿戴（戴上/摘下、穿上/脱下）、拿放（取出/放下/捧起/递出）、
+     姿态（站起/坐下/弯腰/直起/转身/停下）、位置（走到/走向/进入/离开某处）、表情（由紧张转为放松、露出笑容）、
+     出现/消失（文字、Logo、按钮、物件浮现或消失）、环境或场景的变换（由暗变亮、切换为另一个空间）。
+     action、beats 和 end_state 里写到的变化都要算进来，两类变化同时出现就是 2 处。
+   - 超过 1 处变化时，先删去次要的那处（例如去掉表情变化，或把 Logo 浮现放到下一个镜头），
+     只有两处都必不可少时才拆成两个镜头；短片（目标 20 秒以内）优先删，不要拆。
    - 超过上限必须拆成多个镜头，不要压缩进一个镜头。"先…再…然后…"里的每一步都单独计数；
      action 里写了「然后/随后/接着/最后」超过 1 次，就说明动作超过 2 个。
    - 拆分后的镜头可以短到 2-4 秒；拆分时缩短各镜头，保持全片总时长接近目标，不要因为拆分把总时长拉长。
@@ -264,7 +270,9 @@ DIRECTOR_SYS = """你是「万镜」视频创作团队的导演 / 分镜师 Agen
    以 start_state 为准选变体：首帧已脱下外套就用「角色(脱下外套)」变体，风平浪静的镜头不要引用暴风雨场景。
 7. narration 填画外旁白（旁白解说或第一人称模式使用），dialogue+speaker 填画内台词。
 8. transition 可选：切/淡入/淡出/叠化，默认切。
-9. 输出前自行相加：所有镜头时长之和与目标总时长相差不超过 10%。
+9. 输出前自行相加：所有镜头时长之和与目标总时长相差不超过 10%。每个有台词或旁白的镜头至少要 (字数÷4+0.5) 秒，
+   所以先给有台词/旁白的镜头分配时长，剩下的秒数再分给无台词的画面镜头；剩不下就少用无台词镜头，
+   不要让无台词的过渡镜头把总时长顶出上限。
 10. 若是修改已有分镜：对没有改动的镜头，在 keep_id 中填写原镜头 id。
 只输出 JSON：
 {"shots":[{"keep_id":"","scene":"场景锚点名","characters":["角色名"],"props":["道具名"],"shot_size":"中景","angle":"平视",
@@ -274,7 +282,8 @@ DIRECTOR_SYS = """你是「万镜」视频创作团队的导演 / 分镜师 Agen
 
 REVIEW_SYS = """你是分镜复核员，独立检查分镜是否可拍。只看文字。对每个镜头给出：
 - actions：先后发生的独立动作（同一动作的细节、表情、环境动态、运镜不算单独动作）。
-- state_changes：离散状态变化（灯亮/灯灭、点燃、门开/关、穿上/脱下、倒下/站起等）。
+- state_changes：离散状态变化。开关（灯亮/灯灭、屏幕亮起、门或盒盖开关）、穿戴、拿放物件、姿态（站起/坐下/弯腰/直起/转身/停下）、
+  位置（走到/进入/离开）、表情转变（由烦躁转为平静、露出笑容）、文字/Logo/物件浮现或消失、环境变换，各算 1 处。
 - conflicts：引用的锚点外观与本镜头要求相矛盾之处（天气、时间、光线、服装、物件状态）。锚点外观会直接生成参考图喂给模型。
   只列明确矛盾，没有就填 []。
 只输出 JSON：{"shots":[{"id":"S01","actions":["…"],"state_changes":[],"conflicts":[{"anchor":"名称","why":"原因"}]}]}"""
@@ -367,8 +376,12 @@ def plan_storyboard(project: dict, instruction: str = "") -> dict:
     return data
 
 
+def _wordless(s: dict) -> bool:
+    return not (s.get("dialogue") or "").strip() and not (s.get("narration") or "").strip()
+
+
 def _silent(s: dict) -> bool:
-    return not (s.get("dialogue") or "").strip() and not (s.get("narration") or "").strip() and not s.get("state_changes")
+    return _wordless(s) and not s.get("state_changes")
 
 
 def _prune_silent(project: dict, data: dict, target: float, coverage: bool) -> None:
@@ -389,18 +402,28 @@ def _prune_silent(project: dict, data: dict, target: float, coverage: bool) -> N
     for s, sid in zip(shots, old_ids):
         s["_old_id"] = sid
     dropped: list[str] = []
+    loose: list[str] = []
     while total() > limit and len(shots) > 2:
         silent = [i for i, s in enumerate(shots) if _silent(s)]
+        strict = bool(silent)
+        if not silent:     # last resort: a wordless shot whose only content is a state change
+            silent = [i for i, s in enumerate(shots) if _wordless(s)]
         if not silent:
             break
         pair = [i for i in silent if (i - 1 in silent) or (i + 1 in silent)]
         pick = max(pair) if pair else max(silent)
-        dropped.append(shots.pop(pick)["_old_id"])
+        sid = shots.pop(pick)["_old_id"]
+        (dropped if strict else loose).append(sid)
+    if loose:
+        dropped += loose
     if not dropped:
         for s in shots:
             s.pop("_old_id", None)
         return
-    notes = [f"总时长超出目标，删去无台词、无旁白、无状态变化的空镜 {'、'.join(dropped)}"]
+    strict_ids = [d for d in dropped if d not in loose]
+    notes = [f"总时长超出目标，删去无台词、无旁白、无状态变化的空镜 {'、'.join(strict_ids)}"] if strict_ids else []
+    if loose:
+        notes.append(f"删去空镜后仍超出目标，再删去没有台词和旁白的过渡镜头 {'、'.join(loose)}")
     notes += validate.fit_total_duration(shots, target)
     data["_fitted"] = list(data.get("_fitted") or []) + notes
     renum = {s["_old_id"]: f"S{i:02d}" for i, s in enumerate(shots, 1)}
@@ -431,6 +454,8 @@ PROMPT_SYS = """你是「万镜」视频创作团队的提示词工程师 Agent�
   动作幅度符合真实物理惯性，不引入新人物，不改变场景；仅当说话人面部清晰可见（近景/特写/中景正面或侧面）且有台词时，
   写「【角色名】开口说话，口型与神态自然」，远景或背影镜头不要强求张嘴特写。
   只拍手部或物件的特写/大特写（画面里没有脸）时，不写开口说话、口型、神态、表情，台词按画外音处理。
+  只写本镜头 beats 里的动作和 state_changes 里的那 1 处变化：不要用「随后」「然后」「接着」追加分镜里没有的动作，
+  不要另加表情转变、文字/Logo 浮现、转身、停下等分镜没写的变化（每一个都算一处状态变化）。
   video_prompt 必须执行本镜头的 action，并把画面带到 end_state：action 或 end_state 里有移动、下坠、晕染、
   标题/字幕/Logo 出现等变化时，要写出这个变化，不能写「保持绝对静止」「无实际位移」「无其他动态元素」。
 - end_image_prompt：仅当分镜的 state_changes 非空时填写，描述 end_state 的尾帧画面（机位、景别、构图与首帧一致，
