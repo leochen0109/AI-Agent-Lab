@@ -1137,7 +1137,7 @@ async function loadModelCompare() {
   const r = d.latest; const j = d.job;
   const projs = await api('GET', '/api/projects');
   box.innerHTML = `<div class="toolbar"><select id="mcProj">${projs.map(p => `<option value="${p.id}">${esc(p.title)} (${p.id})</option>`).join('')}</select>
-      <select id="mcPair"><option value="wan3.0-video,wan3.0-video-prime">Wan 3.0 vs Wan 3.0 Prime</option><option value="wan2.7-i2v,wan3.0-video">Wan 2.7 vs Wan 3.0</option></select>
+      <select id="mcPair"><option value="happywan,happywan-prime">HappyWan vs HappyWan Prime</option><option value="wan3.0-video-prime,happywan-prime">Wan 3.0 Prime vs HappyWan Prime</option><option value="wan3.0-video,wan3.0-video-prime">Wan 3.0 vs Wan 3.0 Prime</option><option value="wan2.7-i2v,wan3.0-video">Wan 2.7 vs Wan 3.0</option></select>
       <select id="mcRes"><option value="1080P">1080P</option><option value="720P">720P</option></select>
       <button class="btn" data-v2="mcRun" ${j.running ? 'disabled' : ''}>运行对比（3 类镜头 × 2 模型）</button>
       <span>${j.running ? `进行中 ${j.done}/${j.total}` : ''}${j.error ? ` · ${esc(j.error)}` : ''} · 当前路由：${Object.keys(d.routes).length ? esc(JSON.stringify(d.routes)) : '无（全部用默认模型）'}</span></div>

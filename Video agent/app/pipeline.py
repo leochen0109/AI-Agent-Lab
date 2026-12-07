@@ -38,6 +38,10 @@ def _check(pid):
 
 
 # ====================================================================== media backend
+# Video models whose spoken lines go through post lip-sync instead of driving_audio next to a first frame: Wan 3.0 rejects
+# that combination, and HappyWan (same input.media protocol) is treated the same until driving_audio is verified on it.
+POST_LIP_FAMILY = ("wan3", "happywan")
+
 class Media:
     """Real DashScope generation (with V2 cost tracking & error audit), or a free local mock."""
 
@@ -155,7 +159,7 @@ class Media:
             if strict and mode == "i2v" and primary in unavailable:
                 raise DashScopeError(f"所选视频模型 {primary} 在当前 Key 上不可用（未开启自动回退）。请在设置里换一个视频模型。",
                                      category="Model Unavailable", model=primary)
-            if strict and strat == "tts_drive" and primary.startswith("wan3"):
+            if strict and strat == "tts_drive" and primary.startswith(POST_LIP_FAMILY):
                 strat = "wan3_drive"          # keep the chosen Wan 3.0 model; the voice goes through post lip-sync
             if mode == "i2v" and primary in unavailable:
                 fb0 = self.s.get("video_fallback_model")
@@ -165,7 +169,7 @@ class Media:
                 primary = fb0
             # Wan 3.0 rejects any audio next to a first frame, so "drive" means post lip-sync there.
             use_post_lip = audio is not None and last_image is None and (
-                strat == "post_lipsync" or (strat == "wan3_drive" and primary.startswith("wan3")))
+                strat == "post_lipsync" or (strat == "wan3_drive" and primary.startswith(POST_LIP_FAMILY)))
             drive_audio = None if use_post_lip else audio
             if use_post_lip:   # without the audio, "开口说话" can make the model burn made-up captions into the picture
                 prompt = f"{prompt} 画面中不出现任何字幕、文字或水印。"

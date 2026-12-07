@@ -1,6 +1,6 @@
 """Curated model catalogue and the SOTA preset (V5.4).
 
-Verified on the project key on 2026-12-07. The catalogue is static on purpose: the Settings page works
+Verified on the project key on 2026-12-07 (happywan-prime / happywan on 2026-12-08). The catalogue is static on purpose: the Settings page works
 offline, and `fetch_live_ids()` can add whatever DashScope lists on top of it. API keys are never part of
 any value returned or logged here.
 """
@@ -11,15 +11,15 @@ from typing import Any
 
 from . import settings
 
-VERIFIED_ON = "2026-12-07"
+VERIFIED_ON = "2026-12-08"
 
 # setting key -> (domain, label, SOTA default)
 SLOTS: dict[str, tuple[str, str, str]] = {
     "llm_model": ("llm", "LLM（Agent 大脑）", "qwen4-max"),
     "vl_model": ("vl", "视觉模型（VL）", "qwen4-max"),
     "image_model": ("image", "图像模型", "wan2.7-image-pro"),
-    "video_model": ("video", "主视频模型", "wan3.0-video-prime"),
-    "video_fallback_model": ("video", "备用视频模型（仅允许回退时使用）", "wan3.0-video"),
+    "video_model": ("video", "主视频模型", "happywan-prime"),
+    "video_fallback_model": ("video", "备用视频模型（仅允许回退时使用）", "happywan"),
     "r2v_model": ("video", "参考生视频模型", "wan2.7-r2v"),
     "tts_model": ("tts", "配音模型", "qwen3-tts-flash"),
     "lipsync_model": ("lipsync", "口型模型", "videoretalk"),
@@ -49,7 +49,9 @@ _VERIFIED: dict[str, list[tuple[str, dict]]] = {
                                       "note": "文生图可用；多参考图 i2i 协议未验证，主体一致性可能不如 wan2.7-image-pro"}),
               ("qwen-image-3.0", {"experimental": True, "tag": "实验", "note": "多参考图 i2i 协议未验证"}),
               ("z-image-turbo", {})],
-    "video": [(m, {}) for m in ("wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v", "wan2.7-t2v", "wan2.7-r2v")],
+    # happywan-prime / happywan verified live on 2026-12-08 (input.media protocol, same as wan3.0-video*)
+    "video": [(m, {}) for m in ("happywan-prime", "happywan", "wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v",
+                                 "wan2.7-t2v", "wan2.7-r2v")],
     "tts": [("qwen3-tts-flash", {"note": "qwen3-tts-instruct-flash 在当前 Key 上返回 404，已不再作为默认"})],
     "lipsync": [("videoretalk", {})],
     "asr": [(m, {}) for m in ("qwen-audio-3.1-asr-flash", "qwen-audio-3.0-asr-flash")],

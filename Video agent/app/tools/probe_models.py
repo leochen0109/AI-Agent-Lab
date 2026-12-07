@@ -29,6 +29,8 @@ LLM_CANDIDATES = ["qwen3.7-plus", "qwen3.6-plus", "qwen-max", "qwen-plus"]
 VL_CANDIDATES = ["qwen3.6-plus", "qwen3-vl-plus"]
 IMAGE_CANDIDATES = ["wan2.7-image-pro", "wan2.7-image"]
 VIDEO_CANDIDATES = [
+    ("happywan-prime", "/api/v1/services/aigc/video-generation/video-synthesis"),
+    ("happywan", "/api/v1/services/aigc/video-generation/video-synthesis"),
     ("wan3.0-video-prime", "/api/v1/services/aigc/video-generation/video-synthesis"),
     ("wan3.0-video", "/api/v1/services/aigc/video-generation/video-synthesis"),
     ("wan2.7-i2v", "/api/v1/services/aigc/video-generation/video-synthesis"),
@@ -140,11 +142,13 @@ def recommend(models: dict[str, dict]) -> dict:
     if imgs:
         patch["image_model"] = imgs[0]
 
-    for vm in ("wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v"):
+    for vm in ("happywan-prime", "happywan", "wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v"):
         if ok(vm):
             patch["video_model"] = vm
             break
-    if ok("wan3.0-video") and patch.get("video_model") == "wan3.0-video-prime":
+    if ok("happywan") and patch.get("video_model") == "happywan-prime":
+        patch["video_fallback_model"] = "happywan"
+    elif ok("wan3.0-video") and patch.get("video_model") in ("happywan-prime", "happywan", "wan3.0-video-prime"):
         patch["video_fallback_model"] = "wan3.0-video"
     elif ok("wan2.7-i2v"):
         patch["video_fallback_model"] = "wan2.7-i2v"

@@ -128,7 +128,7 @@ python run.py [--port 8765] [--demo] [--no-browser]
 | 地域 | 中国内地（北京） | 国际站 Key 选新加坡 |
 | LLM / 视觉 | `qwen4-max` | 可换任何支持 function calling 的 OpenAI 兼容接口（DeepSeek、OpenAI、LM Studio…）。默认只用你选的模型，失败直接报错 |
 | 图像模型 | `wan2.7-image-pro` | 最多 9 张参考图 |
-| 视频模型 | `wan3.0-video-prime`（参考生视频 `wan2.7-r2v`） | 备用 `wan3.0-video`，仅在允许自动回退时使用 |
+| 视频模型 | `happywan-prime`（参考生视频 `wan2.7-r2v`） | 备用 `happywan`，仅在允许自动回退时使用；`wan3.0-video-prime` / `wan3.0-video` 仍可在设置中选择 |
 | 配音 | `qwen3-tts-flash` | 22 个音色可选（`qwen3-tts-instruct-flash` 在当前 Key 上返回 404） |
 | 镜头视频方式 | 首帧图生视频 | 参考图生视频 / 动态分镜（免费） |
 | 台词音频 | TTS 驱动口型 | 后期叠加 / 模型原生 |

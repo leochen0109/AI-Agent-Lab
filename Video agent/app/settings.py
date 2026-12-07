@@ -52,8 +52,8 @@ DEFAULTS: dict = {
 
     # ---- generation models (V3 quality-first defaults, §2.1 & §3.1) ----
     "image_model": "wan2.7-image-pro",     # t2i + i2i (up to 9 reference images)
-    "video_model": "wan3.0-video-prime",   # highest verified tier
-    "video_fallback_model": "wan3.0-video",  # only used when allow_model_fallback is on
+    "video_model": "happywan-prime",       # highest verified tier (2026-12-08); wan3.0-video-prime stays selectable
+    "video_fallback_model": "happywan",      # only used when allow_model_fallback is on
     "r2v_model": "wan2.7-r2v",             # reference images -> video
     "video_resolution": "1080P",           # V3 quality-first: 1080P default
     "tts_model": "qwen3-tts-flash",       # qwen3-tts-instruct-flash returns HTTP 404 on the project key

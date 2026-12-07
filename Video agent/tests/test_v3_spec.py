@@ -28,7 +28,7 @@ def _clip(tmp_path: Path, name: str = "c.mp4", dur: float = 3.5) -> Path:
 def test_v3_quality_first_defaults_and_probe_recommendation(tmp_path, monkeypatch):
     d = settings.DEFAULTS
     assert d["vl_model"] == "qwen4-max"                 # V5.4 SOTA preset
-    assert d["video_model"] == "wan3.0-video-prime"
+    assert d["video_model"] == "happywan-prime"            # 2026-12-08 SOTA (wan3.0-video-prime stays selectable)
     assert d["video_resolution"] == "1080P"
     assert d["tts_model"] == "qwen3-tts-flash"            # instruct returns 404 (V5.4)
     assert d["state_confirm_models"][0] == "qwen3.6-plus"

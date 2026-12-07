@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (2026-12-08): HappyWan video models
+- `happywan-prime` and `happywan` (verified live on the project key on 2026-12-08) are in the video catalogue and are
+  the SOTA defaults: `video_model = "happywan-prime"`, `video_fallback_model = "happywan"`. `wan3.0-video-prime`,
+  `wan3.0-video` and the Wan 2.7 models stay selectable. `allow_model_fallback` stays off.
+- `happywan*` uses the `input.media` protocol (first_frame / last_frame / reference_image), like `wan2.7`, `wan3` and
+  `happyhorse`.
+- Dialogue on a HappyWan model goes through post lip-sync, as on Wan 3.0 (driving_audio next to a first frame is not
+  verified on HappyWan yet).
+- The capability probe recommends `happywan-prime` (fallback `happywan`) when the key has them; the model comparison
+  offers HappyWan pairs.
+
 ## Unreleased: Release v1 dev-split failure patterns (imp_2612072e03dea0)
 - Ask-first is enforced, not only hinted: when neither the turn nor the stored brief has a subject, production tools
   are refused for that turn and the turn always ends on a question (zh / en fallback if the model did not ask).

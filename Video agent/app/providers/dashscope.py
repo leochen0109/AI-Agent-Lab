@@ -415,7 +415,7 @@ class DashScope:
             res = (s.get("video_resolution") or "720P").upper()
             duration = int(max(2, min(15, round(duration))))
             endpoint = "/api/v1/services/aigc/video-generation/video-synthesis"
-            media_api = model.startswith(("wan2.7", "wan3", "happyhorse"))
+            media_api = model.startswith(("wan2.7", "wan3", "happyhorse", "happywan"))
             if mode == "kf2v":
                 if not image or not last_image:
                     raise DashScopeError("首尾帧生视频需要首帧和尾帧图片", category="Invalid Parameters", model=model)
@@ -428,7 +428,7 @@ class DashScope:
                 if negative:
                     payload["input"]["negative_prompt"] = negative[:500]
             elif media_api:
-                # Wan 2.7+/HappyHorse "media" protocol (supports first_frame, optional last_frame or driving_audio)
+                # Wan 2.7+/HappyHorse/HappyWan "media" protocol (supports first_frame, optional last_frame or driving_audio)
                 media: list[dict] = []
                 if mode == "i2v":
                     if not image:

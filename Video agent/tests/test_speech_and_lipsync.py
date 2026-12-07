@@ -27,7 +27,7 @@ def test_truncated_lipsync_output_is_restored_to_source_length(tmp_path):
     assert media.probe(out)["width"] == 320
 
 
-@pytest.mark.parametrize("model, post", [("wan3.0-video-prime", True), ("wan2.7-i2v", False)])
+@pytest.mark.parametrize("model, post", [("wan3.0-video-prime", True), ("happywan-prime", True), ("happywan", True), ("wan2.7-i2v", False)])
 def test_wan3_dialogue_uses_post_lipsync_instead_of_driving_audio(tmp_path, monkeypatch, model, post):
     calls = {}
 

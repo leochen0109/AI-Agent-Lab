@@ -13,7 +13,7 @@ c = TestClient(app)
 
 EXPECTED = {
     "llm_model": "qwen4-max", "vl_model": "qwen4-max", "image_model": "wan2.7-image-pro",
-    "video_model": "wan3.0-video-prime", "video_fallback_model": "wan3.0-video", "r2v_model": "wan2.7-r2v",
+    "video_model": "happywan-prime", "video_fallback_model": "happywan", "r2v_model": "wan2.7-r2v",
     "tts_model": "qwen3-tts-flash", "lipsync_model": "videoretalk", "asr_model": "qwen-audio-3.1-asr-flash",
     "music_model": "qwen-audio-3.1-tts-next", "omni_model": "qwen3.5-omni-plus",
 }
@@ -43,7 +43,7 @@ def test_catalogue_lists_the_verified_models_and_tags_the_experimental_ones():
                           "qwen3.5-omni-plus", "qwen3.8-omni-flash"]
     assert ids["vl"] == ["qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-plus", "qwen3.5-omni-plus", "qwen3.8-omni-flash"]
     assert ids["image"] == ["wan2.7-image-pro", "qwen-image-3.0-pro", "qwen-image-3.0", "z-image-turbo"]
-    assert ids["video"] == ["wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v", "wan2.7-t2v", "wan2.7-r2v"]
+    assert ids["video"] == ["happywan-prime", "happywan", "wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v", "wan2.7-t2v", "wan2.7-r2v"]
     assert ids["tts"] == ["qwen3-tts-flash"] and ids["lipsync"] == ["videoretalk"]
     assert ids["asr"] == ["qwen-audio-3.1-asr-flash", "qwen-audio-3.0-asr-flash"]
     assert ids["music"] == ["qwen-audio-3.1-tts-next"] and ids["omni"] == ["qwen3.5-omni-plus", "qwen3.8-omni-flash"]
@@ -120,7 +120,7 @@ def test_apply_sota_upgrades_models_and_keeps_everything_else(own_settings):
     body = r.json()
     assert body["applied"]["llm_model"] == {"from": "qwen3.7-plus", "to": "qwen4-max"}
     assert body["applied"]["tts_model"]["to"] == "qwen3-tts-flash"
-    assert body["applied"]["video_model"] == {"from": "wan2.7-i2v", "to": "wan3.0-video-prime"}
+    assert body["applied"]["video_model"] == {"from": "wan2.7-i2v", "to": "happywan-prime"}
     assert body["models"]["outdated"] == []
     saved = json.loads(own_settings.read_text(encoding="utf-8"))
     for k, v in EXPECTED.items():
