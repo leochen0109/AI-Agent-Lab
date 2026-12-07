@@ -44,6 +44,8 @@ SYSTEM = """你是「万镜 Agent」的制片人，一个本地运行的 AI 视�
    绝不重写剧本或重新设计主体；只有用户明确要求推翻现有故事重写时，才 write_script(replace_existing=true)。
    用户说「第N个镜头」就是第 N 个分镜（id 为 S0N）；「第N个镜头改成：XX」是把该镜头的 action 改成 XX，直接 edit_shot，不要反问。
    台词或配音音色改变、且该镜头视频里带对白时，先对受影响的镜头 render_shot_videos(force=true)，再 assemble_film。
+   只改音色时：只对返回的 voice_note 里的镜头 synthesize_voice，只对 video_note 里的镜头 render_shot_videos(force=true)，
+   不要 render_keyframes，也不要重做这个角色没有台词的镜头。
    只改旁白不用重做视频。synthesize_voice 默认只补缺失或过期的配音，只有用户要求重录时才用 force。
 5. 模式为「图片」时用 quick_image，「视频」时用 quick_video，不走完整流水线。
 6. 每个阶段完成后用简短中文汇报结果（不要复述全部内容，用户能在面板里看到）；最后告诉用户成片已就绪，并给出 1-2 条可以继续优化的建议。
@@ -368,7 +370,9 @@ class Runner:
             affected = consistency.apply_anchor_change(p, a, before)
             consistency.recheck(p, set(affected))
             aid, name = a["id"], a["name"]
-            affected = sorted(set(affected) | {s["id"] for s in p["shots"] if consistency.uses_anchor(s, name)})
+            look_changed = bool(kw.get("description") or kw.get("visual_prompt") or rerender)
+            if look_changed:     # a voice-only edit leaves the pictures of this character alone
+                affected = sorted(set(affected) | {s["id"] for s in p["shots"] if consistency.uses_anchor(s, name)})
         res = {"anchor_id": aid, "affected_shots": affected}
         if not any(kw.get(k) for k in ("name", "description", "visual_prompt", "voice")) and kw.get("locked") is None:
             res["warning"] = f"没有修改任何字段，当前外观仍是：{before.get('visual_prompt') or before.get('description')}"
@@ -384,9 +388,11 @@ class Runner:
         revoice = [s["id"] for s in p["shots"] if s.get("dialogue") and s.get("speaker") == name and not s.get("audio")]
         respeak = [i for i in pipeline.old_line_shots(p) if i in affected]
         if revoice and kw.get("voice"):
-            res["voice_note"] = f"{'、'.join(revoice)} 的配音已清除，需要 synthesize_voice(shot_ids={revoice})"
+            res["voice_note"] = (f"只改了音色：{'、'.join(revoice)} 的配音已清除，只需 synthesize_voice(shot_ids={revoice})；"
+                                 "不要重画首帧或重做没有这个角色台词的镜头")
         if respeak:
-            res["video_note"] = f"{'、'.join(respeak)} 的视频里还是旧声音，合成前需要 render_shot_videos(shot_ids={respeak}, force=true)"
+            res["video_note"] = (f"{'、'.join(respeak)} 的视频里还是旧声音，合成前只需对这些镜头 "
+                                 f"render_shot_videos(shot_ids={respeak}, force=true)")
         return res
 
     def _look_error(self, p: dict, a: dict, kw: dict) -> str:
@@ -601,9 +607,10 @@ def _user_context(p: dict, text: str, mode: str, skill: str, attachments: list[d
 _FILLER = re.compile(
     r"帮我|帮忙|请|给我|我想|我要|想要|能不能|可以|麻烦|做|制作|生成|拍|剪|来|弄|搞|一个|一条|一段|一部|个|条|段|部|随便|随意|"
     r"简单|视频|短片|短视频|片子|影片|作品|动画|吧|呢|啊|哦|嗯|一下|的|了|好|好看|有趣|酷|"
+    r"越快越好|越短越好|尽快|快点|马上|立刻|赶紧|急用|越|快|"
     r"\d+\s*(?:秒|s|分钟|min)|横屏|竖屏|\d+\s*[:：]\s*\d+|"
     r"\b(?:please|can|could|you|me|i|want|need|make|create|generate|a|an|the|some|any|random|short|cool|nice|"
-    r"video|clip|film|movie|for|something|just|do|it)\b", re.I)
+    r"video|clip|film|movie|for|something|just|do|it|asap|quickly|fast)\b", re.I)
 
 
 def is_underspecified(text: str) -> bool:

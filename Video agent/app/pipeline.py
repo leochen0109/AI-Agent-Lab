@@ -503,7 +503,12 @@ def _default_voice(p: dict, gender: str) -> str:
 
 def apply_anchors(pid: str, data: dict) -> list[dict]:
     issues = data.pop("_issues", None)
+    data.pop("_fitted", None)
     with store.edit(pid) as p:
+        items = [i for i in data.get("anchors") or [] if isinstance(i, dict)]
+        fixed = {(i.get("name") or "").strip() for i in items}
+        others = [{**a, "locked": True} for a in p["anchors"] if a.get("name") not in fixed]
+        validate.fit_anchor_names(items + others, p.get("script"))
         _set_checks(p, "anchors", issues)
         (p.get("stale_stages") or {}).pop("anchors", None)
         remove = set(data.get("remove") or [])
@@ -690,6 +695,8 @@ def _put_prompts(s: dict, pr: dict | None) -> bool:
                 consistency.stale_video(s)
             s[k] = value
     s["conflicts"] = pr.get("conflicts") or []
+    for note in pr.get("auto_fixes") or []:
+        s.setdefault("auto_fixes", []).append(note)
     for key, field in (("add_characters", "characters"), ("add_props", "props")):
         for name in pr.get(key) or []:
             if name not in (s.get(field) or []):

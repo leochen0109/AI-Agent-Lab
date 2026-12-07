@@ -440,6 +440,17 @@ def fit_speakers(shots: list[dict], anchors: list[dict]) -> list[str]:
             s["speaker"] = ""
             notes.append(f"{sid} 没有台词，清除说话人「{sp}」")
             continue
+        if dlg and not sp:
+            cast = [c for c in s.get("characters") or [] if c in chars]
+            if len(s.get("characters") or []) == 1 and len(cast) == 1:
+                s["speaker"] = cast[0]
+                notes.append(f"{sid} 台词没有说话人，按画面里唯一的角色设为「{cast[0]}」")
+            elif not s.get("characters"):
+                old = (s.get("narration") or "").strip()
+                s["narration"] = f"{old} {dlg}".strip() if old else dlg
+                s["dialogue"] = ""
+                notes.append(f"{sid} 台词没有说话人且画面里没有角色，改为旁白（画外音）")
+            continue
         if not dlg or not sp:
             continue
         match = next((c for c in chars if c == sp), None) or next((c for c in chars if base_name(c) == base_name(sp)), None)
@@ -454,6 +465,62 @@ def fit_speakers(shots: list[dict], anchors: list[dict]) -> list[str]:
             s["characters"] = [*cast, match]
             notes.append(f"{sid} 说话人「{sp}」加入本镜头角色")
     return notes
+
+
+def fit_anchor_names(anchors: list[dict], script: dict | None) -> list[str]:
+    """Deterministic name alignment between script speakers and character anchors.
+
+    A non-narrator speaker with no character anchor of the same (base) name takes over the one
+    unlocked base character anchor whose base name contains it or is contained in it
+    ("主播" <-> "新闻主播"), when exactly one such anchor exists and no other speaker already
+    matches it. The anchor is renamed to the speaker's base name, together with its variants
+    (`variant_of` and the base part of their names). Locked anchors are never renamed."""
+    notes: list[str] = []
+    speakers: list[str] = []
+    for _sc, line in _script_lines(script):
+        sp = (line.get("speaker") or "").strip()
+        if line.get("type") == "dialogue" and sp and base_name(sp) not in NARRATORS and sp not in speakers:
+            speakers.append(sp)
+    chars = [a for a in anchors if a.get("type") == "character" and (a.get("name") or "").strip()]
+
+    def matches(a: dict, sp: str) -> bool:
+        return a["name"] == sp or base_name(a["name"]) == base_name(sp)
+
+    taken = {id(a) for a in chars for sp in speakers if matches(a, sp)}
+    names = {a.get("name") for a in anchors}
+    for sp in speakers:
+        if any(matches(a, sp) for a in chars):
+            continue
+        want = base_name(sp)
+        cands = [a for a in chars if id(a) not in taken and not a.get("locked") and not a.get("variant_of")
+                 and (want in base_name(a["name"]) or base_name(a["name"]) in want)]
+        if len(cands) != 1 or want in names:
+            continue
+        a = cands[0]
+        old = a["name"]
+        a["name"] = want
+        names.add(want)
+        taken.add(id(a))
+        for v in anchors:
+            if (v.get("variant_of") or "").strip() == old:
+                v["variant_of"] = want
+                vn = v.get("name") or ""
+                if base_name(vn) == old and vn != old:
+                    v["name"] = want + vn[len(old):]
+        notes.append(f"角色锚点「{old}」改名为「{want}」，与剧本说话人一致")
+    return notes
+
+
+_LIP_CLAUSE_SPLIT = re.compile(r"(?<=[，。；！？,;!?])")
+
+
+def strip_lip_clauses(text: str) -> str:
+    """Remove the clauses of a video prompt that describe speaking, mouth shape or expression
+    (deterministic fallback for prompt_lipsync_no_face). Keeps the text when nothing would be left."""
+    parts = [c for c in _LIP_CLAUSE_SPLIT.split(text or "") if c]
+    kept = [c for c in parts if not _LIP_WORDS.search(c)]
+    out = "".join(kept).strip()
+    return out if out else (text or "")
 
 
 _ENUM_DEFAULTS = (("shot_size", SHOT_SIZES, "中景"), ("angle", ANGLES, "平视"), ("movement", MOVEMENTS, "固定"),

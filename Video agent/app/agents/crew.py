@@ -56,6 +56,10 @@ def _ask(stage: str, project: dict, system: str, user: str, temperature: float, 
                      replies=meta, output=data, validation=issues, error=error, **extra)
 
 
+def _hard_count(issues: list[dict]) -> int:
+    return sum(1 for i in issues if not str(i.get("code", "")).startswith("review_"))
+
+
 def _checked(stage: str, project: dict, system: str, user: str, temperature: float, check) -> dict:
     """Ask once; if the rules fail, send the problems back to the same agent once (W2).
     What is still wrong afterwards is returned in data["_issues"] for the user to see."""
@@ -63,9 +67,14 @@ def _checked(stage: str, project: dict, system: str, user: str, temperature: flo
     if issues:
         fix = (f"{user}\n\n你上一版的输出：\n{_compact(data)}\n\n它违反了以下硬性规则。请逐条修正后重新输出完整 JSON，"
                f"没有问题的部分保持不变：\n{validate.render(issues)}")
+        target = (project.get("settings") or {}).get("target_duration")
+        if stage == "storyboard" and target and float(target) <= 25:
+            fix += (f"\n注意：目标只有 {float(target):.0f} 秒，总时长不能超过 {float(target) * 1.15:.0f} 秒。"
+                    "拆分镜头时缩短原镜头，不要另加没有台词的空镜或过渡镜头，每个镜头至少 2 秒。")
         try:
             data2, issues2 = _ask(stage, project, system, fix, 0.3, check, attempt=2, repair_of=issues)
-            if len(issues2) <= len(issues):
+            # a repair may not trade a reviewer note for a hard rule failure
+            if (_hard_count(issues2), len(issues2)) <= (_hard_count(issues), len(issues)):
                 data, issues = data2, issues2
         except llm.LLMError as e:  # keep the first answer and report its problems
             print(f"[{stage}] repair call failed: {e}")
@@ -183,6 +192,10 @@ def design_anchors(project: dict, instruction: str = "") -> dict:
     voice_ids = {v["id"] for v in VOICES}
 
     def check(d):
+        items = [i for i in d.get("anchors") or [] if isinstance(i, dict)]
+        fixed = {(i.get("name") or "").strip() for i in items}
+        others = [{**a, "locked": True} for a in project.get("anchors", []) if a.get("name") not in fixed]
+        d["_fitted"] = validate.fit_anchor_names(items + others, project.get("script"))
         merged = {a["name"]: a for a in project.get("anchors", []) if a.get("locked") or a["name"] not in set(d.get("remove") or [])}
         for item in d.get("anchors") or []:
             name = (item.get("name") or "").strip()
@@ -274,8 +287,16 @@ def review_storyboard(project: dict, shots: list[dict]) -> list[dict]:
 
 def _budget_line(target) -> str:
     lo, hi = validate.shot_budget(target)
-    return (f"镜头数量：{lo} 到 {hi} 个，平均每个镜头 3 到 5 秒。总时长优先于拆分：时间不够时合并或删去次要动作，"
+    line = (f"镜头数量：{lo} 到 {hi} 个，平均每个镜头 3 到 5 秒。总时长优先于拆分：时间不够时合并或删去次要动作，"
             f"不要为了把动作拆开而超出目标时长。")
+    try:
+        t = float(target or 0)
+    except (TypeError, ValueError):
+        t = 0.0
+    if 0 < t <= 25:
+        line += (f"短片总时长不能超过 {t * (1 + validate.DURATION_TOLERANCE):.0f} 秒：不要加没有台词、旁白和状态变化的空镜或过渡镜头，"
+                 "每个镜头至少 2 秒，空镜会把总时长顶出上限。")
+    return line
 
 
 def plan_storyboard(project: dict, instruction: str = "") -> dict:
@@ -306,7 +327,57 @@ def plan_storyboard(project: dict, instruction: str = "") -> dict:
             found += review_storyboard(project, shots)
         return found
 
-    return _checked("storyboard", project, DIRECTOR_SYS, "\n\n".join(p for p in parts if p), 0.6, check)
+    data = _checked("storyboard", project, DIRECTOR_SYS, "\n\n".join(p for p in parts if p), 0.6, check)
+    if target:
+        _prune_silent(project, data, target, coverage)
+    return data
+
+
+def _silent(s: dict) -> bool:
+    return not (s.get("dialogue") or "").strip() and not (s.get("narration") or "").strip() and not s.get("state_changes")
+
+
+def _prune_silent(project: dict, data: dict, target: float, coverage: bool) -> None:
+    """Over the length budget after the repair: drop silent b-roll (no line, no narration, no state
+    change) one shot at a time, trailing or back-to-back silent shots first, keeping at least two shots.
+    fit_total_duration itself never deletes shots."""
+    shots = data.get("shots") or []
+    limit = target * (1 + validate.DURATION_TOLERANCE)
+
+    def total() -> float:
+        try:
+            return sum(float(s.get("duration") or 0) for s in shots)
+        except (TypeError, ValueError):
+            return 0.0
+    if total() <= limit:
+        return
+    old_ids = [f"S{i:02d}" for i in range(1, len(shots) + 1)]
+    for s, sid in zip(shots, old_ids):
+        s["_old_id"] = sid
+    dropped: list[str] = []
+    while total() > limit and len(shots) > 2:
+        silent = [i for i, s in enumerate(shots) if _silent(s)]
+        if not silent:
+            break
+        pair = [i for i in silent if (i - 1 in silent) or (i + 1 in silent)]
+        pick = max(pair) if pair else max(silent)
+        dropped.append(shots.pop(pick)["_old_id"])
+    if not dropped:
+        for s in shots:
+            s.pop("_old_id", None)
+        return
+    notes = [f"总时长超出目标，删去无台词、无旁白、无状态变化的空镜 {'、'.join(dropped)}"]
+    notes += validate.fit_total_duration(shots, target)
+    data["_fitted"] = list(data.get("_fitted") or []) + notes
+    renum = {s["_old_id"]: f"S{i:02d}" for i, s in enumerate(shots, 1)}
+    for s in shots:
+        s.pop("_old_id", None)
+    with_ids = [{**s, "id": f"S{i:02d}"} for i, s in enumerate(shots, 1)]
+    found = validate.check_storyboard(with_ids, project.get("anchors", []), project.get("script"), target, coverage)
+    for i in data.get("_issues") or []:
+        if str(i.get("code", "")).startswith("review_") and i.get("where") in renum:
+            found.append({**i, "where": renum[i["where"]]})
+    data["_issues"] = found
 
 
 # =====================================================================  提示词工程师 Prompt engineer
@@ -426,6 +497,12 @@ def engineer_prompts(project: dict, shots: list[dict], issues: list[dict] | None
             if pr and pr.get("image_prompt") and pr.get("video_prompt"):
                 if _add_mentioned(names, s, pr):
                     bad[s["id"]] = problems(s, pr)
+                if any(i["code"] == "prompt_lipsync_no_face" for i in bad[s["id"]]):
+                    stripped = validate.strip_lip_clauses(pr["video_prompt"])
+                    if stripped != pr["video_prompt"]:
+                        pr["video_prompt"] = stripped
+                        pr.setdefault("auto_fixes", []).append("手部/物件特写：删去视频提示词里的说话与口型描述")
+                        bad[s["id"]] = problems(s, pr)
                 out[s["id"]] = pr
             found[s["id"]] = list(bad[s["id"]])
             for c in (pr or {}).get("conflicts") or []:
