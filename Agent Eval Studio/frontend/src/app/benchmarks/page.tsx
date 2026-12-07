@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import { Chart, agentHex, base, heatInk } from "@/components/Chart";
-import { Agent, Card, Empty, ErrorBox, HeatCell, Icon, Kpi, Loading, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, HeatCell, Icon, Kpi, LegacyToggle, Loading, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
 import { API, agentFamily, api, ago, fx, pct, secs, setQuery, short, usd, useApi, useQuery } from "@/lib/api";
 import { maskText, useLang, useT } from "@/lib/i18n";
+import { agentName, useFocus, useShowLegacy } from "@/lib/focus";
 
 export default function Benchmarks() {
   const q = useQuery();
@@ -76,11 +77,19 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
   // spec v5.1 UI51-1: Milestones only narrows the list; ticked runs and the comparison below are unaffected
   // real-data first: when this domain has real agent runs, finished mock simulator runs are listed only on request (?mock=1)
   const q = useQuery();
+  // 2026-12-08 cleanup: legacy V4 runs (imported V4 reports, earlier builds) are listed only behind "Legacy V4";
+  // a ticked run stays listed whatever the toggle says
+  const [showLegacy, setShowLegacy] = useShowLegacy();
+  const focus = useFocus();
+  const nm = (l: string) => agentName(focus, l);
+  const legacyCount = allRuns.filter((r) => r.legacy).length;
+  const ticked0 = ids ? ids.split(",") : [];
+  const focusRuns = allRuns.filter((r) => showLegacy || !r.legacy || ticked0.includes(r.id));
   const hasReal = allRuns.some(isRealRun);
   const showMock = !hasReal || q.get("mock") === "1";
   const mockCount = allRuns.filter((r) => !isRealRun(r)).length;
   const ticked = ids ? ids.split(",") : [];
-  const runs = (milestones ? allRuns.filter((r) => r.config?.pinned) : allRuns).filter((r) => showMock || isRealRun(r) || ticked.includes(r.id) || r.status !== "done");  // runs that need action stay listed
+  const runs = (milestones ? focusRuns.filter((r) => r.config?.pinned) : focusRuns).filter((r) => showMock || isRealRun(r) || ticked.includes(r.id) || r.status !== "done");  // runs that need action stay listed
   const [expand, setExpand] = useState(false);
   const { lang } = useLang();
   const [resumeErr, setResumeErr] = useState<Error>();
@@ -91,7 +100,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
   const doms = useApi<any[]>("/domains");
   const tr = useT();
   const router = useRouter();
-  const sel = ids ? ids.split(",") : pickDefault(allRuns);
+  const sel = ids ? ids.split(",") : pickDefault(focusRuns);
   const cmp = useApi<any>(sel.length ? `/benchmarks/compare?ids=${sel.join(",")}` : null);
   const [only, setOnly] = useState<"all" | "diff" | "regress">("diff");
   const [filters, setFilters] = useState<{ category: string; difficulty: string; origin: string }>({ category: "", difficulty: "", origin: "" });
@@ -136,9 +145,10 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
             {[true, false].map((on) => (
               <button key={String(on)} className={`btn btn-sm ${milestones === on ? "btn-primary" : ""}`} data-testid={on ? "bench-milestones-only" : "bench-milestones-all"}
                 onClick={() => setQuery({ milestones: on ? "1" : null }, true)}>
-                {tr(on ? "Milestones only" : "All runs")} <span className="faint num">{on ? allRuns.filter((r) => r.config?.pinned).length : allRuns.length}</span></button>
+                {tr(on ? "Milestones only" : "All runs")} <span className="faint num">{on ? focusRuns.filter((r) => r.config?.pinned).length : focusRuns.length}</span></button>
             ))}
           </div>
+          <LegacyToggle count={legacyCount} on={showLegacy} set={setShowLegacy} testId="bench-legacy" />
           {hasReal && mockCount > 0 && <button className={`btn btn-sm ${showMock ? "btn-primary" : ""}`} data-testid="bench-show-mock"
             onClick={() => setQuery({ mock: showMock ? null : "1" }, true)} title={tr("Mock simulator runs are demo and test data, never evidence about the real agent")}>
             {tr("Mock runs")} <span className="faint num">{mockCount}</span></button>}
@@ -186,7 +196,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
             <Card className="mt-3" pad={false} attrs={{ "data-demo-target": "stage-matrix" }} title={tr("Stage-by-stage comparison")} sub={tr("Hard-rule pass rate per workflow stage, oldest release on the left · first-failure counts in brackets")}>
               <div className="overflow-auto scroll-thin">
               <table className="tbl" data-testid="stage-matrix">
-                <thead><tr><th className="stage-col">{tr("Stage")}</th>{c.labels.map((l: string, i: number) => <th key={l} className="text-right"><span className="inline-flex items-center gap-1">{l}{Object.keys(c.runs[i]?.execution_source_summary?.sources || {}).map((s) => <Source key={s} s={s} />)}</span></th>)}</tr></thead>
+                <thead><tr><th className="stage-col">{tr("Stage")}</th>{c.labels.map((l: string, i: number) => <th key={l} className="text-right"><span className="inline-flex items-center gap-1" title={l}>{nm(l)}{Object.keys(c.runs[i]?.execution_source_summary?.sources || {}).map((s) => <Source key={s} s={s} />)}</span></th>)}</tr></thead>
                 <tbody>
                   {c.stage_matrix.map((row: any) => (
                     <tr key={row.stage}><td className="stage-col">{tr(row.name || row.stage)}</td>
@@ -220,11 +230,11 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                 const b = base(t);
                 const ms: [string, string][] = [["success_rate", "Success rate"], ["hard_pass_rate", "Hard-constraint pass"], ["avg_quality", "Avg quality"]];
                 return {
-                  ...b, legend: { ...b.legend, data: labels },
+                  ...b, legend: { ...b.legend, data: labels.map(nm) },
                   tooltip: { ...b.tooltip, trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v: number) => pct(v) },
                   xAxis: { type: "category", data: ms.map((m) => tr(m[1])), ...b.axis },
                   yAxis: { type: "value", min: 0, max: 1, ...b.axis, axisLabel: { ...b.axis.axisLabel, formatter: (v: number) => `${v * 100}%` } },
-                  series: R.map((r: any) => ({ name: r.label, type: "bar", barGap: "8%", barMaxWidth: 26, itemStyle: { color: agentHex(t, r.label), borderRadius: [4, 4, 0, 0], borderColor: t.panel, borderWidth: 1 },
+                  series: R.map((r: any) => ({ name: nm(r.label), type: "bar", barGap: "8%", barMaxWidth: 26, itemStyle: { color: agentHex(t, r.label), borderRadius: [4, 4, 0, 0], borderColor: t.panel, borderWidth: 1 },
                     data: ms.map((m) => r.metrics[m[0]]), label: { show: R.length <= 3, position: "top", fontSize: 10.5, color: t["ink-2"], formatter: (p: any) => pct(p.value, 0) } })),
                 };
               }} />
@@ -236,7 +246,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                 const hist = runs.filter((r) => r.status === "done" && r.dataset_version_id === dv).slice().reverse();
                 return {
                   ...b, tooltip: { ...b.tooltip, trigger: "axis", valueFormatter: (v: number) => pct(v) }, legend: { ...b.legend, data: [tr("Success rate"), tr("Regression rate")] },
-                  xAxis: { type: "category", data: hist.map((r) => `${r.label}\n${new Date(r.created_at * 1000).toLocaleDateString()}`), ...b.axis },
+                  xAxis: { type: "category", data: hist.map((r) => `${nm(r.label)}\n${new Date(r.created_at * 1000).toLocaleDateString()}`), ...b.axis },
                   yAxis: { type: "value", min: 0, max: 1, ...b.axis, axisLabel: { ...b.axis.axisLabel, formatter: (v: number) => `${v * 100}%` } },
                   series: [
                     { name: tr("Success rate"), type: "line", data: hist.map((r) => ({ value: r.metrics.success_rate, id: r.id })), lineStyle: { width: 2, color: t.s1 }, itemStyle: { color: t.s1 }, symbolSize: 9 },
@@ -255,8 +265,8 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                 }));
                 return {
                   ...b, grid: { ...b.grid, top: 8, bottom: 40 },
-                  tooltip: { ...b.tooltip, formatter: (p: any) => tr("{l} · {c}<br/><b>{p}</b> success ({n} tasks)", { l: labels[p.value[0]], c: tr(cats[p.value[1]]), p: pct(p.value[2], 0), n: p.value[3] }) },
-                  xAxis: { type: "category", data: labels, ...b.axis, splitArea: { show: false } },
+                  tooltip: { ...b.tooltip, formatter: (p: any) => tr("{l} · {c}<br/><b>{p}</b> success ({n} tasks)", { l: nm(labels[p.value[0]]), c: tr(cats[p.value[1]]), p: pct(p.value[2], 0), n: p.value[3] }) },
+                  xAxis: { type: "category", data: labels.map(nm), ...b.axis, splitArea: { show: false } },
                   yAxis: { type: "category", data: cats.map((c) => tr(c)), ...b.axis },
                   visualMap: { min: 0, max: 1, dimension: 2, orient: "horizontal", left: "center", bottom: 0, itemWidth: 10, itemHeight: 120, text: ["100%", "0%"], textStyle: { color: t["ink-2"], fontSize: 11 },
                     inRange: { color: [t["seq-0"], t["seq-1"], t["seq-2"], t["seq-3"], t["seq-4"]] } },
@@ -269,15 +279,15 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
               <Chart height={Math.max(220, cats.length * 34 + 60)} onClick={(p) => p.data?.[3] && router.push(`/benchmarks/?id=${p.data[3]}`)} option={(t) => {
                 const b = base(t);
                 return {
-                  ...b, grid: { ...b.grid, top: 30, right: 30 }, legend: { ...b.legend, data: labels },
+                  ...b, grid: { ...b.grid, top: 30, right: 30 }, legend: { ...b.legend, data: labels.map(nm) },
                   tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => tr("{s}<br/>quality {q} · cost {c} / task<br/>latency {l} · success {r}", { s: p.seriesName, q: fx(p.data[1]), c: usd(p.data[0]), l: secs(p.data[2]), r: pct(p.data[4]) }) },
                   xAxis: { type: "value", name: tr("cost per task (USD)"), nameLocation: "middle", nameGap: 26, ...b.axis, scale: true },
                   yAxis: { type: "value", name: tr("avg quality"), min: 0, max: 1, ...b.axis },
                   series: R.map((r: any, i: number) => ({
-                    name: r.label, type: "scatter",
+                    name: nm(r.label), type: "scatter",
                     itemStyle: { color: agentHex(t, r.label), opacity: 0.7, borderColor: t.panel, borderWidth: 2 },
                     symbolSize: (d: any) => 14 + Math.min(30, (d[2] || 0) / 2),
-                    label: { show: true, position: (["right", "left", "top", "bottom"] as const)[i % 4], formatter: r.label, color: t.ink, fontSize: 11 },
+                    label: { show: true, position: (["right", "left", "top", "bottom"] as const)[i % 4], formatter: nm(r.label), color: t.ink, fontSize: 11 },
                     data: [[r.metrics.cost_per_task_usd, r.metrics.avg_quality, r.metrics.avg_latency_s, r.id, r.metrics.success_rate]],
                   })),
                 };

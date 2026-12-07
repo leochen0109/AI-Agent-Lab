@@ -3,8 +3,9 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Chart, base, agentHex } from "@/components/Chart";
-import { Agent, Card, ErrorBox, Kpi, Loading, Origin, PageHead, Score, Source, Verdict } from "@/components/ui";
+import { Agent, Card, ErrorBox, Kpi, LegacyToggle, Loading, ReleasePill, Origin, PageHead, Score, Source, Verdict } from "@/components/ui";
 import { ago, fx, pct, setQuery, useApi, useQuery } from "@/lib/api";
+import { agentName, useFocus, useShowLegacy } from "@/lib/focus";
 import { maskText, useT } from "@/lib/i18n";
 import { STAGE_LABEL } from "@/components/Workflow";
 
@@ -13,7 +14,10 @@ export default function Overview() {
   const q = useQuery();
   const domain = q.get("domain") || "video_agent";            // Video Agent stays the default domain (spec v3 §1.1)
   const milestones = q.get("milestones") === "1";            // spec v5.0 S5-2: a view filter kept in the URL for demo links
-  const { data, error } = useApi<any>(q.ready ? `/overview?domain_id=${domain}${milestones ? "&milestones_only=true" : ""}` : null, 8000);
+  // 2026-12-08 cleanup: the page opens on the active frozen release; "Legacy V4" adds the V4 fixture history back
+  const [showLegacy, setShowLegacy] = useShowLegacy();
+  const focus = useFocus();
+  const { data, error } = useApi<any>(q.ready ? `/overview?domain_id=${domain}${milestones ? "&milestones_only=true" : ""}${showLegacy ? "" : "&scope=release"}` : null, 8000);
   const doms = useApi<any[]>("/domains");
   const router = useRouter();
   if (error) return <ErrorBox error={error} />;
@@ -26,7 +30,10 @@ export default function Overview() {
 
   return (
     <div className="fade-in">
-      <PageHead title={tr("Overview")} sub={tr("Is the agent's workflow getting better, where does it first fail, and what should we fix next?")}
+      <PageHead title={tr("Overview")} sub={<span className="flex flex-wrap items-center gap-2">
+          <span>{tr("Is the agent's workflow getting better, where does it first fail, and what should we fix next?")}</span>
+          {domain === "video_agent" && <ReleasePill />}
+          {domain === "video_agent" && <LegacyToggle count={focus?.legacy?.run_ids?.length ?? 0} on={showLegacy} set={setShowLegacy} />}</span>}
         right={<>
           <select className="select w-auto" data-testid="domain-select" value={domain} onChange={(e) => setQuery({ domain: e.target.value || null }, true)}>
             {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}{d.status === "skeleton" ? ` (${tr("skeleton")})` : ""}</option>)}
@@ -49,12 +56,12 @@ export default function Overview() {
         <Kpi label={tr("Average quality score")} value={fx(k.avg_quality)} sub={tr("weighted rubric score, 0–1")} href="/executions/" />
         <Kpi label={tr("Pending human reviews")} value={k.pending_reviews} tone={k.pending_reviews ? "warn" : undefined} sub={tr("routed by review-policy-v2")} href="/reviews/" />
         <Kpi label={tr("Active dataset versions")} value={k.active_dataset_versions} sub={tr("published or frozen")} href="/datasets/" />
-        <Kpi label={tr("Latest benchmark")} value={lb ? <span className="inline-flex items-center gap-2"><Agent label={lb.label} /><span>{pct(lb.success_rate, 0)}</span></span> : "–"} sub={lb ? lb.name : tr("no runs yet")} href={lb ? `/benchmarks/?id=${lb.run_id}` : "/benchmarks/"} />
+        <Kpi label={tr("Latest benchmark")} value={lb ? <span className="inline-flex items-center gap-2"><span className="text-[15px]"><Agent label={lb.label} /></span><span>{pct(lb.success_rate, 0)}</span></span> : "–"} sub={lb ? lb.name : tr("no runs yet")} href={lb ? `/benchmarks/?id=${lb.run_id}` : "/benchmarks/"} />
         <Kpi label={tr("Real agent executions")} value={k.real_executions} tone={k.real_executions ? "good" : undefined} sub={tr("万镜 Agent (REAL label)")} href="/executions/?mode=real" />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 mt-3">
-        <TrendCard data={data} milestones={milestones} onOpen={(rid) => router.push(`/benchmarks/?id=${rid}`)} />
+        <TrendCard data={data} milestones={milestones} releaseId={focus?.release?.version_id} onOpen={(rid) => router.push(`/benchmarks/?id=${rid}`)} />
         <Card title={tr("Failure categories")} sub={tr("All executions, click to drill down")}>
           {fails.length ? (
             <Chart height={250} onClick={(p) => router.push(`/executions/?failure=${encodeURIComponent(fails[p.dataIndex][0])}`)} option={(t) => {
@@ -115,8 +122,9 @@ export default function Overview() {
 /** spec v4 overview fix: real workflow runs and the mock simulator are separate series, never one connected line.
  *  v5.2.x: inside a series each dataset version is its own tab, so two datasets never share an axis (a harder release
  *  suite would otherwise read as a drop). A dataset with one run shows a baseline scorecard instead of a lone dot. */
-function TrendCard({ data, milestones, onOpen }: { data: any; milestones: boolean; onOpen: (runId: string) => void }) {
+function TrendCard({ data, milestones, releaseId, onOpen }: { data: any; milestones: boolean; releaseId?: string; onOpen: (runId: string) => void }) {
   const tr = useT();
+  const focus = useFocus();
   const wf: any[] = data.workflow_trend ?? [];
   const mock: any[] = data.mock_trend ?? (data.workflow_trend ? [] : data.trend ?? []);
   const [pick, setPick] = useState<"workflow" | "mock" | null>(null);
@@ -133,7 +141,8 @@ function TrendCard({ data, milestones, onOpen }: { data: any; milestones: boolea
     g.pts.push(p);
   }
   const latest = (g: { pts: any[] }) => Math.max(...g.pts.map((p) => p.created_at || 0));
-  const best = [...groups].sort((a, b) => b.pts.length - a.pts.length || latest(b) - latest(a))[0];
+  // the active frozen release is the default tab when it is in the series (2026-12-08 cleanup)
+  const best = groups.find((g) => releaseId && g.id === releaseId) ?? [...groups].sort((a, b) => b.pts.length - a.pts.length || latest(b) - latest(a))[0];
   const active = groups.find((g) => g.id === dsPick) ?? best;
   const activePts: any[] = active?.pts ?? [];
   const label = kind === "workflow" ? tr("Real Workflow: live and imported runs (real LLM, mocked media)") : tr("Mock Demo: deterministic simulator, never evidence about the real agent");
@@ -186,7 +195,7 @@ function TrendCard({ data, milestones, onOpen }: { data: any; milestones: boolea
           return {
             ...b, legend: { ...b.legend },
             tooltip: { ...b.tooltip, trigger: "axis", valueFormatter: (v: number) => pct(v) },
-            xAxis: { type: "category", data: activePts.map((p) => p.label), ...b.axis },
+            xAxis: { type: "category", data: activePts.map((p) => agentName(focus, p.label)), ...b.axis },
             yAxis: { type: "value", min: 0, max: 1, ...b.axis, axisLabel: { ...b.axis.axisLabel, formatter: (v: number) => `${v * 100}%` } },
             series: [line("success_rate", false, t.s1), line("avg_quality", true, t.s2)],
           };

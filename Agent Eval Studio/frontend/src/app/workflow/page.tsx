@@ -3,10 +3,11 @@
    agent, then shot spot review. */
 import Link from "next/link";
 import React, { useMemo, useState } from "react";
-import { Card, Empty, ErrorBox, HeatCell, Icon, KV, Loading, PageHead } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, HeatCell, Icon, KV, LegacyToggle, Loading, PageHead, ReleasePill } from "@/components/ui";
 import { ShotReviewButtons, ShotText, STAGE_LABEL, STAGE_ORDER } from "@/components/Workflow";
 import { API, api, pct, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { agentName, useFocus, useShowLegacy } from "@/lib/focus";
 import { ModelSelector } from "@/components/ModelSelector";
 
 export default function WorkflowPage() {
@@ -16,7 +17,12 @@ export default function WorkflowPage() {
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState<string>();
   // the video agent's workflow runs only (other Domain Packs report stage metrics too, under their own pages)
-  const wfRuns = useMemo(() => (runs.data || []).filter((r) => r.metrics?.workflow && (r.domain_id || "video_agent") === "video_agent"), [runs.data]);
+  // 2026-12-08 cleanup: the release in focus first; legacy V4 runs (V4 fixtures, imported V4 reports) behind "Legacy V4"
+  const [showLegacy, setShowLegacy] = useShowLegacy();
+  const focus = useFocus();
+  const allWf = useMemo(() => (runs.data || []).filter((r) => r.metrics?.workflow && (r.domain_id || "video_agent") === "video_agent"), [runs.data]);
+  const legacyCount = allWf.filter((r) => r.legacy).length;
+  const wfRuns = useMemo(() => allWf.filter((r) => showLegacy || !r.legacy), [allWf, showLegacy]);
   // one dataset version at a time (an 18-task regression set and a 54-task release set never share columns); the
   // default tab is the dataset with the most runs, ties going to the one run most recently (same rule as Overview)
   const groups = useMemo(() => {
@@ -30,7 +36,8 @@ export default function WorkflowPage() {
   }, [wfRuns]);
   const [dsPick, setDsPick] = useState<string | null>(null);
   const newest = (g: { runs: any[] }) => Math.max(...g.runs.map((r) => r.created_at || 0));
-  const best = [...groups].sort((a, b) => b.runs.length - a.runs.length || newest(b) - newest(a))[0];
+  const best = groups.find((g) => g.id === focus?.release?.version_id)
+    ?? [...groups].sort((a, b) => b.runs.length - a.runs.length || newest(b) - newest(a))[0];
   const group = groups.find((g) => g.id === dsPick) ?? best;
   const dsRuns: any[] = group?.runs ?? [];
   const [picked, setPicked] = useState<Record<string, string[]>>({});
@@ -53,7 +60,8 @@ export default function WorkflowPage() {
   const s = st.data;
   return (
     <div className="fade-in space-y-3">
-      <PageHead title={tr("Workflow")} sub={tr("Evaluates what the video agent writes and calls (script, anchors, storyboard, prompts, tool calls), not how the video model draws. V5 workflow contract.")} />
+      <PageHead title={tr("Workflow")} sub={<span className="flex flex-wrap items-center gap-2"><span>{tr("Evaluates what the video agent writes and calls (script, anchors, storyboard, prompts, tool calls), not how the video model draws. V5 workflow contract.")}</span><ReleasePill />
+          <LegacyToggle count={legacyCount} on={showLegacy} set={setShowLegacy} testId="workflow-legacy" /></span>} />
       <ErrorBox error={st.error} />
       {msg && <div className="card p-3 text-[13px]">{tr(msg)}</div>}
       {!s ? <Loading /> : (
@@ -98,7 +106,7 @@ export default function WorkflowPage() {
               {byRelease(dsRuns).map((r) => (
                 <label key={r.id} className="tag cursor-pointer">
                   <input type="checkbox" className="mr-1" checked={chosen.includes(r.id)}
-                    onChange={(e) => setChosen(e.target.checked ? [...chosen, r.id] : chosen.filter((x) => x !== r.id))} />{r.label}
+                    onChange={(e) => setChosen(e.target.checked ? [...chosen, r.id] : chosen.filter((x) => x !== r.id))} /><span title={r.label}>{agentName(focus, r.label)}</span>
                   {r.config?.pinned && <span className="ml-1" title={tr("Milestone")} style={{ color: "var(--accent)" }}>★</span>}
                 </label>
               ))}
@@ -130,7 +138,7 @@ export default function WorkflowPage() {
 
       <Card title={tr("Spot review")} sub={tr("Text only: is each shot's storyboard and prompt acceptable? Shared with the video agent's V4 spot review.")}
         right={<select className="select w-auto" value={spotRun} onChange={(e) => setSpotRun(e.target.value)} aria-label={tr("Run to review")}>
-          <option value="">{tr("Choose a run")}</option>{wfRuns.map((r) => <option key={r.id} value={r.id}>{r.label} · {r.name}</option>)}</select>}>
+          <option value="">{tr("Choose a run")}</option>{wfRuns.map((r) => <option key={r.id} value={r.id}>{agentName(focus, r.label)} · {r.name}</option>)}</select>}>
         {spotRun ? <Spot runId={spotRun} /> : <Empty>{tr("Choose a run to review its sample of shots.")}</Empty>}
       </Card>
     </div>
@@ -142,7 +150,7 @@ function StageTable({ runs }: { runs: any[] }) {
   const cell = (v: number | undefined | null) => <HeatCell v={v}>{v == null ? "–" : pct(v, 0)}</HeatCell>;
   return (
     <table className="tbl" data-testid="stage-table">
-      <thead><tr><th className="stage-col">{tr("Metric")}</th>{runs.map((r) => <th key={r.id} className="text-right">{r.label}</th>)}</tr></thead>
+      <thead><tr><th className="stage-col">{tr("Metric")}</th>{runs.map((r) => <th key={r.id} className="text-right"><Agent label={r.label} keyName={r.agent_key} /></th>)}</tr></thead>
       <tbody>
         {STAGE_ORDER.map((k) => <tr key={k}><td className="stage-col">{tr(STAGE_LABEL[k])}</td>{runs.map((r) => <React.Fragment key={r.id}>{cell(r.metrics.workflow.stage_pass_rate?.[k])}</React.Fragment>)}</tr>)}
         <tr><td>{tr("Shots passing all hard rules")}</td>{runs.map((r) => <td key={r.id} className="text-right num">{r.metrics.workflow.shots_clean}/{r.metrics.workflow.shots}</td>)}</tr>

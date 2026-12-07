@@ -62,8 +62,12 @@ def catalog(role: str | None = None) -> dict:
         extra = [{"id": m, "live": True} for m in live["models"] if m not in known and keep(m)]
         if extra:
             groups.append({"tier": "live_other", "label": "Other (listed live)", "models": extra})
-    return {"verified": config.CATALOG_VERIFIED, "groups": groups, "live": {"ok": live["ok"], "error": live["error"],
-                                                                         "count": len(live["models"])},
+    # the short primary list (2026-12-08 cleanup): only the presets this role can use, e.g. the vision judge keeps the
+    # two multimodal ones; "groups" stays the complete catalog for the collapsed "More models" list
+    usable = {m["id"] for g in config.MODEL_CATALOG if not role or g["tier"] in ROLE_TIERS[role] for m in g["models"]}
+    primary = [{**p, "live": (p["id"] in listed) if live["ok"] else None} for p in config.PRIMARY_MODELS if p["id"] in usable]
+    return {"verified": config.CATALOG_VERIFIED, "primary": primary, "groups": groups,
+            "live": {"ok": live["ok"], "error": live["error"], "count": len(live["models"])},
             "defaults": config.default_models(), "sut_model": config.SUT_MODEL, "role": role}
 
 

@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
-import { Agent, Card, Empty, ErrorBox, Field, Icon, Loading, Origin, PageHead, Score, Tabs, Toast, useJudgeLabel, Verdict, Video } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, Field, Icon, LegacyToggle, Loading, Origin, PageHead, Score, Tabs, Toast, useJudgeLabel, Verdict, Video } from "@/components/ui";
 import { api, ago, fx, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
+import { useShowLegacy } from "@/lib/focus";
 import { STAGE_LABEL, WorkflowPreview } from "@/components/Workflow";
 
 const REASON: Record<string, string> = {
@@ -22,8 +23,12 @@ export default function Reviews() {
   // real-data first: real agent runs lead the queue; mock simulator items are listed only when asked for (?src=all)
   const hasReal = !!queue.data?.some((r) => r.mode === "real");
   const src = q.get("src") || (hasReal ? "real" : "all");
-  const items = (queue.data || []).filter((r) => src === "all" || r.mode === "real")
-    .sort((a, b) => Number(b.mode === "real") - Number(a.mode === "real"));
+  // 2026-12-08 cleanup: the queue shows the release in focus; legacy V4 items (imported V4 reports, earlier builds,
+  // the film run) stay in the database and come back with "Legacy V4"
+  const [showLegacy, setShowLegacy] = useShowLegacy();
+  const legacyCount = (queue.data || []).filter((r) => r.legacy && (src === "all" || r.mode === "real")).length;
+  const items = (queue.data || []).filter((r) => (src === "all" || r.mode === "real") && (showLegacy || !r.legacy || r.execution_id === id))
+    .sort((a, b) => Number(b.mode === "real") - Number(a.mode === "real") || Number(!!a.legacy) - Number(!!b.legacy));
   useEffect(() => {
     if (q.ready && !id && items.length) setQuery({ id: items[0].execution_id }, true);
   }, [id, queue.data, q.ready, src]); // eslint-disable-line
@@ -34,12 +39,15 @@ export default function Reviews() {
       <Calibration />
       <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-3 items-start" data-testid="reviews-layout">
         <Card pad={false} attrs={{ "data-demo-target": "review-queue" }} title={<span className="whitespace-nowrap" data-testid="reviews-tabs"><Tabs value={status} onChange={setStatus} items={[["open", status === "open" && queue.data ? tr("Queue · {n}", { n: items.length }) : tr("Queue")], ["done", "Reviewed"]]} /></span>}>
-          {hasReal && (
+          {(hasReal || legacyCount > 0 || showLegacy) && (
             <div className="flex items-center gap-2 px-4 py-2 mt-2 border-b hair text-[12px]" data-testid="reviews-source-bar">
               <span className="faint whitespace-nowrap">{tr("Source")}</span>
-              <select className="select w-auto text-[12px] ml-auto" value={src} data-testid="reviews-source" aria-label={tr("Source")}
-                onChange={(e) => setQuery({ src: e.target.value === "real" ? null : e.target.value }, true)}>
-                <option value="real">{tr("Real only")}</option><option value="all">{tr("Mock + real")}</option></select>
+              <span className="ml-auto inline-flex items-center gap-1.5">
+                <LegacyToggle count={legacyCount} on={showLegacy} set={setShowLegacy} testId="reviews-legacy" />
+                {hasReal && <select className="select w-auto text-[12px]" value={src} data-testid="reviews-source" aria-label={tr("Source")}
+                  onChange={(e) => setQuery({ src: e.target.value === "real" ? null : e.target.value }, true)}>
+                  <option value="real">{tr("Real only")}</option><option value="all">{tr("Mock + real")}</option></select>}
+              </span>
             </div>
           )}
           <div className="max-h-[calc(100vh-200px)] overflow-auto scroll-thin py-1 mt-2">

@@ -107,6 +107,14 @@ MODEL_CATALOG = (
         {"id": "deepseek-v4-pro"}, {"id": "kimi-k3.1-pro"}]},
 )
 CATALOG_VERIFIED = "2026-12-07"
+# 2026-12-08 Studio cleanup: the four purpose-picked models the selector shows first, each with a short role tag. The
+# full catalog above stays one click away ("More models") and any other name can still be typed (custom).
+PRIMARY_MODELS = (
+    {"id": "qwen4-max", "tag": "SOTA · LLM / Improver"},
+    {"id": "qwen3.8-max", "tag": "SOTA · Independent Judge"},
+    {"id": "qwen-max", "tag": "Baseline Judge · v5.2"},
+    {"id": "qwen3.8-flash", "tag": "Fast / Low-cost"},
+)
 MODEL_PRESETS = tuple(dict.fromkeys(m["id"] for g in MODEL_CATALOG for m in g["models"]))
 _MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$")
 

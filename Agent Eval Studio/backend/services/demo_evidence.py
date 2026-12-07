@@ -36,8 +36,12 @@ def evidence(s: Session) -> dict:
     # before / after: the first and the last released real run on the dataset version with the most real runs
     per_dv = Counter(r.dataset_version_id for r in runs)
     pair = None
+    # 2026-12-08 cleanup: the active frozen release comes first once it has two real runs (the release baseline and
+    # a verification run), so the demo lands on the release in focus rather than the legacy V4 fixtures
+    from .focus import active_release
+    rel = active_release(s)
     if per_dv and per_dv.most_common(1)[0][1] >= 2:
-        dv = per_dv.most_common(1)[0][0]
+        dv = rel.id if rel is not None and per_dv.get(rel.id, 0) >= 2 else per_dv.most_common(1)[0][0]
         # in release order of the agent version (an imported report may be imported after a later release)
         rel = lambda r: ((s.get(AgentVersion, r.agent_version_id).released_at or r.created_at), r.created_at)  # noqa: E731
         on = sorted((r for r in runs if r.dataset_version_id == dv), key=rel)

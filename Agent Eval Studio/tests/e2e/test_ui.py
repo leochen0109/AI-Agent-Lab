@@ -603,3 +603,23 @@ def test_reviews_workflow_output_preview_and_hidden_unlock(server, ui):
     ui.get_by_test_id("wf-preview").wait_for()
     ui.get_by_test_id("stage-review").wait_for()
     assert ui.locator("text=No video artifact").count() == 0
+
+
+# ---- 2026-12-08 Studio cleanup ---------------------------------------------------------------------------------
+def test_model_picker_leads_with_four_primary_models_and_tucks_the_rest_away(server, ui):
+    """The selector opens on four purpose-picked models with role tags; "More models…" shows the full catalog; custom
+    names still work. Expanding the list saves nothing."""
+    ui.goto(server + "/improvements/", wait_until="networkidle")
+    pick = ui.get_by_test_id("model-picker-improver_model")
+    pick.wait_for()
+    texts = lambda: [t.strip() for t in pick.locator("option").all_inner_texts()]
+    first = texts()
+    assert [t.split()[0] for t in first[:4]] == ["qwen4-max", "qwen3.8-max", "qwen-max", "qwen3.8-flash"]
+    assert "SOTA · LLM / Improver" in first[0] and "Fast / Low-cost" in first[3]
+    assert "More models…" in first and "Custom…" in first and not any(t.startswith("deepseek-v4-pro") for t in first)
+    before = pick.input_value()
+    pick.select_option("__more")
+    ui.wait_for_function("() => [...document.querySelectorAll('[data-testid=model-picker-improver_model] option')].some(o => o.value === 'deepseek-v4-pro')")
+    assert pick.input_value() == before and "Fewer models" in texts()
+    pick.select_option("__less")
+    ui.wait_for_function("() => ![...document.querySelectorAll('[data-testid=model-picker-improver_model] option')].some(o => o.value === 'deepseek-v4-pro')")

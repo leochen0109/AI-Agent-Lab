@@ -3,6 +3,7 @@ import Link from "next/link";
 import React, { useState } from "react";
 import { agentColor, fileUrl, fx, pct, setQuery, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { agentName, agentTitle, useFocus } from "@/lib/focus";
 
 // ------------------------------------------------------------------ origin labels (spec §0.4)
 const ORIGIN: Record<string, { label: string; fg: string; bg: string; title: string; stripe?: boolean }> = {
@@ -26,13 +27,41 @@ export function Origin({ o }: { o?: string }) {
   );
 }
 
-export function Agent({ label, keyName }: { label: string; keyName?: string }) {
-  const tr = useT();
+/** An agent version: its readable release name ("Video Agent v5.2"); the exact label and build (WF·c392dc ·
+ *  0.1.0+c392dcc7) stay in the tooltip, or under the name with `sub`. The colour still follows the label's family. */
+export function Agent({ label, keyName, sub }: { label: string; keyName?: string; sub?: boolean }) {
+  const f = useFocus();
+  const name = agentName(f, label);
+  const title = agentTitle(f, label, keyName);
   return (
-    <span className="inline-flex items-center gap-1.5 font-medium" title={keyName}>
+    <span className="inline-flex items-center gap-1.5 font-medium" title={title} data-agent-label={label}>
       <span className="dot" style={{ background: agentColor(label) }} />
-      {label}
+      {sub && name !== label ? <span className="leading-tight">{name}<span className="block faint mono text-[10.5px] font-normal">{title}</span></span> : name}
     </span>
+  );
+}
+
+/** The release in focus: name, frozen status and size, e.g. "Release v1 · Frozen · 54 tasks". */
+export function ReleasePill() {
+  const tr = useT();
+  const f = useFocus();
+  const r = f?.release;
+  if (!r) return null;
+  return (
+    <span className="pill" data-testid="release-focus" style={{ color: "var(--accent)", background: "var(--accent-soft)" }}
+      title={`${r.name} · ${r.version_id}${r.frozen_by ? ` · ${tr("frozen by {f}", { f: r.frozen_by })}` : ""}`}>
+      {r.label} · {tr(r.status === "frozen" ? "Frozen" : r.status)} · {tr("{n} tasks", { n: r.sample_count })}</span>
+  );
+}
+
+/** "Legacy V4 (n)": shows or hides records outside the release in focus. Nothing is deleted either way. */
+export function LegacyToggle({ count, on, set, testId = "legacy-toggle" }: { count: number; on: boolean; set: (on: boolean) => void; testId?: string }) {
+  const tr = useT();
+  if (!count && !on) return null;
+  return (
+    <button className={`btn btn-sm ${on ? "btn-primary" : ""}`} data-testid={testId} onClick={() => set(!on)}
+      title={tr("Legacy V4 fixtures, imported V4 reports and earlier builds: kept in full, hidden from the default view")}>
+      {tr(on ? "Hide legacy V4" : "Legacy V4")} <span className="faint num">{count}</span></button>
   );
 }
 

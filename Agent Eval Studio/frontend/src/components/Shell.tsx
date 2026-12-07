@@ -44,6 +44,8 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   useEffect(() => { setNavOpen(false); }, [path]);
   const meta = useApi("/meta", 15000);
   const reviews = useApi<any[]>("/reviews", 10000);
+  // 2026-12-08 cleanup: the badge counts the release in focus; legacy V4 items wait behind the toggle on /reviews/
+  const pendingReviews = (reviews.data || []).filter((r) => !r.legacy).length;
 
   useEffect(() => {
     const t = (localStorage.getItem("ldps-theme") as any) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -81,8 +83,8 @@ function ShellInner({ children }: { children: React.ReactNode }) {
                   style={active(href) ? { background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 } : { color: "var(--ink-2)" }}>
                   <NavIcon d={d} />
                   <span className="flex-1">{tr(label)}</span>
-                  {label === "Human QA" && (reviews.data?.length ?? 0) > 0 && (
-                    <span className="text-[11px] num px-1.5 rounded-full" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>{reviews.data!.length}</span>
+                  {label === "Human QA" && pendingReviews > 0 && (
+                    <span className="text-[11px] num px-1.5 rounded-full" data-testid="nav-review-count" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>{pendingReviews}</span>
                   )}
                 </Link>
               ))}

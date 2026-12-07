@@ -3,7 +3,9 @@
    with SOTA badges, plus a custom name. A change is saved to /api/models at once (model names only); nothing is ever
    chosen or swapped silently. "Test" sends one 1-token call to that exact model. For the text judge the selector warns
    when the judge equals the system-under-test model (independence) and when it differs from the default (the judge
-   version changes, so runs scored before are not directly comparable). */
+   version changes, so runs scored before are not directly comparable).
+   2026-12-08 cleanup: the list opens with the four purpose-picked models and their role tags ("primary" from the
+   catalog); the full tiered catalog is tucked behind "More models…", and a custom name can still be typed. */
 import React, { useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -20,6 +22,7 @@ export function ModelSelector({ role, onChange, compact = false, variant }: { ro
   const m = useApi<any>("/models");
   const cat = useApi<any>(`/models/catalog?role=${role}`);
   const [custom, setCustom] = useState(false);
+  const [more, setMore] = useState(false);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState<string>();
   const [probe, setProbe] = useState<any>();
@@ -40,7 +43,10 @@ export function ModelSelector({ role, onChange, compact = false, variant }: { ro
   if (!m.data) return <span className="faint text-[12px]">{tr("Loading")}…</span>;
   const source = m.data.source?.[role];
   const groups: any[] = cat.data?.groups || [{ tier: "presets", label: "Presets", models: (m.data.presets || []).map((id: string) => ({ id })) }];
-  const listed = new Set<string>(groups.flatMap((g) => g.models.map((x: any) => x.id)));
+  const primary: any[] = cat.data?.primary || [];
+  const primaryIds = new Set<string>(primary.map((x: any) => x.id));
+  const showAll = more || !primary.length;                  // no primary list (old server): the full catalog as before
+  const listed = new Set<string>([...primaryIds, ...(showAll ? groups.flatMap((g) => g.models.map((x: any) => x.id)) : [])]);
   const sut: string | undefined = m.data.sut_model;
   const isJudge = role === "text_judge_model";
   const sameAsSut = isJudge && !!sut && active === sut;
@@ -60,14 +66,29 @@ export function ModelSelector({ role, onChange, compact = false, variant }: { ro
     </span>
   ) : (
     <select className={`select text-[12.5px] ${v === "field" ? "min-w-0 flex-1 basis-[150px]" : "w-auto min-w-[190px]"}`} value={active} aria-label={tr(ROLE_LABEL[role] || role)} data-testid={`model-picker-${role}`}
-      onChange={(e) => { if (e.target.value === "__custom") { setDraft(""); setCustom(true); } else save(e.target.value); }}>
-      {groups.map((g) => (
-        <optgroup key={g.tier} label={tr(g.label)}>
-          {g.models.map((x: any) => <option key={`${g.tier}:${x.id}`} value={x.id}>
-            {x.id}{x.sota ? `  ★ ${x.sota}` : ""}{x.thinking_only ? `  · ${tr("thinking")}` : ""}{x.live === false ? `  · ${tr("not listed live")}` : ""}</option>)}
+      onChange={(e) => {
+        const val = e.target.value;
+        if (val === "__custom") { setDraft(""); setCustom(true); }
+        else if (val === "__more" || val === "__less") setMore(val === "__more");   // only expands the list, saves nothing
+        else save(val);
+      }}>
+      {primary.length > 0 && (
+        <optgroup label={tr("Recommended")} data-testid={`model-primary-${role}`}>
+          {primary.map((x: any) => <option key={`primary:${x.id}`} value={x.id}>
+            {x.id}  · {tr(x.tag)}{x.live === false ? `  · ${tr("not listed live")}` : ""}</option>)}
         </optgroup>
-      ))}
-      {active && !listed.has(active) && <optgroup label={tr("Custom")}><option value={active}>{active}</option></optgroup>}
+      )}
+      {active && !listed.has(active) && <optgroup label={tr("Current")}><option value={active}>{active}</option></optgroup>}
+      {showAll && groups.map((g) => {
+        const rest = primary.length ? g.models.filter((x: any) => !primaryIds.has(x.id)) : g.models;
+        return rest.length > 0 && (
+          <optgroup key={g.tier} label={tr(g.label)}>
+            {rest.map((x: any) => <option key={`${g.tier}:${x.id}`} value={x.id}>
+              {x.id}{x.sota ? `  ★ ${x.sota}` : ""}{x.thinking_only ? `  · ${tr("thinking")}` : ""}{x.live === false ? `  · ${tr("not listed live")}` : ""}</option>)}
+          </optgroup>
+        );
+      })}
+      {primary.length > 0 && <option value={more ? "__less" : "__more"}>{tr(more ? "Fewer models" : "More models…")}</option>}
       <option value="__custom">{tr("Custom…")}</option>
     </select>
   );

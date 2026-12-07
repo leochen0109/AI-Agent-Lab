@@ -46,10 +46,17 @@ def _final_rows(s: Session, context: str | None = None, domain_id: str | None = 
     return rows
 
 
-def overview(s: Session, domain_id: str | None = None, milestones_only: bool = False) -> dict:
+def overview(s: Session, domain_id: str | None = None, milestones_only: bool = False, release_only: bool = False) -> dict:
+    from . import focus
+    # 2026-12-08 cleanup: release_only keeps the active frozen release and the builds evaluated on it (legacy V4 runs,
+    # tasks and reviews are left out of every figure). Without an active release it changes nothing.
+    sc = focus.scope(s) if release_only else focus.Scope()
     rows = _final_rows(s, domain_id=domain_id)
+    if sc.active:
+        legacy_exe = {e.id for e in s.scalars(select(Execution)) if sc.execution_legacy(e)}
+        rows = [r for r in rows if r["execution_id"] not in legacy_exe]
     runs = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
-            if not domain_id or (r.domain_id or "video_agent") == domain_id]
+            if (not domain_id or (r.domain_id or "video_agent") == domain_id) and not sc.run_legacy(r)]
     avs = {a.id: a for a in s.scalars(select(AgentVersion))}
     latest = max(runs, key=lambda r: r.created_at) if runs else None      # the KPI: the run made most recently
     # the trend axis is release order: an old baseline imported today still sits left of the releases that followed it
@@ -81,6 +88,8 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
     cats: dict = {}
     task_q = select(Task).where(Task.domain_id == domain_id) if domain_id else select(Task)
     for t in s.scalars(task_q):
+        if t.id in sc.legacy_task_ids:
+            continue
         cats.setdefault(t.parent_category or "Other", {}).setdefault(t.subcategory, 0)
         cats[t.parent_category or "Other"][t.subcategory] += 1
     fails: dict = {}
@@ -92,14 +101,15 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
     recent = sorted(rows, key=lambda r: -r["created_at"])[:12]
     return {
         "kpi": {
-            "total_tasks": s.scalar(select(func.count()).select_from(Task).where(*([Task.domain_id == domain_id] if domain_id else []))),
-            "total_executions": len(rows) if domain_id else s.scalar(select(func.count()).select_from(Execution)),
-            "real_executions": sum(1 for r in rows if r["mode"] == "real") if domain_id
+            "total_tasks": s.scalar(select(func.count()).select_from(Task).where(*([Task.domain_id == domain_id] if domain_id else [])))
+            - (sum(1 for t in s.scalars(task_q) if t.id in sc.legacy_task_ids) if sc.active else 0),
+            "total_executions": len(rows) if domain_id or sc.active else s.scalar(select(func.count()).select_from(Execution)),
+            "real_executions": sum(1 for r in rows if r["mode"] == "real") if domain_id or sc.active
             else s.scalar(select(func.count()).select_from(Execution).where(Execution.mode == "real")),
             "task_success_rate": round(sum(r["success"] for r in rows) / n, 4),
             "avg_quality": round(sum(r["score"] for r in rows) / n, 4),
-            "pending_reviews": _pending_reviews(s, domain_id),
-            "active_dataset_versions": _active_versions(s, domain_id),
+            "pending_reviews": _pending_reviews(s, domain_id, sc),
+            "active_dataset_versions": _active_versions(s, domain_id, sc),
             "latest_benchmark": next((p for p in trend if latest and p["run_id"] == latest.id), None),
         },
         "trend": trend,                                    # every run, as before (backward compatible)
@@ -118,23 +128,31 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
         "milestones_only": milestones_only,
         "pinned_count": pinned_count,
         "workflow_impact": workflow_impact(s, wf_trend),
+        "focus": {"release_only": sc.active, "release_version_id": sc.release.id if sc.active else None},
     }
 
 
-def _pending_reviews(s: Session, domain_id: str | None) -> int:
+def _pending_reviews(s: Session, domain_id: str | None, sc=None) -> int:
     """Open review items; with a domain, only those whose execution's task is in it (coding_agent never shows video's)."""
     q = select(func.count()).select_from(ReviewItem).where(ReviewItem.status == "open")
     if domain_id:
         q = q.join(Execution, Execution.id == ReviewItem.execution_id).join(Task, Task.id == Execution.task_id) \
             .where(Task.domain_id == domain_id)
+    if sc is not None and sc.active:                  # release focus: legacy items are not "pending" on this view
+        items = s.scalars(select(ReviewItem).where(ReviewItem.status == "open"))
+        exes = [s.get(Execution, it.execution_id) for it in items]
+        return sum(1 for e in exes if e and not sc.execution_legacy(e)
+                   and (not domain_id or (s.get(Task, e.task_id).domain_id or "") == domain_id))
     return s.scalar(q) or 0
 
 
-def _active_versions(s: Session, domain_id: str | None) -> int:
+def _active_versions(s: Session, domain_id: str | None, sc=None) -> int:
     """Published or frozen dataset versions; with a domain, only versions of that domain's datasets."""
     q = select(func.count()).select_from(DatasetVersion).where(DatasetVersion.status.in_(["published", "frozen"]))
     if domain_id:
         q = q.join(Dataset, Dataset.id == DatasetVersion.dataset_id).where(Dataset.domain_id == domain_id)
+    if sc is not None and sc.active and sc.legacy_dataset_ids:
+        q = q.where(DatasetVersion.dataset_id.notin_(sc.legacy_dataset_ids))
     return s.scalar(q) or 0
 
 

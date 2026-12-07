@@ -16,7 +16,7 @@ from ..core import versions
 from ..evaluation import judges
 from ..models import (AccessLog, AgentVersion, Artifact, BenchmarkRun, Dataset, DatasetVersion, Execution,
                       ImprovementRecord, PipelineRun, Requirement, ReviewItem, Rubric, Subtask, Task, TaxonomyNode)
-from ..services import (analysis, annotation, benchmark, dataset as dssvc, execution, llm, playground,
+from ..services import (analysis, annotation, benchmark, dataset as dssvc, execution, focus, llm, playground,
                         requirement as reqsvc, rubric as rubsvc, taxonomy, visibility, workflow)
 from ..evaluation import text_judge
 
@@ -108,9 +108,21 @@ def domain_fixtures(domain_id: str):
 
 
 @api.get("/overview")
-def overview(domain_id: str | None = None, milestones_only: bool = False):
+def overview(domain_id: str | None = None, milestones_only: bool = False, scope: str = "all"):
+    """scope=release (2026-12-08 cleanup): only the active frozen release and the builds evaluated on it; legacy V4
+    runs, datasets and reviews are left out of every figure. The default stays "all" (unchanged)."""
+    if scope not in ("all", "release"):
+        raise HTTPException(400, "scope must be all or release")
     with session() as s:
-        return analysis.overview(s, domain_id, milestones_only=milestones_only)
+        return analysis.overview(s, domain_id, milestones_only=milestones_only, release_only=scope == "release")
+
+
+@api.get("/focus")
+def focus_info():
+    """What the UI opens on (the active frozen release), a readable name per agent version (the exact label and
+    version stay in "subtitle") and what is legacy. Display only: no record is changed."""
+    with session() as s:
+        return focus.info(s)
 
 
 @api.get("/agents")
@@ -605,10 +617,12 @@ def rev_list(status: str = "open"):
         avs = {a.id: a for a in s.scalars(select(AgentVersion))}
         out = []
         hidden = visibility.hidden_task_ids(s)
+        sc = focus.scope(s)
         for it in s.scalars(select(ReviewItem).where(ReviewItem.status == status).order_by(ReviewItem.priority, ReviewItem.created_at.desc())):
             e = s.get(Execution, it.execution_id)
             t = s.get(Task, e.task_id)
             out.append({**it.to_dict(), "agent": avs[e.agent_version_id].label, "mode": e.mode,
+                        "agent_display": focus.display_label(avs[e.agent_version_id]), "legacy": sc.execution_legacy(e),
                         "hidden": t.id in hidden, "title": visibility.MASK if t.id in hidden else t.title,
                         "subcategory": t.subcategory, "final": annotation.final_verdict(s, e.id)})
         return out
@@ -651,7 +665,8 @@ def _dataset_row(s, d: Dataset) -> dict:
 def ds_list(domain_id: str | None = None):
     """domain_id (optional) keeps one Domain Pack's datasets, so domains never bleed into each other's views."""
     with session() as s:
-        return [_dataset_row(s, d) for d in s.scalars(select(Dataset).order_by(Dataset.created_at))
+        legacy = focus.scope(s).legacy_dataset_ids
+        return [{**_dataset_row(s, d), "legacy": d.id in legacy} for d in s.scalars(select(Dataset).order_by(Dataset.created_at))
                 if not domain_id or (d.domain_id or domains.DEFAULT_DOMAIN) == domain_id]
 
 
@@ -775,7 +790,9 @@ def bench_list(domain_id: str | None = None):
         def dataset(vid):                            # "<name> v<n>", never "… v1 v1" (same label as the Overview trend)
             v = dvs.get(vid)
             return analysis.dataset_label(names.get(v.dataset_id, "?"), v.version) if v else ""
+        sc = focus.scope(s)
         return [{**r.to_dict(), "label": avs[r.agent_version_id].label, "agent_key": avs[r.agent_version_id].key,
+                 "display_label": focus.display_label(avs[r.agent_version_id]), "legacy": sc.run_legacy(r),
                  "released_at": avs[r.agent_version_id].released_at, "dataset": dataset(r.dataset_version_id)}
                 for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()))
                 if not domain_id or (r.domain_id or domains.DEFAULT_DOMAIN) == domain_id]
@@ -928,6 +945,7 @@ def models_get():
     """Preset model names, the active choice per role and where it comes from (explicit selection or .env default)."""
     chosen = config.runtime_models()
     return {"roles": list(config.MODEL_ROLES), "presets": list(config.MODEL_PRESETS),
+            "primary": [p["id"] for p in config.PRIMARY_MODELS],
             "active": {r: config.active_model(r) for r in config.MODEL_ROLES},
             "selected": chosen, "defaults": config.default_models(),
             "source": {r: "selected" if r in chosen else "default" for r in config.MODEL_ROLES},

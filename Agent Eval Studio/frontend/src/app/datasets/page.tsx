@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { Chart, base } from "@/components/Chart";
-import { Agent, Card, DomainSelect, Empty, ErrorBox, Field, Icon, KV, Loading, Origin, PageHead, Status, Toast } from "@/components/ui";
+import { Agent, Card, DomainSelect, Empty, ErrorBox, Field, Icon, KV, LegacyToggle, Loading, Origin, PageHead, Status, Toast } from "@/components/ui";
 import { api, setQuery, short, useApi, useQuery, when } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
+import { useShowLegacy } from "@/lib/focus";
 
 export default function Datasets() {
   const tr = useT();
@@ -14,6 +15,10 @@ export default function Datasets() {
   const domain = q.get("domain") || "video_agent";          // one Domain Pack at a time
   const list = useApi<any[]>(q.ready ? `/datasets?domain_id=${domain}` : null);
   const [creating, setCreating] = useState(false);
+  // 2026-12-08 cleanup: the frozen release first; legacy V4 fixture sets wait behind "Legacy V4" (still a click away)
+  const [showLegacy, setShowLegacy] = useShowLegacy();
+  const legacy = (list.data || []).filter((d) => d.legacy);
+  const shown = (list.data || []).filter((d) => showLegacy || !d.legacy || d.versions.some((v: any) => v.id === vid));
   useEffect(() => {
     if (q.ready && !vid && list.data?.length && !creating) {
       // the release benchmark (frozen / published, hidden split) first: that is where the real runs are
@@ -29,11 +34,11 @@ export default function Datasets() {
         right={<><DomainSelect value={domain} testId="datasets-domain" extra={{ v: null }} />
           <button className="btn btn-primary" onClick={() => { setCreating(true); setQuery({ v: null }); }}>{tr("＋ New dataset")}</button></>} />
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-3 items-start">
-        <Card pad={false} title={tr("Datasets")}>
+        <Card pad={false} title={tr("Datasets")} right={<LegacyToggle count={legacy.length} on={showLegacy} set={setShowLegacy} testId="datasets-legacy" />}>
           <div className="py-1 mt-1">
-            {(list.data || []).map((d) => (
+            {shown.map((d) => (
               <div key={d.id} className="px-2 pb-2">
-                <div className="px-2 pt-2 text-[13px] font-semibold flex items-center gap-1.5">{d.name}
+                <div className="px-2 pt-2 text-[13px] font-semibold flex items-center gap-1.5" data-testid="dataset-name" data-legacy={d.legacy ? "1" : undefined}>{d.name}
                   <span className="tag" data-testid="dataset-tier" title={tr(d.dataset_tier === "regression" ? "Regression / fixture set: all visible, never frozen" : "Release benchmark: hidden split, frozen behind the gates")}>{tr(d.dataset_tier === "regression" ? "regression" : "release")}</span></div>
                 <div className="px-2 text-[11.5px] faint mb-1 line-clamp-2">{d.purpose}</div>
                 {d.versions.map((v: any) => (

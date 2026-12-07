@@ -18,6 +18,10 @@ Earlier content (kept in the new snapshot):
   - The stored text-judge replies were re-parsed offline with the current parser ($0, no model call: stray `[` debris, stringified arrays, "没有冲突" confirmations, field-name noise, prompt-timing remarks and bare anchor names are no longer read as problems). Re-scored annotations were appended (the earlier ones are kept), and the run's results and metrics were refreshed. Report: `docs/v52_release_54_report.md`.
   - The `coding_agent` demo is included (5 fixture tasks, `CODE-V1` 0% → `CODE-V2` 100%, both pinned as milestones, 1 verified improvement), built offline with the same steps as `backend/seed.py`; the Release v1 run is pinned too, so "Milestones only" shows it. 0 secrets.
 
+## Default Focus (2026-12-08 Studio cleanup)
+
+The UI opens on the active frozen release, **Release v1** (`dsv_26120677929b0b`, Frozen, 54 tasks), and shows readable release names (`Video Agent v5.2` for `WF·c392dc`; the exact label and build stay in the tooltip). Legacy V4 records (the `V4 workflow fixtures` dataset, the imported V4 reports `WF·baseline` … `WF·v5_0`, the builds `WF·6fa2d4` / `WF·6063b6` / `WF·b0fa71` and the film run) are **not deleted**: they sit behind the collapsed **Legacy V4** toggle on `/`, `/benchmarks`, `/datasets`, `/reviews` and `/workflow` (`?legacy=1`). The data in this snapshot is unchanged by the cleanup: it is display and scope only (`GET /api/focus`, `GET /api/overview?scope=release`).
+
 ## One-Line Restore (Before Starting Eval Studio)
 
 > Stop `Agent Eval Studio` first if it is running, then run the command from the `Agent Eval Studio/` directory.
