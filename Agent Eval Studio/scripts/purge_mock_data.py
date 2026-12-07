@@ -3,6 +3,7 @@
     python scripts/purge_mock_data.py snapshots/ldps_v53_realdata.db.gz          (purges the snapshot in place)
     python scripts/purge_mock_data.py data/ldps.db                                (stop Studio first; a .bak is written)
     python scripts/purge_mock_data.py <db> --dry-run                               (counts only, changes nothing)
+    python scripts/purge_mock_data.py <db> --drop-dataset "Video Agent Core"       (also drop a dataset left without runs)
 
 What is removed (Video Agent domain only):
   - executions of mock agent versions (Mock V1 / V2 / V3, the mock workflow simulator, Playground mock runs) and every row
@@ -13,6 +14,10 @@ What is removed (Video Agent domain only):
 What is kept: real executions (live_workflow, imported_report, live_full), human reviews, shot reviews, access logs,
 datasets and their versions (frozen ones untouched), tasks, rubrics, requirements, agent version definitions (the
 offline Playground and tests still use the mock agents), and the whole coding_agent domain.
+
+--drop-dataset NAME_OR_ID removes a dataset that no benchmark run uses and that has no frozen version: its versions and
+samples, and its tasks that belong to no other dataset and were never executed (with their rubrics, criteria, subtasks
+and requirements left without tasks). A task that has an execution is kept, so no real run loses its task.
 
 Safety: the purge aborts without writing if a human review, shot review or access log, or a frozen dataset version's
 reference execution points at a mock execution. Idempotent: a second run removes nothing. Standard library only."""
@@ -141,11 +146,57 @@ def purge(c: sqlite3.Connection, dry: bool) -> dict:
     return {k: v for k, v in removed.items() if v}
 
 
+def drop_dataset(c: sqlite3.Connection, key: str, dry: bool) -> dict:
+    row = c.execute("SELECT id, name FROM datasets WHERE id=? OR name=?", (key, key)).fetchall()
+    if not row:
+        return {}                                                        # already gone: idempotent
+    if len(row) > 1:
+        raise SystemExit(f"abort: '{key}' matches {len(row)} datasets; pass the id")
+    did = row[0][0]
+    vs = ids(c, "SELECT id FROM dataset_versions WHERE dataset_id=?", did)
+    V = tuple(vs)
+    if V:
+        if c.execute(f"SELECT COUNT(*) FROM benchmark_runs WHERE dataset_version_id IN ({inlist(len(V))})", V).fetchone()[0]:
+            raise SystemExit(f"abort: dataset {did} still has benchmark runs; purge or move them first")
+        if c.execute(f"SELECT COUNT(*) FROM dataset_versions WHERE status='frozen' AND id IN ({inlist(len(V))})", V).fetchone()[0]:
+            raise SystemExit(f"abort: dataset {did} has a frozen version; unfreeze it (with an approver) first")
+    mine = ids(c, f"SELECT task_id FROM dataset_samples WHERE version_id IN ({inlist(len(V))})", *V) if V else set()
+    shared = ids(c, f"SELECT task_id FROM dataset_samples WHERE version_id NOT IN ({inlist(len(V))})", *V) if V else set()
+    executed = ids(c, "SELECT DISTINCT task_id FROM executions")
+    tasks = tuple(mine - shared - executed)
+    reqs = ids(c, f"SELECT DISTINCT requirement_id FROM tasks WHERE id IN ({inlist(len(tasks))})", *tasks) if tasks else set()
+    if reqs:   # requirements that would still have a task (kept tasks, other datasets) stay
+        reqs -= ids(c, f"SELECT DISTINCT requirement_id FROM tasks WHERE requirement_id IN ({inlist(len(reqs))}) "
+                       f"AND id NOT IN ({inlist(len(tasks))})", *reqs, *tasks)
+    plan = {"datasets": 1, "dataset_versions": len(V), "tasks": len(tasks), "requirements": len(reqs),
+            "tasks_kept_with_executions": len(mine & executed)}
+    if dry:
+        return plan
+    out = dict(plan)
+    rub = tuple(ids(c, f"SELECT id FROM rubrics WHERE task_id IN ({inlist(len(tasks))})", *tasks)) if tasks else ()
+    if V:
+        c.execute(f"DELETE FROM dataset_samples WHERE version_id IN ({inlist(len(V))})", V)
+        c.execute(f"DELETE FROM dataset_versions WHERE id IN ({inlist(len(V))})", V)
+    c.execute("DELETE FROM datasets WHERE id=?", (did,))
+    if rub:
+        c.execute(f"DELETE FROM rubric_criteria WHERE rubric_id IN ({inlist(len(rub))})", rub)
+        c.execute(f"DELETE FROM rubrics WHERE id IN ({inlist(len(rub))})", rub)
+    if tasks:
+        c.execute(f"DELETE FROM subtasks WHERE task_id IN ({inlist(len(tasks))})", tasks)
+        c.execute(f"DELETE FROM tasks WHERE id IN ({inlist(len(tasks))})", tasks)
+    if reqs:
+        R = tuple(reqs)
+        c.execute(f"DELETE FROM requirements WHERE id IN ({inlist(len(R))})", R)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("db", help="a .db file or a .db.gz snapshot")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-backup", action="store_true", help="for a .db file: do not write <db>.pre-purge.bak")
+    ap.add_argument("--drop-dataset", action="append", default=[], metavar="NAME_OR_ID",
+                    help="also remove a dataset without runs and its never-executed exclusive tasks (repeatable)")
     a = ap.parse_args()
     src = a.db
     gz = src.endswith(".gz")
@@ -167,6 +218,10 @@ def main() -> None:
     try:
         with c:
             out = purge(c, a.dry_run)
+            for key in a.drop_dataset:
+                d = drop_dataset(c, key, a.dry_run)
+                if d:
+                    out[f"dataset:{key}"] = d
     except SystemExit:
         c.close()
         if tmp:

@@ -86,3 +86,30 @@ def test_domain_filters_keep_coding_out_of_video_views(client):
         assert runs.get(rec["before_run_id"], "video_agent") == "video_agent"
     for rec in client.get("/api/improvements", params={"domain_id": "coding_agent"}).json():
         assert runs[rec["before_run_id"]] == "coding_agent"
+
+
+def test_drop_dataset_keeps_executed_tasks_and_refuses_used_datasets(client, tmp_path):
+    from backend.models import Execution
+    from backend.core.db import session
+    from sqlalchemy import select
+    tasks = make_tasks("Generate a 6-second 16:9 video of a heron at dawn, drop test.")
+    vid = make_version("drop-me", tasks)
+    used = make_version("drop-used", make_tasks("Generate a 5-second 16:9 video of a ferry, drop test."))
+    bench(used, "av_v1")
+    with session() as s:
+        executed = {e.task_id for e in s.scalars(select(Execution))}
+    c = _copy(tmp_path)
+    _clear_human_links(c)
+    did = c.execute("SELECT d.id FROM datasets d JOIN dataset_versions v ON v.dataset_id=d.id WHERE v.id=?", (vid,)).fetchone()[0]
+    mine = {r[0] for r in c.execute("SELECT task_id FROM dataset_samples WHERE version_id=?", (vid,))}
+    used_ds = c.execute("SELECT dataset_id FROM dataset_versions WHERE id=?", (used,)).fetchone()[0]
+    with pytest.raises(SystemExit, match="benchmark runs"):
+        purge_mod.drop_dataset(c, used_ds, dry=False)
+    with c:
+        out = purge_mod.drop_dataset(c, did, dry=False)
+    assert out["datasets"] == 1 and c.execute("SELECT COUNT(*) FROM datasets WHERE id=?", (did,)).fetchone()[0] == 0
+    left = {r[0] for r in c.execute(f"SELECT id FROM tasks WHERE id IN ({','.join('?' * len(mine))})", tuple(mine))}
+    assert left == mine & executed                                                    # only executed tasks survive
+    assert c.execute("SELECT COUNT(*) FROM rubrics r LEFT JOIN tasks t ON t.id=r.task_id WHERE t.id IS NULL").fetchone()[0] == 0
+    with c:
+        assert purge_mod.drop_dataset(c, did, dry=False) == {}                         # idempotent
