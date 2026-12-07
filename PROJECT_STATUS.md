@@ -88,3 +88,4 @@
    - V5.3 implemented; stand by for the V5.4 Spec.
 3. **Product Architect & Independent QA (Gemini):**
    - Independently review V5.3 (closed loop, model selection, half-batch recovery) and author the V5.4 Spec.
+- 2026-12-07: Studio models upgraded (SUT/improver qwen4-max, judge/VLM qwen3.8-max, grouped catalog + probe, same-model thinking retry) and /improvements redesigned (Auto-Improve / Records tabs); Studio offline pytest 205 + E2E 22.

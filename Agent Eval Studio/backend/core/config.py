@@ -63,8 +63,10 @@ def dashscope_key() -> str:
 
 
 DASHSCOPE_BASE = os.getenv("DASHSCOPE_BASE", "https://dashscope.aliyuncs.com").rstrip("/")
-LLM_MODEL = os.getenv("LDPS_LLM_MODEL", "qwen3.7-plus")
-VLM_MODEL = os.getenv("LDPS_VLM_MODEL", "qwen3-vl-plus")
+# 2026-12-07 defaults (Product Owner's verified SOTA list). A default is only a starting point: every role can be chosen
+# explicitly (data/runtime_models.json), and no call ever falls back to another model on its own.
+LLM_MODEL = os.getenv("LDPS_LLM_MODEL", "qwen4-max")
+VLM_MODEL = os.getenv("LDPS_VLM_MODEL", "qwen3.8-max")
 
 # spec v2 §8 defaults. Each one can be changed in .env without touching code.
 HIDDEN_MIN = int(os.getenv("LDPS_HIDDEN_MIN", "10"))                       # freeze: at least this many hidden samples
@@ -81,14 +83,31 @@ REAL_COST_PER_S_USD = float(os.getenv("LDPS_REAL_COST_PER_S_USD", "0.17"))
 # spec v2.1: workflow evaluation
 # The video agent's folder: its fixtures (eval/) and evaluation reports (reports/V4/) are read from here.
 VIDEO_AGENT_DIR = _video_agent_dir()
-# The text judge should not be the model the agent itself uses (qwen3.7-plus in V4). Proposed, not confirmed.
-TEXT_JUDGE_MODEL = os.getenv("LDPS_TEXT_JUDGE_MODEL", "qwen-max")
-IMPROVER_MODEL = os.getenv("LDPS_IMPROVER_MODEL", "qwen3.7-plus")
+# The text judge must not be the model the system under test uses (qwen4-max): judge independence. The prompt is
+# unchanged, so only the model part of text_judge.version() moves (text:qwen3.8-max:pdcadd09c).
+TEXT_JUDGE_MODEL = os.getenv("LDPS_TEXT_JUDGE_MODEL", "qwen3.8-max")
+IMPROVER_MODEL = os.getenv("LDPS_IMPROVER_MODEL", "qwen4-max")
+SUT_MODEL = os.getenv("LDPS_SUT_MODEL", "qwen4-max")     # what the video agent itself runs on (for the independence check)
 
 # spec v5.3 E53-2: explicit model selection. A choice made in the UI is kept in data/runtime_models.json (model names
 # only, never a key) and wins over the .env default; nothing ever switches a model on its own.
 MODEL_ROLES = ("llm_model", "text_judge_model", "vlm_model", "improver_model")
-MODEL_PRESETS = ("qwen3.7-plus", "qwen-max", "qwen3.6-plus", "qwen-plus")
+# verified 2026-12-07 catalog, by tier (GET /api/models/catalog merges the live DashScope list when a key is set)
+MODEL_CATALOG = (
+    {"tier": "flagship", "label": "Flagship Max", "models": [
+        {"id": "qwen4-max", "sota": "SUT / Improver SOTA"}, {"id": "qwen3.8-max", "sota": "Judge / VLM SOTA"},
+        {"id": "qwen3.7-max"}, {"id": "qwen-max"}]},
+    {"tier": "plus_flash", "label": "Plus & Flash", "models": [
+        {"id": "qwen3.8-flash"}, {"id": "qwen3.7-plus"}, {"id": "qwen3.6-plus"}]},
+    {"tier": "vision", "label": "Vision (verified multimodal)", "models": [
+        {"id": "qwen4-max"}, {"id": "qwen3.8-max", "sota": "VLM SOTA"}, {"id": "qwen3.7-plus"}, {"id": "qwen3.6-plus"}]},
+    {"tier": "reasoning", "label": "Reasoning (thinking only)", "models": [
+        {"id": "qwen3.8-2.4t-a95b", "thinking_only": True}, {"id": "glm-5.4", "thinking_only": True}]},
+    {"tier": "third_party", "label": "Third-party (verified)", "models": [
+        {"id": "deepseek-v4-pro"}, {"id": "kimi-k3.1-pro"}]},
+)
+CATALOG_VERIFIED = "2026-12-07"
+MODEL_PRESETS = tuple(dict.fromkeys(m["id"] for g in MODEL_CATALOG for m in g["models"]))
 _MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$")
 
 

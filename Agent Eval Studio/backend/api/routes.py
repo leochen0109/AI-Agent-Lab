@@ -906,7 +906,26 @@ def models_get():
             "active": {r: config.active_model(r) for r in config.MODEL_ROLES},
             "selected": chosen, "defaults": config.default_models(),
             "source": {r: "selected" if r in chosen else "default" for r in config.MODEL_ROLES},
+            "sut_model": config.SUT_MODEL,
+            "judge_is_sut": config.active_model("text_judge_model") == config.SUT_MODEL,
             "text_judge_version": text_judge.version()}
+
+
+@api.get("/models/catalog")
+def models_catalog():
+    """Verified 2026-12-07 catalog by tier, merged with DashScope's live list when a key is set (the key never leaves)."""
+    from ..services import models_catalog as mc
+    return mc.catalog()
+
+
+@api.post("/models/probe")
+def models_probe(body: dict = Body(...)):
+    """A 1-token call to check that one model answers: {ok, status, latency_ms, error}. Offline: no call is made."""
+    from ..services import models_catalog as mc
+    try:
+        return mc.probe(body.get("model") or "")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @api.post("/models")

@@ -32,13 +32,25 @@ def parse_json(text: str) -> dict:
         return json.loads(t[a:b + 1])
 
 
+def thinking_required(err: Exception) -> bool:
+    """DashScope answers HTTP 400 when a thinking-only model is called with enable_thinking=false."""
+    s = str(err)
+    return "HTTP 400" in s and "enable_thinking" in s
+
+
 def chat_json(system: str, user: str, model: str | None = None, max_tokens: int = 4096) -> dict:
     # max_tokens is sent explicitly: without it qwen-max cut long JSON replies short (Gemini QA, WF·v5_0)
     # spec v5.3 E53-2: the caller's model, else the explicitly selected one (data/runtime_models.json), else .env
     body = {"model": model or config.active_model("llm_model"), "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_object"}, "enable_thinking": False}
-    out = _post(body)
+    try:
+        out = _post(body)
+    except RuntimeError as e:
+        # a thinking-only model refuses enable_thinking=false: retry once with thinking on, SAME model (never another)
+        if not thinking_required(e):
+            raise
+        out = _post({**body, "enable_thinking": True})
     return parse_json(out["choices"][0]["message"]["content"])
 
 

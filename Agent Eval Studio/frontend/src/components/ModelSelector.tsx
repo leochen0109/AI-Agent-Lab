@@ -1,6 +1,9 @@
 "use client";
-/* spec v5.3 E53-2: explicit model selection. The dropdown shows the presets plus a custom name; a change is saved to
-   /api/models at once (data/runtime_models.json on the server, model names only), so nothing is chosen silently. */
+/* Explicit model selection (spec v5.3 E53-2, catalog 2026-12-07). Options come from /api/models/catalog grouped by tier
+   with SOTA badges, plus a custom name. A change is saved to /api/models at once (model names only); nothing is ever
+   chosen or swapped silently. "Test" sends one 1-token call to that exact model. For the text judge the selector warns
+   when the judge equals the system-under-test model (independence) and when it differs from the default (the judge
+   version changes, so runs scored before are not directly comparable). */
 import React, { useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -9,45 +12,96 @@ const ROLE_LABEL: Record<string, string> = {
   llm_model: "Parser model", text_judge_model: "Text judge model", vlm_model: "Vision judge model", improver_model: "Improver model",
 };
 
-export function ModelSelector({ role, onChange, compact = false }: { role: string; onChange?: (model: string) => void; compact?: boolean }) {
+type Variant = "inline" | "compact" | "field";
+
+export function ModelSelector({ role, onChange, compact = false, variant }: { role: string; onChange?: (model: string) => void; compact?: boolean; variant?: Variant }) {
   const tr = useT();
+  const v: Variant = variant ?? (compact ? "compact" : "inline");
   const m = useApi<any>("/models");
+  const cat = useApi<any>("/models/catalog");
   const [custom, setCustom] = useState(false);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState<string>();
+  const [probe, setProbe] = useState<any>();
+  const [probing, setProbing] = useState(false);
   const active: string | undefined = m.data?.active?.[role];
-  const presets: string[] = m.data?.presets || [];
-  useEffect(() => { if (active) onChange?.(active); }, [active]); // eslint-disable-line
+  useEffect(() => { if (active) onChange?.(active); setProbe(undefined); }, [active]); // eslint-disable-line
   async function save(name: string | null) {
     setErr(undefined);
     try { m.setData(await api("/models", { body: { [role]: name } })); setCustom(false); }
     catch (e: any) { setErr(e.message); }
   }
+  async function test() {
+    if (!active) return;
+    setProbing(true); setProbe(undefined);
+    try { setProbe(await api("/models/probe", { body: { model: active } })); } catch (e: any) { setProbe({ ok: false, error: e.message }); }
+    finally { setProbing(false); }
+  }
   if (!m.data) return <span className="faint text-[12px]">{tr("Loading")}…</span>;
   const source = m.data.source?.[role];
-  const options = presets.includes(active || "") ? presets : [...presets, active || ""];
+  const groups: any[] = cat.data?.groups || [{ tier: "presets", label: "Presets", models: (m.data.presets || []).map((id: string) => ({ id })) }];
+  const listed = new Set<string>(groups.flatMap((g) => g.models.map((x: any) => x.id)));
+  const sut: string | undefined = m.data.sut_model;
+  const isJudge = role === "text_judge_model";
+  const sameAsSut = isJudge && !!sut && active === sut;
+  const offDefault = isJudge && source === "selected" && active !== m.data.defaults?.[role];
+
+  const pill = (
+    <span className="pill text-[10.5px]" data-testid={`model-source-${role}`} title={tr(source === "selected" ? "Chosen explicitly; saved on the server" : "The .env default; nothing chosen yet")}
+      style={source === "selected" ? { color: "var(--accent)", background: "var(--accent-soft)" } : { color: "var(--ink-2)", background: "var(--panel-2)" }}>
+      {tr(source === "selected" ? "selected" : "default")}</span>
+  );
+  const picker = custom ? (
+    <span className="inline-flex items-center gap-1">
+      <input className="input w-[170px] text-[12.5px]" value={draft} placeholder={tr("model name")} aria-label={tr(ROLE_LABEL[role] || role)}
+        onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && draft.trim()) save(draft.trim()); }} />
+      <button className="btn btn-sm" disabled={!draft.trim()} onClick={() => save(draft.trim())}>{tr("Use")}</button>
+      <button className="btn btn-sm btn-ghost" onClick={() => setCustom(false)}>✕</button>
+    </span>
+  ) : (
+    <select className="select w-auto min-w-[190px] text-[12.5px]" value={active} aria-label={tr(ROLE_LABEL[role] || role)} data-testid={`model-picker-${role}`}
+      onChange={(e) => { if (e.target.value === "__custom") { setDraft(""); setCustom(true); } else save(e.target.value); }}>
+      {groups.map((g) => (
+        <optgroup key={g.tier} label={tr(g.label)}>
+          {g.models.map((x: any) => <option key={`${g.tier}:${x.id}`} value={x.id}>
+            {x.id}{x.sota ? `  ★ ${x.sota}` : ""}{x.thinking_only ? `  · ${tr("thinking")}` : ""}{x.live === false ? `  · ${tr("not listed live")}` : ""}</option>)}
+        </optgroup>
+      ))}
+      {active && !listed.has(active) && <optgroup label={tr("Custom")}><option value={active}>{active}</option></optgroup>}
+      <option value="__custom">{tr("Custom…")}</option>
+    </select>
+  );
+  const actions = (
+    <>
+      <button className="btn btn-sm btn-ghost text-[11.5px]" onClick={test} disabled={probing || !active} data-testid={`model-probe-${role}`}
+        title={tr("One 1-token call to this exact model")}>{probing ? "…" : tr("Test")}</button>
+      {source === "selected" && <button className="btn btn-sm btn-ghost text-[11.5px]" onClick={() => save(null)} title={tr("Back to the .env default")}>{tr("Reset")}</button>}
+    </>
+  );
+  const notes = (
+    <>
+      {probe && <span className="text-[11.5px]" data-testid={`model-probe-result-${role}`} style={{ color: probe.ok ? "var(--good)" : "var(--warn)" }}>
+        {probe.ok ? tr("answers · {ms} ms", { ms: probe.latency_ms }) : `${tr("no answer")}${probe.status ? ` (HTTP ${probe.status})` : ""}: ${probe.error || ""}`}</span>}
+      {sameAsSut && <span className="text-[11.5px]" data-testid="judge-independence-warning" style={{ color: "var(--warn)" }}>
+        ⚠ {tr("The judge is the same model as the agent under test ({m}): its verdicts are not independent.", { m: sut })}</span>}
+      {offDefault && !sameAsSut && <span className="text-[11.5px] faint" data-testid="judge-version-note">
+        {tr("A different judge model changes the judge version: runs scored with another judge are not directly comparable.")}</span>}
+      {err && <span className="text-[11.5px]" style={{ color: "var(--bad)" }}>{err}</span>}
+    </>
+  );
+  if (v === "field") {
+    return (
+      <div data-testid={`model-select-${role}`}>
+        <div className="flex items-center gap-1.5 text-[12px] muted mb-1 h-[18px]">{tr(ROLE_LABEL[role] || role)}{pill}</div>
+        <div className="flex items-center gap-1">{picker}{actions}</div>
+        <div className="flex flex-col gap-0.5 mt-1 empty:hidden">{notes}</div>
+      </div>
+    );
+  }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5" data-testid={`model-select-${role}`}>
-      {!compact && <span className="text-[12px] faint">{tr(ROLE_LABEL[role] || role)}</span>}
-      {custom ? (
-        <>
-          <input className="input w-[170px] h-8 text-[12.5px]" value={draft} placeholder={tr("model name")} aria-label={tr(ROLE_LABEL[role] || role)}
-            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && draft.trim()) save(draft.trim()); }} />
-          <button className="btn btn-sm" disabled={!draft.trim()} onClick={() => save(draft.trim())}>{tr("Use")}</button>
-          <button className="btn btn-sm btn-ghost" onClick={() => setCustom(false)}>✕</button>
-        </>
-      ) : (
-        <select className="select w-auto h-8 text-[12.5px]" value={active} aria-label={tr(ROLE_LABEL[role] || role)}
-          onChange={(e) => { if (e.target.value === "__custom") { setDraft(""); setCustom(true); } else save(e.target.value); }}>
-          {options.map((o) => <option key={o} value={o}>{o}</option>)}
-          <option value="__custom">{tr("Custom…")}</option>
-        </select>
-      )}
-      <span className="pill text-[10.5px]" data-testid={`model-source-${role}`} title={tr(source === "selected" ? "Chosen explicitly; saved on the server" : "The .env default; nothing chosen yet")}
-        style={source === "selected" ? { color: "var(--accent)", background: "var(--accent-soft)" } : { color: "var(--ink-2)", background: "var(--panel-2)" }}>
-        {tr(source === "selected" ? "selected" : "default")}</span>
-      {source === "selected" && <button className="btn btn-sm btn-ghost text-[11.5px]" onClick={() => save(null)} title={tr("Back to the .env default")}>{tr("Reset")}</button>}
-      {err && <span className="text-[11.5px]" style={{ color: "var(--bad)" }}>{err}</span>}
+      {v === "inline" && <span className="text-[12px] faint">{tr(ROLE_LABEL[role] || role)}</span>}
+      {picker}{pill}{actions}{notes}
     </span>
   );
 }

@@ -35,7 +35,7 @@ def clean_models():
 def test_models_are_chosen_explicitly_and_only_names_are_stored(client, clean_models):
     m = client.get("/api/models").json()
     assert m["roles"] == ["llm_model", "text_judge_model", "vlm_model", "improver_model"]
-    assert {"qwen3.7-plus", "qwen-max", "qwen3.6-plus", "qwen-plus"} <= set(m["presets"])
+    assert {"qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen-max", "qwen3.6-plus"} <= set(m["presets"])
     assert m["active"]["text_judge_model"] == config.TEXT_JUDGE_MODEL and m["source"]["text_judge_model"] == "default"
     before = text_judge.version()
     r = client.post("/api/models", json={"text_judge_model": "qwen3.6-plus", "improver_model": "my-org/custom-model-1"})
