@@ -1050,4 +1050,14 @@ Object.assign(ZH, {
   "Resume": "继续运行",
   "Resumed: only the samples without a result run.": "已继续：只运行还没有结果的样本。",
   "{n} sample(s) raised an error and were skipped; the rest ran. Resume the run later to retry them.": "{n} 个样本运行出错并被跳过，其余样本照常完成。之后继续运行即可重试这些样本。",
+  // Overview per-dataset trend tabs and single-run baseline
+  "Average quality": "平均质量",
+  "Open this benchmark": "打开这次基准",
+  "Success by split": "各划分成功率",
+  "First release-tier baseline": "发布级首测基线",
+  "First run on this regression set": "回归集首次运行",
+  "a trend line appears after the next run": "下次运行后自动形成趋势折线",
+  "regression set": "回归集",
+  "release set": "发布集",
+  "{n} tasks in set": "{n}题",
 });

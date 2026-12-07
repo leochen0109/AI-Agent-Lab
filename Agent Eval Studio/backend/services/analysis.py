@@ -55,16 +55,24 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
     # the trend axis is release order: an old baseline imported today still sits left of the releases that followed it
     runs = sorted(runs, key=lambda r: (avs[r.agent_version_id].released_at or 0, r.created_at))
     dvs = {v.id: v for v in s.scalars(select(DatasetVersion).where(DatasetVersion.id.in_({r.dataset_version_id for r in runs})))} if runs else {}
-    names = {d.id: d.name for d in s.scalars(select(Dataset))}
+    dsets = {d.id: d for d in s.scalars(select(Dataset))}
     trend = []
     for r in runs:
         dv = dvs.get(r.dataset_version_id)
+        ds = dsets.get(dv.dataset_id) if dv else None
+        m, wf = r.metrics or {}, (r.metrics or {}).get("workflow") or {}
         trend.append({"run_id": r.id, "label": avs[r.agent_version_id].label, "name": r.name, "created_at": r.created_at,
-                      "success_rate": r.metrics.get("success_rate"), "avg_quality": r.metrics.get("avg_quality"),
+                      "success_rate": m.get("success_rate"), "avg_quality": m.get("avg_quality"),
                       "series": trend_series(avs[r.agent_version_id], r),
                       "released_at": avs[r.agent_version_id].released_at,
-                      "dataset": f"{names.get(dv.dataset_id, '?')} v{dv.version}" if dv else "",
-                      "dataset_version_id": r.dataset_version_id, "pinned": is_pinned(r)})
+                      "dataset": dataset_label(ds.name if ds else "?", dv.version) if dv else "",
+                      "dataset_version_id": r.dataset_version_id, "pinned": is_pinned(r),
+                      # Overview v5.2.x: what the per-dataset tabs and the single-run baseline card show
+                      "dataset_tier": (ds.dataset_tier if ds else None) or "release", "sample_count": dv.sample_count if dv else None,
+                      "by_split": m.get("by_split") or {}, "hard_pass_rate": m.get("hard_pass_rate"),
+                      "shots_clean_rate": wf.get("shots_clean_rate"), "unknown_refs": wf.get("unknown_refs"),
+                      "edits": wf.get("edits"), "edits_passed": wf.get("edits_passed"),
+                      "stage_pass_rate": (r.stage_metrics or {}).get("stage_pass_rate") or {}})
     pinned_count = sum(p["pinned"] for p in trend)
     if milestones_only:
         # spec v5.0 S5-2: a view filter only. Unpinned runs stay in the database and in every other figure on the page.
@@ -129,12 +137,28 @@ def _impact_figures(run: BenchmarkRun) -> dict:
             "success_rate": (run.metrics or {}).get("success_rate")}
 
 
+def dataset_label(name: str, version) -> str:
+    """"<dataset> v<n>", without doubling a version the name already carries ("… Release v1" stays "… Release v1")."""
+    suffix = f" v{version}"
+    return name if str(name).lower().endswith(suffix.lower()) else f"{name}{suffix}"
+
+
 def workflow_impact(s: Session, wf_trend: list[dict]) -> dict | None:
     """spec v5.0 S5-2: the headline workflow leap, earliest vs latest real workflow run in release order (the trend's
-    order, so it follows the Milestones / All runs view). None until there are two runs to compare."""
+    order, so it follows the Milestones / All runs view). None until there are two runs to compare.
+
+    Same dataset first: runs on different datasets are not comparable (an 18-task regression suite against a harder
+    54-task release suite reads as a drop that is not one). The pair comes from the dataset version with the most runs
+    (two at least; ties go to the one run most recently); only when no dataset has two runs do the earliest and latest
+    runs across datasets stand in, flagged same_dataset false."""
     if len(wf_trend) < 2:
         return None
-    first, last = wf_trend[0], wf_trend[-1]
+    groups: dict[str, list[dict]] = {}
+    for p in wf_trend:
+        groups.setdefault(p["dataset_version_id"], []).append(p)
+    multi = [g for g in groups.values() if len(g) >= 2]
+    pool = max(multi, key=lambda g: (len(g), max(p["created_at"] for p in g))) if multi else wf_trend
+    first, last = pool[0], pool[-1]
     a, b = _impact_figures(s.get(BenchmarkRun, first["run_id"])), _impact_figures(s.get(BenchmarkRun, last["run_id"]))
     side = lambda p, f: {"run_id": p["run_id"], "label": p["label"], "dataset": p["dataset"], "pinned": p["pinned"], **f}
     delta = {k: (round(b[k] - a[k], 4) if a[k] is not None and b[k] is not None else None) for k in IMPACT_KEYS}
