@@ -289,15 +289,16 @@ def test_report_on_a_hidden_split_run_masks_everything(client):
 
 
 # ------------------------------------------------------------------ E52-4
-def test_platform_version_is_5_2_0_and_contract_identifiers_are_unchanged(client):
+def test_platform_version_is_reported_and_contract_identifiers_are_unchanged(client):
+    # v5.2 shipped 5.2.0 with docs/V5.2_Spec.md; the exact current release is pinned by its own test (v5.3:
+    # test_v53_closed_loop.py). The contract identifiers below must never move.
     m = client.get("/api/meta").json()
-    assert PLATFORM_VERSION == "5.2.0" and m["platform_version"] == "5.2.0" and m["spec"] == "docs/V5.2_Spec.md"
+    assert m["platform_version"] == PLATFORM_VERSION and m["spec"] == m["versions"]["SPEC_DOC"]
     v = m["versions"]
     assert (v["WORKFLOW_RUBRIC"], v["WORKFLOW_SCORING"], v["SPLIT_POLICY"], v["REVIEW_POLICY"], v["STAGE_SCORING"],
-            v["TAXONOMY_VERSION"], v["SCORING_VERSION"], v["SPEC_DOC"]) == \
-        ("wf-rubric-v1", "wf-scoring-v1", "split-v2", "review-policy-v2", "stage-scoring-v1", "tax-v1", "scoring-v1",
-         "docs/V5.2_Spec.md")
+            v["TAXONOMY_VERSION"], v["SCORING_VERSION"]) == \
+        ("wf-rubric-v1", "wf-scoring-v1", "split-v2", "review-policy-v2", "stage-scoring-v1", "tax-v1", "scoring-v1")
     from backend.evaluation import text_judge, workflow_rules
     assert workflow_rules.RULES_VERSION == "wf-rules-v1" and text_judge.version() == f"text:{text_judge.model()}:pdcadd09c"
-    assert json.loads((ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))["version"] == "5.2.0"
-    assert client.get("/openapi.json").json()["info"]["version"] == "5.2.0"
+    assert json.loads((ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))["version"] == PLATFORM_VERSION
+    assert client.get("/openapi.json").json()["info"]["version"] == PLATFORM_VERSION

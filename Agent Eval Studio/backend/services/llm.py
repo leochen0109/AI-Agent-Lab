@@ -34,7 +34,8 @@ def parse_json(text: str) -> dict:
 
 def chat_json(system: str, user: str, model: str | None = None, max_tokens: int = 4096) -> dict:
     # max_tokens is sent explicitly: without it qwen-max cut long JSON replies short (Gemini QA, WF·v5_0)
-    body = {"model": model or config.LLM_MODEL, "temperature": 0, "max_tokens": max_tokens,
+    # spec v5.3 E53-2: the caller's model, else the explicitly selected one (data/runtime_models.json), else .env
+    body = {"model": model or config.active_model("llm_model"), "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_object"}, "enable_thinking": False}
     out = _post(body)
@@ -45,5 +46,5 @@ def vision_json(prompt: str, images: list[bytes]) -> dict:
     content = [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(b).decode()}}
                for b in images]
     content.append({"type": "text", "text": prompt})
-    out = _post({"model": config.VLM_MODEL, "temperature": 0, "messages": [{"role": "user", "content": content}]}, timeout=120)
+    out = _post({"model": config.active_model("vlm_model"), "temperature": 0, "messages": [{"role": "user", "content": content}]}, timeout=120)
     return parse_json(out["choices"][0]["message"]["content"])

@@ -4,6 +4,8 @@ or on an ordinary run). Version = model + prompt hash, so any change gives a new
 from __future__ import annotations
 
 import ast
+import contextlib
+import contextvars
 import json
 import re
 
@@ -33,8 +35,23 @@ actions、state_changes、reference_conflicts 必须是 JSON 数组（例如 ["�
 MAX_ACTIONS, MAX_CHANGES = 2, 1
 
 
+_OVERRIDE: contextvars.ContextVar[str | None] = contextvars.ContextVar("text_judge_model", default=None)
+
+
 def model() -> str:
-    return config.TEXT_JUDGE_MODEL
+    """spec v5.3 E53-2: a per-call override (using_model), else the explicitly selected text_judge_model, else .env.
+    The version below names the model, so annotations from different judges are never mixed."""
+    return _OVERRIDE.get() or config.active_model("text_judge_model")
+
+
+@contextlib.contextmanager
+def using_model(name: str | None):
+    """Judge with this model inside the block (an explicit choice for one request); None keeps the selection."""
+    token = _OVERRIDE.set(name or None)
+    try:
+        yield
+    finally:
+        _OVERRIDE.reset(token)
 
 
 def version() -> str:
@@ -295,36 +312,52 @@ def judge(snap: dict, skill: str = "") -> dict:
     for r, sid in zip(rows, ids):
         r["id"] = sid
     batches = [list(range(i, min(i + BATCH, len(rows)))) for i in range(0, len(rows), BATCH)]
-    replies = []
+
+    def brief_for(b: list[int], part: int, parts: int) -> str:
+        brief = {**base, "分镜": [rows[i] for i in b]}
+        if parts > 1:
+            # coverage of the script is judged on the whole storyboard; only these shots are judged one by one
+            brief["说明"] = (f"分镜较长，分 {parts} 批评审，这是第 {part} 批：只逐个评审「分镜」里的镜头；"
+                           "「全部分镜概要」只用于判断 covers_script。")
+            brief["全部分镜概要"] = [{"id": sid, "action": s.get("action") or s.get("scene") or ""} for sid, s in zip(ids, shots)]
+        return json.dumps(brief, ensure_ascii=False)
+
+    def ask(b: list[int], part: int, parts: int) -> list[tuple[dict, list[int]]]:
+        """One batch, retried once. spec v5.3 E53-3: when the retry still ends in truncated JSON and the batch has more
+        than two shots, its two halves are judged on their own (each with the same rule) and merged afterwards."""
+        payload = brief_for(b, part, parts)
+        reply = None
+        last_err: Exception | None = None
+        for _attempt in range(2):
+            try:
+                cand = llm.chat_json(PROMPT, payload, model=model())
+                got = [j for j in (cand.get("shots") or []) if isinstance(j, dict)]
+                reply = cand
+                last_err = None
+                if len(got) >= len(b):
+                    break
+            except (json.JSONDecodeError, ValueError) as e:
+                last_err = e
+        if last_err is not None and reply is None:
+            if isinstance(last_err, json.JSONDecodeError) and len(b) > 2:
+                mid = len(b) // 2
+                return ask(b[:mid], part, max(parts, 2)) + ask(b[mid:], part, max(parts, 2))
+            raise last_err
+        return [(reply, b)]
+
+    pairs: list[tuple[dict, list[int]]] = []
     try:
-        for b in batches:
-            brief = {**base, "分镜": [rows[i] for i in b]}
-            if len(batches) > 1:
-                # coverage of the script is judged on the whole storyboard; only these shots are judged one by one
-                brief["说明"] = (f"分镜较长，分 {len(batches)} 批评审，这是第 {batches.index(b) + 1} 批：只逐个评审「分镜」里的镜头；"
-                               "「全部分镜概要」只用于判断 covers_script。")
-                brief["全部分镜概要"] = [{"id": sid, "action": s.get("action") or s.get("scene") or ""} for sid, s in zip(ids, shots)]
-            payload = json.dumps(brief, ensure_ascii=False)
-            reply = None
-            last_err: Exception | None = None
-            for _attempt in range(2):
-                try:
-                    cand = llm.chat_json(PROMPT, payload, model=model())
-                    got = [j for j in (cand.get("shots") or []) if isinstance(j, dict)]
-                    reply = cand
-                    last_err = None
-                    if len(got) >= len(b):
-                        break
-                except (json.JSONDecodeError, ValueError) as e:
-                    last_err = e
-            if last_err is not None and reply is None:
-                raise last_err
-            replies.append(reply)
+        for k, b in enumerate(batches, 1):
+            pairs.extend(ask(b, k, len(batches)))
     except Exception as e:  # noqa: BLE001
         return {"score": None, "evidence": f"text judge error: {str(e)[:200]}", "detail": {}, "confidence": 0.0}
-    res = merge_batches(replies, [[ids[i] for i in b] for b in batches]) if len(batches) > 1 else replies[0]
+    replies = [r for r, _ in pairs]
+    split = len(pairs) > len(batches)
+    res = merge_batches(replies, [[ids[i] for i in b] for _, b in pairs]) if len(pairs) > 1 else replies[0]
     d = summarise(res, len(shots), require_all=True, known_anchors=known_anchor_names(snap))
     d["batches"] = len(batches)
+    if split:
+        d["split_batches"] = len(pairs)                    # how many calls the halves took (E53-3)
     if d["score"] is None:
         return {"score": None, "confidence": 0.0, "detail": d,
                 "evidence": f"text_judge_incomplete: the judge returned {d['shots_judged']}/{len(shots)} shots; not scored"}

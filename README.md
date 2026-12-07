@@ -6,11 +6,11 @@
 
 围绕「**评工作流质量，而非底层模型抽卡运气**」核心理念打造的端到端 Agent 工程实验室
 
-![Release](https://img.shields.io/badge/release-v5.2.2-blueviolet)
+![Release](https://img.shields.io/badge/release-v5.3.0-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688)
-![Tests](https://img.shields.io/badge/offline%20tests-390%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/offline%20tests-398%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 [Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md) · [万镜 Video Agent](Video%20agent/README.md) · [集成契约](Shared/INTEGRATION_CONTRACT.md) · [项目进度](PROJECT_STATUS.md) · [AI 共享上下文](AI_WORKSPACE_CONTEXT.md)
@@ -25,7 +25,7 @@
 
 | 子项目 | 角色定位 | 核心能力 | 规格文档 |
 |---|---|---|---|
-| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（V5.2）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；内置 5 步离线 **Guided Demo**、阶段热力图对比、**AI/人工评审校准看板**、**单题容错与断点续跑基准**及 **Markdown/HTML 报告一键导出**。 | [V5.2_Spec.md](Agent%20Eval%20Studio/docs/V5.2_Spec.md) · [V5.1_Spec.md](Agent%20Eval%20Studio/docs/V5.1_Spec.md) |
+| **[Agent Eval Studio](Agent%20Eval%20Studio/README.zh-CN.md)** | **通用 LLM 数据处理与 Agent 评测平台（V5.3）** | 保留完整 **8 阶段业务流水线**，通过 `DomainPack` 插件支持 Video / Coding / Customer Service / Data Analysis 等多类 Agent；内置 5 步离线 **Guided Demo**、阶段热力图对比、**AI/人工评审校准看板**、**单题容错与断点续跑基准**、**Markdown/HTML 报告一键导出**，V5.3 新增**第 8 阶段闭环自动改进**（只读开发集失败、晋升门槛防回归）与**显式模型选择**。 | [V5.3_Spec.md](Agent%20Eval%20Studio/docs/V5.3_Spec.md) · [V5.2_Spec.md](Agent%20Eval%20Studio/docs/V5.2_Spec.md) |
 | **[Video Agent（万镜 Agent 本地版）](Video%20agent/README.md)** | **首个示范被测系统（SUT · V5.2）** | 对话式多 Agent AI 视频创作系统（制片人 + 编剧 / 主体设计师 / 导演 / 提示词工程师 / 摄影 / 配音 / 剪辑 / 质检），V5.2 新增总时长与说话人确定性自修复，并强化信息不足追问、极端时长（5s/120s）与英文需求抗压能力。 | [V5.2_Spec.md](Video%20agent/docs/V5.2_Spec.md) · [V5.1_Spec.md](Video%20agent/docs/V5.1_Spec.md) |
 | **[Shared](Shared/INTEGRATION_CONTRACT.md)** | **跨项目集成契约** | 定义 HTTP 实时评测控制面（`/api/meta`、`WF-LIVE`、`I1–I4` 阶段追踪 / 项目级模拟媒体 / Token 统计 / 编辑快照）与只读文件导入规范。 | [INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md) |
 
@@ -136,7 +136,7 @@ AI Agent Lab/
 
 | 验证维度 | 实测结果 | 证据来源 |
 |---|---|---|
-| **离线自动化测试** | Agent Eval Studio **193 通过**（+22 Playwright E2E） · Video Agent **197 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + Playwright E2E + `scan_secrets` |
+| **离线自动化测试** | Agent Eval Studio **201 通过**（+22 Playwright E2E） · Video Agent **197 通过** · 密钥扫描 **0 泄露** | 本地 Windows 离线 `pytest` + Playwright E2E + `scan_secrets` |
 | **发布级评测集（Release Tier）** | **54 条去重需求**（9 技能×4 + 8 边界 + 10 多轮编辑），固定 ID 确定性划分 **12/54 (22%) 隐藏集**，0 泄漏 | [V4_Spec.md](Agent%20Eval%20Studio/docs/V4_Spec.md) · [V4_Implementation_Notes.md](Agent%20Eval%20Studio/docs/V4_Implementation_Notes.md) |
 | **54 题 Release v1 实测（`WF-LIVE`，v5.2.2 离线重评）** | 成功率 **`66.7% (36/54)`** · 平均质量 **`91.6%`** · dev `61.3%` / val `81.8%` / **hidden `66.7%`** · 多轮编辑（I5 实时预置）`9/10` · 干净镜头 `391/400` · 未知引用 `0` · 锚点误报 `10 → 1` | [v52_release_54_report.md](Agent%20Eval%20Studio/docs/v52_release_54_report.md) |
 | **V5.0 工作流硬规则通过率** | V3 基线 `45/73 (62%)` → V4 `121/123 (98.4%)` → **V5.0 `111/112 (99.1%)`**（任务级硬规则 **`88.9% (16/18)`**） | [eval_v5_0.md](Video%20agent/reports/V4/eval_v5_0.md) |
@@ -156,6 +156,9 @@ AI Agent Lab/
 - **阶段级评测与首错归因**：按工作流顺序逐阶段判定通过/失败，自动定位**第一个出错的环节**，并支持按 `(首错环节 × 规则码)` 根因聚类。
 - **隐藏测试集与不可变审计**：基于 `split-v2` 防泄漏分组，隐藏集在全站 API 层脱敏，仅经审计入口（`AccessLog`）可见；支持 `regression` 与 `release` 两级数据集治理。
 - **零付费离线演示**：支持 `LDPS_OFFLINE=1` 全链路离线体验；所有付费模型调用均需显式确认，`WF-LIVE` 强制校验模拟媒体模式防误扣费。
+- **第 8 阶段闭环自动改进（V5.3）**：改进器只读基线运行的开发集失败聚类，生成结构化补丁；模拟 Agent 自动生成候选版本 `AUTO-IMP-n` 并在开发集 + 验证集上重跑，**开发集成功率上升且验证集零回归**才晋升，否则回滚；真实 Agent 输出待人工应用的补丁，下次 `WF-LIVE` 一键验证。离线演示：`CODE-V1` 三轮迭代 dev `0% → 20% → 40% → 60%`。
+- **显式模型选择（V5.3）**：解析、文本评审、视觉评审与改进模型均在界面上明确选择（`GET/POST /api/models`，只存模型名、不存密钥），绝不静默切换模型。
+- **路线图**：**V6.0 有界递归自我改进（Bounded RSI）**：在人工批准的固定边界内（冻结评审与晋升门槛、独立元基准、预算与迭代上限、上线前人工签字），允许改进器提出对自身规划规则的修改。
 
 ### 2. Video Agent（万镜 Agent V4）
 - **对话式多 Agent 视频创作**：一句话生成分场剧本、主体锚点三视图、专业分镜、首帧/视频提示词、配音对口型与自动成片（支持 9 个内置技能与 20+ 画风预设）。
@@ -219,5 +222,5 @@ python -m app.tools.scan_secrets
 - 角色分工与研发红线：[AI_WORKSPACE_CONTEXT.md](AI_WORKSPACE_CONTEXT.md)
 - 跨项目接口与报告契约：[Shared/INTEGRATION_CONTRACT.md](Shared/INTEGRATION_CONTRACT.md)
 - 实时进度与实测证据：[PROJECT_STATUS.md](PROJECT_STATUS.md)
-- Agent Eval Studio 详细文档：[README.zh-CN.md](Agent%20Eval%20Studio/README.zh-CN.md) · [V5.2_Spec.md](Agent%20Eval%20Studio/docs/V5.2_Spec.md) · [V5.1_Spec.md](Agent%20Eval%20Studio/docs/V5.1_Spec.md) · [V5.0_Spec.md](Agent%20Eval%20Studio/docs/V5.0_Spec.md) · [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md)
+- Agent Eval Studio 详细文档：[README.zh-CN.md](Agent%20Eval%20Studio/README.zh-CN.md) · [V5.3_Spec.md](Agent%20Eval%20Studio/docs/V5.3_Spec.md) · [V5.2_Spec.md](Agent%20Eval%20Studio/docs/V5.2_Spec.md) · [V5.1_Spec.md](Agent%20Eval%20Studio/docs/V5.1_Spec.md) · [V5.0_Spec.md](Agent%20Eval%20Studio/docs/V5.0_Spec.md) · [v3_evidence.md](Agent%20Eval%20Studio/docs/v3_evidence.md)
 - Video Agent 详细文档：[README.md](Video%20agent/README.md) · [V5.2_Spec.md](Video%20agent/docs/V5.2_Spec.md) · [V5.1_Spec.md](Video%20agent/docs/V5.1_Spec.md) · [V5.0_Spec.md](Video%20agent/docs/V5.0_Spec.md) · [V4_Execution_Report.md](Video%20agent/reports/V4/V4_Execution_Report.md)

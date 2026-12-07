@@ -10,7 +10,7 @@
 | Item | Current Verified State |
 |---|---|
 | **Git Repository** | Single monorepo `AI-Agent-Lab` (`https://github.com/leochen0109/AI-Agent-Lab.git`) rooted at `AI Agent Lab/`, branch `main` tracking `origin/main` |
-| **Release** | **`v5.2.2`** on `main` (not tagged yet; latest tag `v5.2.1`). v5.2.2 = text-judge re-parse and offline re-score of the 54-task Release v1 (`71373cf`), Video Agent V5.2.2 fixes (`843800f`), Overview per-dataset trend tabs (`2b22085`), domain-scoped KPIs + `coding_agent` demo in the snapshot + per-dataset `/workflow/` & `/benchmarks/` defaults (this commit). |
+| **Release** | **Agent Eval Studio `5.3.0`** on `main` (V5.3: closed-loop auto-improvement, explicit model selection, text-judge half-batch recovery), on top of **`v5.2.2`** (text-judge re-parse and offline re-score of the 54-task Release v1 `71373cf`, Video Agent V5.2.2 fixes `843800f`, Overview per-dataset trend tabs `2b22085`, domain-scoped KPIs + `coding_agent` demo in the snapshot `6ab537b`). Neither `v5.2.2` nor `v5.3.0` is tagged yet; latest tag `v5.2.1`. |
 | **Directory Topology** | Parallel sibling folders under `AI Agent Lab/`: `Video agent/`, `Agent Eval Studio/`, and `Shared/`, all tracked by the one monorepo. |
 | **Git State Note** | Neither `Video agent/` nor `Agent Eval Studio/` has a nested `.git`; the former `wanjing-agent-local` repo (branch `v4`) is superseded by the monorepo, and all work is committed on `main`. `LDPS_VIDEO_AGENT_DIR` defaults to `../Video agent` when that folder exists, so `.env` no longer has to set it. |
 
@@ -71,8 +71,13 @@
     - Overview (`2b22085`): one trend tab per dataset version, single-run baseline scorecard, Workflow Impact on one dataset only; KPIs `pending_reviews` / `active_dataset_versions` scoped to the selected domain; `/workflow/` stage comparison and `/benchmarks/` default selection per dataset (never 18-task and 54-task runs on the same columns); runs list shows the dataset name.
     - Snapshot `ldps_v52_release.db.gz`: `coding_agent` demo restored (5 tasks, `CODE-V1` 0% → `CODE-V2` 100%, both pinned, 1 verified improvement), Release v1 run pinned; 0 secrets.
   - **Video Agent (`843800f`):** **197 passed**, `0` secret findings: hard-first repair choice, silent b-roll pruning for short targets, speaker/anchor name alignment, voice-only edit scope, no-face lip-sync fallback.
-- **V5.3 (Planned):** Second **real** external Agent integration (real LLM-backed `coding_agent` running full 8-stage pipeline) to prove multi-domain platform generality.
-- **V5.4 (Planned):** Live Docker Compose + PostgreSQL deployment verification & complete open-source showcase package.
+- **V5.3.0 (Agent Eval Studio, on `main`, 2026-12-07 — 201 offline + 22 E2E in Studio; 398 offline across the monorepo with Video Agent's 197):**
+  - Spec `Agent Eval Studio/docs/V5.3_Spec.md`; `PLATFORM_VERSION = "5.3.0"`; scoring / rule / rubric / split / review-policy identifiers and the text-judge prompt (`pdcadd09c`) unchanged.
+  - **E53-1 Closed-loop self-improvement** (`backend/services/improver.py`, `POST /api/improvements/auto-cycle`, `GET /api/improvements/cycles`): reads dev-split failures only (val / hidden never loaded by the improver; val outcomes kept as counts), structured patch (offline `offline-rules-v1` planner or an explicit improver model online, budget-capped), candidate `AUTO-IMP-n` mock versions run on dev + val, promotion gate `dev_after > dev_before` and `val_regressions == 0` (`promoted` / `rejected_regression` / `rejected_no_gain`), real agents get `proposed_patch`; full lineage in `ImprovementRecord.evidence`. Offline demo: `CODE-V1` dev `0% → 20% → 40% → 60%` in 3 promoted iterations; mock `V1` on Release v1 dev `0% → 9.7%` with val `9.1% → 27.3%`, then stops on no further dev gain.
+  - **E53-2 Explicit model selection:** `data/runtime_models.json` (names only), `GET/POST /api/models`, Model Selector on `/playground`, `/workflow`, `/improvements`; optional `model` on execution and new benchmark-level text-judge endpoints.
+  - **E53-3 Text-judge half-batch recovery:** a batch of more than two shots that still returns truncated JSON after its retry is judged in two halves.
+- **V5.4 (Planned):** Second **real** external Agent integration (real LLM-backed `coding_agent` running the full 8-stage pipeline) plus live Docker Compose + PostgreSQL deployment verification.
+- **V6.0 (Planned) — Bounded RSI:** the improver may propose changes to its own planning rules inside a fixed, human-approved envelope (frozen judges and promotion gate, held-out meta-benchmark, budget and iteration caps, human sign-off before any change reaches a real agent).
 
 ## 5. Open Decisions & Next Actions
 
@@ -80,6 +85,6 @@
    - Review the 12 hidden-set reference executions of `Video Agent Workflow Release v1` (the live run is done) so the release dataset can be frozen, and add human reviews until Judge Calibration is conclusive (`n ≥ 30` real reviews).
    - Decide whether to tag `v5.2.2` on `main`.
 2. **Software Engineer (Claude):**
-   - Stand by for the V5.3 Spec.
+   - V5.3 implemented; stand by for the V5.4 Spec.
 3. **Product Architect & Independent QA (Gemini):**
-   - Independently review the v5.2.2 re-score and author the V5.3 Spec.
+   - Independently review V5.3 (closed loop, model selection, half-batch recovery) and author the V5.4 Spec.

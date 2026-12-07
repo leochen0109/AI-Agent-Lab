@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Agent, Card, ErrorBox, Icon, Json, Origin, PageHead, Score, Status, Toast, Verdict, Video } from "@/components/ui";
 import { api, ago, fx, pct, secs, setQuery, useApi, useQuery, usd } from "@/lib/api";
 import { useLang, useT } from "@/lib/i18n";
+import { ModelSelector } from "@/components/ModelSelector";
 
 const EXAMPLES: [string, string][] = [
   ["Beach demo", "Generate a 10-second cinematic video of a person running on a beach at sunset, with a 16:9 aspect ratio."],
@@ -121,6 +122,7 @@ export default function Playground() {
             <label className="flex items-center gap-2 text-[13px] cursor-pointer ml-auto" title={tr("Refine the rule parser with Qwen when a DashScope key is configured")}>
               <input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} />{" "}{tr("Qwen parser")}
             </label>
+            {useLlm && <ModelSelector role="llm_model" compact />}
             <button className="btn btn-primary" disabled={busy || running || !text.trim() || !sel.length} onClick={start}>
               {busy || running ? <Icon k="run" className="spin" /> : "▶"} {running ? tr("Running…") : tr("Run evaluation")}
             </button>

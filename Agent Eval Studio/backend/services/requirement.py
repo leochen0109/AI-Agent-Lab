@@ -527,7 +527,7 @@ def generate_tasks_llm(s: Session, req: Requirement, n: int = 4) -> tuple[list[T
                                  title=describe_intent(parsed)[:180])
                 task.status = "draft"
                 task.input_requirements = {**task.input_requirements, "provenance": {
-                    "from_requirement": req.id, "method": TASKGEN_LLM_VERSION, "model": config.LLM_MODEL}}
+                    "from_requirement": req.id, "method": TASKGEN_LLM_VERSION, "model": config.active_model("llm_model")}}
                 existing.add(task.fingerprint)
                 out.append(task)
             if out:

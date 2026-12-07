@@ -28,7 +28,8 @@ from pathlib import Path
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
-WIDEN = (("annotations", "judge_version"), ("benchmark_runs", "judge_version"))
+WIDEN = (("annotations", "judge_version"), ("benchmark_runs", "judge_version"),
+         ("improvements", "status"))           # v5.3: closed-loop statuses are longer than 12
 WIDTH = 200
 
 

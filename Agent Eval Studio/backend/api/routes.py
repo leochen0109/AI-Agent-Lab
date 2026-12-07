@@ -866,6 +866,59 @@ def imp_list():
         return [i.to_dict() for i in s.scalars(select(ImprovementRecord).order_by(ImprovementRecord.created_at.desc()))]
 
 
+# ------------------------------------------------------------------ spec v5.3 E53-1 closed loop
+@api.post("/improvements/auto-cycle")
+def imp_auto_cycle(body: dict = Body(...)):
+    """Failure-driven improvement on dev failures only, with a promotion gate (dev up, no val regression)."""
+    from ..services import improver
+    rid = body.get("benchmark_run_id")
+    if not rid:
+        raise HTTPException(400, "benchmark_run_id is required")
+    try:
+        max_iters = int(body.get("max_iters", 2))
+        cap = float(body.get("budget_cap_usd", 2.0))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "max_iters must be an integer and budget_cap_usd a number")
+    with session() as s:
+        _404(s.get(BenchmarkRun, rid))
+        try:
+            return improver.run_cycle(s, rid, max_iters=max_iters, improver_model=body.get("improver_model") or None,
+                                      budget_cap_usd=cap)
+        except improver.CycleError as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+
+@api.get("/improvements/cycles")
+def imp_cycles():
+    from ..services import improver
+    with session() as s:
+        return improver.cycles(s)
+
+
+# ------------------------------------------------------------------ spec v5.3 E53-2 explicit model selection
+@api.get("/models")
+def models_get():
+    """Preset model names, the active choice per role and where it comes from (explicit selection or .env default)."""
+    chosen = config.runtime_models()
+    return {"roles": list(config.MODEL_ROLES), "presets": list(config.MODEL_PRESETS),
+            "active": {r: config.active_model(r) for r in config.MODEL_ROLES},
+            "selected": chosen, "defaults": config.default_models(),
+            "source": {r: "selected" if r in chosen else "default" for r in config.MODEL_ROLES},
+            "text_judge_version": text_judge.version()}
+
+
+@api.post("/models")
+def models_set(body: dict = Body(...)):
+    """Set or clear ({"role": null}) explicit choices. Only model names are stored, never a key."""
+    try:
+        config.set_runtime_models(body or {})
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return models_get()
+
+
 @api.post("/improvements/suggest")
 def imp_suggest(body: dict = Body(...)):
     with session() as s:
@@ -974,20 +1027,61 @@ def exe_stage_logs(eid: str, body: dict = Body(...)):
             raise HTTPException(400, str(err))
 
 
+def _judge_model(body: dict) -> str | None:
+    """spec v5.3 E53-2: an explicit model for this request, checked; None keeps the selected text_judge_model."""
+    m = body.get("model") or None
+    if m is not None and not config.valid_model_name(m):
+        raise HTTPException(400, f"{m!r} is not a model name")
+    return m
+
+
+@api.post("/benchmarks/{bid}/text-judge")
+def bench_text_judge(bid: str, body: dict = Body(default={})):
+    """Run the paid text judge on every workflow execution of a finished run, then refresh the run (spec v5.3)."""
+    model = _judge_model(body)
+    with session() as s:
+        run = _404(s.get(BenchmarkRun, bid))
+        if run.status not in ("done", "cancelled", "failed"):
+            raise HTTPException(409, f"the run is still {run.status}")
+        if not text_judge.available():
+            raise HTTPException(409, "the text judge is not available (no DashScope key, or offline mode)")
+        eids = [r.execution_id for r in benchmark.results(s, bid)]
+        exes = [e for e in (s.get(Execution, i) for i in eids) if e and workflow.is_workflow_execution(e)]
+        if not exes:
+            raise HTTPException(409, "this run has no workflow executions to judge")
+        with text_judge.using_model(model):
+            name = text_judge.model()
+            if not body.get("confirm_paid"):
+                raise HTTPException(400, f"this calls the paid text judge ({name}) about {len(exes)} times; pass confirm_paid=true")
+            done, refreshed, skipped = 0, set(), []
+            for e in exes:
+                try:
+                    annotation.evaluate(s, e, use_text_judge=True)
+                    done += 1
+                except ValueError:
+                    continue
+                sync = benchmark.refresh_for_execution(s, e.id)
+                refreshed |= set(sync["refreshed"])
+                skipped += sync["skipped"]
+        return {"run_id": bid, "model": name, "judged": done, "refreshed_runs": sorted(refreshed), "skipped_runs": skipped}
+
+
 @api.post("/executions/{eid}/text-judge")
 def wf_text_judge(eid: str, body: dict = Body(default={})):
+    model = _judge_model(body)
     with session() as s:
         e = _visible_execution(s, eid)
         if not workflow.is_workflow_execution(e):
             raise HTTPException(404, "not a workflow run")
         if not text_judge.available():
             raise HTTPException(409, "the text judge is not available (no DashScope key, or offline mode)")
-        if not body.get("confirm_paid"):
-            raise HTTPException(400, f"this calls the paid text judge ({text_judge.model()}) once; pass confirm_paid=true")
-        try:
-            ann = annotation.evaluate(s, e, use_text_judge=True)
-        except ValueError as err:
-            raise HTTPException(409, str(err))
+        with text_judge.using_model(model):
+            if not body.get("confirm_paid"):
+                raise HTTPException(400, f"this calls the paid text judge ({text_judge.model()}) once; pass confirm_paid=true")
+            try:
+                ann = annotation.evaluate(s, e, use_text_judge=True)
+            except ValueError as err:
+                raise HTTPException(409, str(err))
         sync = benchmark.refresh_for_execution(s, e.id)          # finished benchmarks that scored this run follow it
         return {"annotation_id": ann.id, "verdict": ann.verdict, "score": ann.weighted_score,
                 "refreshed_runs": sync["refreshed"], "skipped_runs": sync["skipped"]}

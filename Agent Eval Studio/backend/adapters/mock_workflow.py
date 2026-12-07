@@ -146,10 +146,15 @@ def _edit(rng: random.Random, f: dict, spec: dict) -> dict:
     return after
 
 
-def run(key: str, label: str, task: dict, cfg: dict, emit) -> ExecutionResult:
+def run(key: str, label: str, task: dict, cfg: dict, emit, disabled: list[str] | tuple = ()) -> ExecutionResult:
+    """disabled: faults an auto-improvement candidate (spec v5.3 E53-1) has patched out. The random draws stay the same
+    (the key is the base version's), so the candidate differs from its base only where the patch says."""
     spec = task["workflow"]
     rng = random.Random(int(sha(f"wf|{key}|{task['fingerprint']}|{cfg.get('config_hash', '')}"), 16))
-    f = FAULTS.get(label, FAULTS["V2"])
+    f = dict(FAULTS.get(label, FAULTS["V2"]))
+    for k in disabled or ():
+        if k in f and k != "states":
+            f[k] = 0.0
     res = ExecutionResult(status="succeeded")
     if spec.get("kind") == "edit":
         snap, sem = _edit(rng, f, spec), None

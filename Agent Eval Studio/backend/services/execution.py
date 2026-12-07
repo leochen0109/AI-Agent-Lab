@@ -90,12 +90,15 @@ def seed_agents(s: Session) -> None:
 
 
 def adapter_for(av: AgentVersion):
+    # spec v5.3 E53-1: an auto-improvement candidate runs as its base mock version with the patched faults switched off
+    imp = (av.profile or {}).get("auto_improve") or {}
+    key, off = imp.get("base_key") or av.key, imp.get("disabled_faults") or []
     if (av.profile or {}).get("domain") == "coding_agent":
         from ..adapters.mock_coding import MockCodingAgent
-        return MockCodingAgent(av.key)
+        return MockCodingAgent(key, off)
     if is_workflow_agent(av):
         return WanjingWorkflowAgent()
-    return wanjing.WanjingAgent() if av.kind == "real" else MockVideoAgent(av.key)
+    return wanjing.WanjingAgent() if av.kind == "real" else MockVideoAgent(key, off)
 
 
 def task_payload(s: Session, task: Task) -> dict:

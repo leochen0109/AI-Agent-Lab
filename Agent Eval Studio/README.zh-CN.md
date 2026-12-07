@@ -6,7 +6,7 @@
 让不同版本的 Agent 去执行，按加权评分标准（Rubric）给每个结果打分，把不确定的结果交给人工审核，
 并在冻结的基准数据集上对比版本，从而回答三个问题：改动是否真的有效、哪里变差了、下一步该修什么。
 
-版本 5.2.0。规格说明：[`docs/V5.2_Spec.md`](docs/V5.2_Spec.md)（V5.2 发布运营：评审校准的混淆计数与隐藏集冻结就绪度、
+版本 5.3.0。规格说明：[`docs/V5.3_Spec.md`](docs/V5.3_Spec.md)（V5.3：第 8 阶段闭环自动改进，只读开发集失败、候选版本在开发集 + 验证集上重跑、开发集提升且验证集无回归才晋升；显式模型选择 `GET/POST /api/models`；文本评审截断 JSON 时对半拆批重评。有界递归自我改进留到 V6.0）、[`docs/V5.2_Spec.md`](docs/V5.2_Spec.md)（V5.2 发布运营：评审校准的混淆计数与隐藏集冻结就绪度、
 单任务故障隔离与 `POST /api/benchmarks/{id}/resume` 继续运行、`GET /api/benchmarks/report?ids=…&format=md|html&lang=en|zh` 导出报告）、[`docs/V5.1_Spec.md`](docs/V5.1_Spec.md)（V5.1 前端打磨：按发布顺序排列并带热力色的阶段对比、
 连贯的演练场流水线、总览重点栏、工作流页面重排、演示聚焦；不改评分、规则、评审或数据表）、[`docs/V5.0_Spec.md`](docs/V5.0_Spec.md)（V5.0 高管演示打磨：演示引导、里程碑趋势与工作流提升栏、
 人工复核同步刷新已完成的基准），基于 [`docs/V4_Spec.md`](docs/V4_Spec.md)（V4 集成发布：WF-LIVE 实时互通、发布级基准数据集、部署可移植性）和
@@ -24,7 +24,7 @@ V5.0 新增内容（全部离线，$0）：
   （镜头干净率、未知引用、修改一致性及差值），并跟随“仅看里程碑 / 全部运行”视图。
 - `POST /api/reviews/{eid}` 现在会刷新所有评过这次执行的已完成基准的 `EvaluationResult` 和 `BenchmarkRun.metrics`
   （与文本评审用的是同一个函数），并返回 `refreshed_runs` / `skipped_runs`。AI 标注从不被修改。
-- `GET /api/meta` 返回 `platform_version: 5.2.0`、`spec: docs/V5.2_Spec.md`；规则、评分标准、计分和划分的版本标识都不变。
+- `GET /api/meta` 返回 `platform_version: 5.3.0`、`spec: docs/V5.3_Spec.md`；规则、评分标准、计分和划分的版本标识都不变。
 
 V4 新增内容（全部离线，$0）：
 - 只要媒体是模拟的，就可以选择 WF-LIVE：可以是全局模拟，也可以在视频 Agent 支持时按项目模拟（契约 I2）。
@@ -187,7 +187,7 @@ data/                    SQLite 数据库与产物（运行时生成，不入库
 
 ```bash
 pip install -r requirements-dev.txt && python -m playwright install chromium
-LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e   # 193 个离线测试：单元与 API 集成
+LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e   # 201 个离线测试：单元与 API 集成
 python -m pytest tests/e2e   # 22 个 Playwright 浏览器测试：页面与主要流程（需先构建 web/）
 ```
 

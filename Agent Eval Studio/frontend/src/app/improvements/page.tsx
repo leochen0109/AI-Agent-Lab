@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Card, Empty, ErrorBox, Field, Loading, PageHead, Status, Toast } from "@/components/ui";
 import { api, ago, fx, pct, short, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { ModelSelector } from "@/components/ModelSelector";
 
 const FLOW = ["proposed", "accepted", "implemented", "verified"];
 
@@ -23,6 +24,7 @@ export default function Improvements() {
     <div className="fade-in">
       <PageHead title={tr("Improvement Tracker")} sub={tr("Benchmark failures → proposals → accepted changes → verified on the next version, with regressions surfaced.")}
         right={<button className="btn btn-primary" onClick={() => setAdding(!adding)}>{tr("＋ Manual record")}</button>} />
+      <AutoCycle runs={runs.data || []} onDone={() => reload()} />
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-3">
         {counts.map(([s, n]) => (
           <div key={s} className="card p-3"><div className="text-[12px] muted capitalize">{tr(s)}</div><div className="text-[22px] font-semibold num">{n}</div></div>
@@ -164,5 +166,104 @@ function NewRecord({ runs, onDone }: { runs: any[]; onDone: () => void }) {
       <ErrorBox error={err} />
       <button className="btn btn-primary mt-3" disabled={!title.trim()} onClick={save}>{tr("Save")}</button>
     </Card>
+  );
+}
+
+
+/* spec v5.3 E53-1: Stage 8 as a closed loop. The improver reads dev-split failures only; each candidate runs dev + val
+   and is promoted only when dev success rises with no val regression. Mock agents only for the loop itself; a real
+   agent gets a proposed patch. */
+const CYCLE_TONE: Record<string, [string, string]> = {
+  promoted: ["var(--good)", "var(--good-soft)"], rejected_regression: ["var(--bad)", "var(--bad-soft)"],
+  rejected_no_gain: ["var(--warn)", "var(--warn-soft)"], proposed_patch: ["var(--accent)", "var(--accent-soft)"],
+  baseline: ["var(--ink-2)", "var(--panel-2)"],
+};
+
+function AutoCycle({ runs, onDone }: { runs: any[]; onDone: () => void }) {
+  const tr = useT();
+  const cycles = useApi<any[]>("/improvements/cycles");
+  // runs with stage metrics (workflow or coding); auto-improvement candidates are results, not baselines
+  const pool = runs.filter((r) => r.status === "done" && r.metrics?.workflow && !/^AUTO-IMP-/.test(r.label || ""));
+  const [rid, setRid] = useState("");
+  const [iters, setIters] = useState(2);
+  const [model, setModel] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<Error>();
+  const [last, setLast] = useState<any>();
+  const chosen = rid || pool[0]?.id || "";
+  async function go() {
+    setErr(undefined); setBusy(true);
+    try {
+      const out = await api("/improvements/auto-cycle", { body: { benchmark_run_id: chosen, max_iters: iters, improver_model: model, budget_cap_usd: 2.0 } });
+      setLast(out); cycles.reload(); onDone();
+    } catch (e: any) { setErr(e); } finally { setBusy(false); }
+  }
+  const shown = last || cycles.data?.[0];
+  return (
+    <Card className="mb-3" attrs={{ "data-testid": "auto-cycle-card" }} title={tr("Closed-Loop Auto-Improve")}
+      sub={tr("Dev-split failures only → structured patch → candidate run on dev + val → promoted only if dev rises and no val task regresses.")}>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label={tr("Baseline run")}>
+          <select className="select w-[320px]" value={chosen} onChange={(e) => setRid(e.target.value)} data-testid="auto-cycle-run">
+            {pool.map((r) => <option key={r.id} value={r.id}>{r.label} · {r.dataset || r.name} · {pct(r.metrics?.success_rate, 0)}</option>)}
+          </select>
+        </Field>
+        <Field label={tr("Max iterations")}>
+          <select className="select w-[90px]" value={iters} onChange={(e) => setIters(Number(e.target.value))} data-testid="auto-cycle-iters">
+            {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </Field>
+        <Field label={tr("Improver model")}><ModelSelector role="improver_model" compact onChange={setModel} /></Field>
+        <button className="btn btn-primary" disabled={busy || !chosen} onClick={go} data-testid="auto-cycle-run-btn">
+          {busy ? tr("Running…") : `▶ ${tr("Run closed-loop self-improvement")}`}</button>
+      </div>
+      <div className="text-[11.5px] faint mt-2">{tr("Offline mock agents improve for $0 with deterministic rules; the improver model is called only online, within the budget cap. Hidden and val prompts are never shown to the improver.")}</div>
+      <ErrorBox error={err} />
+      {shown && <CycleTimeline c={shown} />}
+      {(cycles.data?.length ?? 0) > 1 && (
+        <div className="text-[12px] faint mt-2">{tr("{n} earlier cycle(s) are kept with their records below.", { n: cycles.data!.length - (last ? 0 : 1) })}</div>
+      )}
+    </Card>
+  );
+}
+
+function CycleTimeline({ c }: { c: any }) {
+  const tr = useT();
+  const its: any[] = c.iterations || [];
+  const delta = (a?: number | null, b?: number | null) => (a == null || b == null ? "" : `${b - a >= 0 ? "+" : ""}${Math.round((b - a) * 100)}%`);
+  return (
+    <div className="mt-3" data-testid="cycle-timeline">
+      <div className="flex flex-wrap items-stretch gap-1.5">
+        {its.map((it, i) => {
+          const [fg, bg] = CYCLE_TONE[it.status] || CYCLE_TONE.baseline;
+          const prev = i > 0 ? its.slice(0, i).reverse().find((x) => x.status === "baseline" || x.status === "promoted") : null;
+          return (
+            <React.Fragment key={i}>
+              {i > 0 && <span className="self-center faint">→</span>}
+              <div className="rounded-lg px-3 py-2 min-w-[150px]" style={{ border: "1px solid var(--line)" }} data-testid="cycle-iter" data-status={it.status}>
+                <div className="flex items-center gap-1.5 text-[11.5px]"><span className="faint num">{tr("Iter {n}", { n: it.iteration })}</span>
+                  <span className="pill text-[10.5px]" style={{ color: fg, background: bg }}>{tr(it.status)}</span></div>
+                <div className="text-[13px] font-medium mt-0.5">{it.run_id ? <Link className="hover:underline" href={`/benchmarks/?id=${it.run_id}`}>{it.label}</Link> : (it.label || "–")}</div>
+                <div className="text-[12px] num mt-0.5">dev {pct(it.dev, 0)} {prev && <span style={{ color: (it.dev ?? 0) > (prev.dev ?? 0) ? "var(--good)" : "var(--ink-3)" }}>{delta(prev.dev, it.dev)}</span>}
+                  <span className="faint"> · val {pct(it.val, 0)}</span>
+                  {it.outcome?.val_regressions > 0 && <span style={{ color: "var(--bad)" }}> · {tr("{n} val regression(s)", { n: it.outcome.val_regressions })}</span>}</div>
+              </div>
+            </React.Fragment>
+          );
+        })}
+      </div>
+      {its.filter((x) => x.patch).map((it) => (
+        <div key={it.improvement_id} className="mt-2 rounded-lg p-2.5 text-[12px]" style={{ background: "var(--panel-2)" }} data-testid="cycle-patch">
+          <div className="flex flex-wrap items-center gap-2"><span className="faint num">{tr("Iter {n}", { n: it.iteration })}</span>
+            <span className="tag mono">{it.patch.patch_type}</span><span className="tag mono">{it.patch.target_stage}/{it.patch.rule_code}</span>
+            <span className="faint">{tr("model")}: <span className="mono">{it.patch.model_used}</span></span></div>
+          <pre className="mono text-[11.5px] mt-1.5 whitespace-pre-wrap">{it.patch.changes.map((ch: any) =>
+            `- ${ch.fault}: ${ch.from}\n+ ${ch.fault}: ${ch.to}   # ${ch.rule}`).join("\n")}</pre>
+          <div className="mt-1 muted">{it.patch.rationale}</div>
+        </div>
+      ))}
+      {c.stop_reason && <div className="text-[12px] mt-2"><span className="faint">{tr("Stopped")}:</span> {c.stop_reason}
+        {c.spent_usd != null && <span className="faint"> · {tr("spent")} ${Number(c.spent_usd).toFixed(2)}</span>}</div>}
+    </div>
   );
 }

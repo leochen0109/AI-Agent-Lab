@@ -7,7 +7,10 @@ requirements into structured, versioned evaluation tasks, run them through agent
 result against a weighted rubric, route uncertain cases to human review, and compare versions on a frozen
 benchmark so you know whether a change actually helped, what broke, and what to fix next.
 
-Version **5.2.0**. Specifications: [`docs/V5.2_Spec.md`](docs/V5.2_Spec.md) (V5.2 release operations: judge
+Version **5.3.0**. Specifications: [`docs/V5.3_Spec.md`](docs/V5.3_Spec.md) (V5.3: Stage 8 closed-loop auto-improvement that
+reads dev failures only and promotes a candidate only when dev rises with no val regression; explicit model selection
+(`GET/POST /api/models`); half-batch recovery of truncated text-judge JSON; bounded RSI reserved for V6.0),
+[`docs/V5.2_Spec.md`](docs/V5.2_Spec.md) (V5.2 release operations: judge
 calibration confusion counts and hidden-set freeze readiness, per-task fault isolation and `POST /api/benchmarks/{id}/resume`,
 `GET /api/benchmarks/report?ids=…&format=md|html&lang=en|zh` report export), [`docs/V5.1_Spec.md`](docs/V5.1_Spec.md) (V5.1 frontend polish: heat-tinted
 stage matrices in release order, connected Playground pipeline, Overview hero strip, Workflow page reorder, demo spotlight;
@@ -31,7 +34,7 @@ What V5.0 adds (all offline, $0):
 - `POST /api/reviews/{eid}` now refreshes `EvaluationResult` and `BenchmarkRun.metrics` of every finished benchmark that
   scored the execution (the same helper as the text judge) and returns `refreshed_runs` / `skipped_runs`. AI annotations
   are never modified.
-- `GET /api/meta` reports `platform_version: 5.2.0` and `spec: docs/V5.2_Spec.md`; rule, rubric, scoring and split
+- `GET /api/meta` reports `platform_version: 5.3.0` and `spec: docs/V5.3_Spec.md`; rule, rubric, scoring and split
   identifiers are unchanged.
 
 What V4 added (all offline, $0):
@@ -220,7 +223,7 @@ data/                    SQLite DB and artifacts (created at runtime, git-ignore
 
 ```bash
 pip install -r requirements-dev.txt && python -m playwright install chromium
-LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e   # 193 offline tests: unit and API integration
+LDPS_OFFLINE=1 LDPS_FAST=1 python -m pytest --ignore=tests/e2e   # 201 offline tests: unit and API integration
 python -m pytest tests/e2e   # 22 Playwright browser tests of the pages and main flows (build web/ first)
 ```
 

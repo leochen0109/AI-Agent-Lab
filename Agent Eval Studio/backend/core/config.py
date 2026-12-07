@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -82,5 +83,61 @@ REAL_COST_PER_S_USD = float(os.getenv("LDPS_REAL_COST_PER_S_USD", "0.17"))
 VIDEO_AGENT_DIR = _video_agent_dir()
 # The text judge should not be the model the agent itself uses (qwen3.7-plus in V4). Proposed, not confirmed.
 TEXT_JUDGE_MODEL = os.getenv("LDPS_TEXT_JUDGE_MODEL", "qwen-max")
+IMPROVER_MODEL = os.getenv("LDPS_IMPROVER_MODEL", "qwen3.7-plus")
+
+# spec v5.3 E53-2: explicit model selection. A choice made in the UI is kept in data/runtime_models.json (model names
+# only, never a key) and wins over the .env default; nothing ever switches a model on its own.
+MODEL_ROLES = ("llm_model", "text_judge_model", "vlm_model", "improver_model")
+MODEL_PRESETS = ("qwen3.7-plus", "qwen-max", "qwen3.6-plus", "qwen-plus")
+_MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$")
+
+
+def runtime_models_file() -> Path:
+    return DATA_DIR / "runtime_models.json"
+
+
+def default_models() -> dict:
+    return {"llm_model": LLM_MODEL, "text_judge_model": TEXT_JUDGE_MODEL, "vlm_model": VLM_MODEL,
+            "improver_model": IMPROVER_MODEL}
+
+
+def runtime_models() -> dict:
+    """The explicit selections (only the roles someone chose), read fresh each time so every process agrees."""
+    f = runtime_models_file()
+    try:
+        data = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if k in MODEL_ROLES and isinstance(v, str) and _MODEL_NAME.match(v)}
+
+
+def active_model(role: str) -> str:
+    return runtime_models().get(role) or default_models()[role]
+
+
+def valid_model_name(name) -> bool:
+    """A model name, not a secret: the shape of a key (sk-…) is refused so one is never written to disk."""
+    return isinstance(name, str) and bool(_MODEL_NAME.match(name)) and not name.lower().startswith("sk-")
+
+
+def set_runtime_models(changes: dict) -> dict:
+    """Set (a name) or clear (None / "") the chosen model of some roles. Raises ValueError on an unknown role or a
+    bad name; the file holds model names and nothing else."""
+    cur = runtime_models()
+    for role, name in (changes or {}).items():
+        if role not in MODEL_ROLES:
+            raise ValueError(f"unknown model role {role!r}; expected one of {', '.join(MODEL_ROLES)}")
+        if name in (None, ""):
+            cur.pop(role, None)
+        elif not valid_model_name(name):
+            raise ValueError(f"{role}: {name!r} is not a model name")
+        else:
+            cur[role] = name
+    f = runtime_models_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    tmp.replace(f)
+    return cur
 SPOT_REVIEW_SIZE = int(os.getenv("LDPS_SPOT_REVIEW_SIZE", "30"))
 SPOT_REVIEW_TARGET = int(os.getenv("LDPS_SPOT_REVIEW_TARGET", "26"))

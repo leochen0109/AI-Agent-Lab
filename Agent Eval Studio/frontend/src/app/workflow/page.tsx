@@ -7,6 +7,7 @@ import { Card, Empty, ErrorBox, HeatCell, Icon, KV, Loading, PageHead } from "@/
 import { ShotReviewButtons, ShotText, STAGE_LABEL, STAGE_ORDER } from "@/components/Workflow";
 import { API, api, pct, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { ModelSelector } from "@/components/ModelSelector";
 
 export default function WorkflowPage() {
   const tr = useT();
@@ -72,7 +73,8 @@ export default function WorkflowPage() {
                 ? <span className="pill" style={{ color: "var(--good)", background: "var(--good-soft)" }} title={tr("Each WF-LIVE project is created with media_mode=mock; the agent's global setting stays real and is never changed. The run stops if the project does not report mock.")}>
                     {tr("project-level mock (global: {g})", { g: s.live.media_mode })}</span>
                 : s.live.media_scope === "global" ? tr("global mock") : <span className="faint">–</span>}</span>],
-              ["Text judge", `${s.text_judge.model} · ${s.text_judge.available ? tr("key found") : tr("no key / offline")}`],
+              ["Text judge", <span key="tj" className="inline-flex flex-wrap items-center gap-2"><ModelSelector role="text_judge_model" compact onChange={() => st.reload()} />
+                <span className="faint text-[12px]">{s.text_judge.available ? tr("key found") : tr("no key / offline")}</span></span>],
               ["Judge version", <span key="v" className="mono text-[12px]">{s.text_judge.version}</span>]]} />
           </Card>
         </div>

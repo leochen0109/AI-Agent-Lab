@@ -99,7 +99,7 @@ PICTURE_CHECK = ("The frames show normal, intelligible video: not blank, not ran
 
 
 def vlm_version() -> str:
-    return f"vlm:{config.VLM_MODEL}:p{sha(VLM_PROMPT + PICTURE_CHECK)[:8]}:f{sha(json.dumps(SAMPLING, sort_keys=True))[:6]}"
+    return f"vlm:{config.active_model('vlm_model')}:p{sha(VLM_PROMPT + PICTURE_CHECK)[:8]}:f{sha(json.dumps(SAMPLING, sort_keys=True))[:6]}"
 
 
 ADVISORY = "~advisory"     # spec v3 §2.3: the VLM reads rendered frames, so its scores are evidence, never the score

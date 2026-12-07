@@ -27,16 +27,18 @@ class MockCodingAgent(AgentAdapter):
     mode = "mock"
     domain_id = "coding_agent"
 
-    def __init__(self, key: str):
+    def __init__(self, key: str, disabled: list[str] | tuple = ()):
         self.key = key
         self.p = PROFILES[key]
+        self.disabled = set(disabled or ())                # spec v5.3 E53-1: faults patched out of a candidate
 
     def run(self, task: dict, config: dict, workdir: Path, emit) -> ExecutionResult:
         spec = task.get("coding") or {}
         exp = spec.get("expect") or {}
         rng = random.Random(int(sha(f"code|{self.key}|{task['fingerprint']}|{config.get('config_hash', '')}"), 16))
-        on = {f for f in FAULTS if rng.random() < self.p["faults"].get(f, 0.0)}
-        if self.p["faults"] and not on:
+        on = {f for f in FAULTS if rng.random() < self.p["faults"].get(f, 0.0)} - self.disabled
+        # V1 always shows at least one fault; a patched candidate does not get a replacement for the faults it fixed
+        if self.p["faults"] and not on and not self.disabled:
             on.add(FAULTS[int(sha(task["fingerprint"]), 16) % len(FAULTS)])
         touch, forbidden = list(exp.get("files_to_touch") or []), list(exp.get("forbidden_files") or [])
         constraints = list(exp.get("constraints") or [])
