@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: Omni models as llm_model / vl_model
+- `llm.chat` streams any model whose name contains "omni" (DashScope rejects non-streaming calls for them): no
+  `response_format` or `enable_thinking`, JSON mode becomes a system-prompt instruction, chunks and usage are folded
+  into the usual reply shape. `stream_options` is dropped on a rejection, on the same model.
+- Strict mode is unchanged: the selected Omni model is the only one called unless `allow_model_fallback` is on.
+- `qwen3.5-omni-plus` and `qwen3.8-omni-flash` are selectable under LLM and VL (tag Omni). `qwen4-max` stays the SOTA default.
+
 ## Unreleased: bug-ledger fixes
 - BUG-04: the ask-first gate now looks at the project's stored brief as well as the current turn, and the model is
   shown the brief. A first turn that is only an instruction ("生成", "make it, 20s") on a project that has a subject

@@ -107,6 +107,68 @@ def _create(client, kwargs: dict):
         return client.chat.completions.create(**kw)
 
 
+def is_omni(model: str | None) -> bool:
+    """DashScope Qwen-Omni models (qwen3.5-omni-plus, qwen3.8-omni-flash, ...) only answer streaming requests."""
+    return "omni" in (model or "").lower()
+
+
+def _json_reminder(messages: list[dict]) -> list[dict]:
+    """Omni calls carry no response_format, so JSON mode becomes an instruction in the system prompt."""
+    note = "只输出一个合法的 JSON 对象，不要输出 markdown 代码块或任何其他文字。(Reply with a single valid JSON object only.)"
+    msgs = [dict(m) for m in messages]
+    if msgs and msgs[0].get("role") == "system" and isinstance(msgs[0].get("content"), str):
+        msgs[0]["content"] = f"{msgs[0]['content']}\n\n{note}"
+    else:
+        msgs.insert(0, {"role": "system", "content": note})
+    return msgs
+
+
+def _collect_stream(stream) -> tuple[str, list[dict], dict]:
+    """Fold streamed chunks into the same (text, tool_calls, usage) a non-streaming reply gives."""
+    parts: list[str] = []
+    calls: dict[int, dict] = {}
+    usage: dict = {}
+    for chunk in stream:
+        u = getattr(chunk, "usage", None)
+        if u:
+            usage = {"prompt_tokens": getattr(u, "prompt_tokens", 0) or 0,
+                     "completion_tokens": getattr(u, "completion_tokens", 0) or 0}
+        for ch in (getattr(chunk, "choices", None) or []):       # the usage-only chunk has no choices
+            delta = getattr(ch, "delta", None)
+            if delta is None:
+                continue
+            if getattr(delta, "content", None):
+                parts.append(delta.content)
+            for tc in (getattr(delta, "tool_calls", None) or []):
+                slot = calls.setdefault(getattr(tc, "index", 0) or 0, {"id": "", "name": "", "arguments": ""})
+                if getattr(tc, "id", None):
+                    slot["id"] = tc.id
+                fn = getattr(tc, "function", None)
+                if fn is not None:
+                    slot["name"] += getattr(fn, "name", None) or ""
+                    slot["arguments"] += getattr(fn, "arguments", None) or ""
+    out = [{**c, "arguments": c["arguments"] or "{}"} for _, c in sorted(calls.items())]
+    return "".join(parts), out, usage
+
+
+def _run(client, kwargs: dict) -> tuple[str, list[dict], dict]:
+    """One completion on the exact model in kwargs, streaming or not, normalised to (text, tool_calls, usage)."""
+    if kwargs.get("stream"):
+        try:
+            stream = _create(client, kwargs)
+        except Exception as e:  # noqa: BLE001
+            if "stream_options" not in kwargs or "stream_options" not in str(e).lower():
+                raise
+            stream = _create(client, {k: v for k, v in kwargs.items() if k != "stream_options"})   # same model
+        return _collect_stream(stream)
+    r = _create(client, kwargs)
+    msg = r.choices[0].message
+    calls = [{"id": tc.id, "name": tc.function.name, "arguments": tc.function.arguments or "{}"}
+             for tc in (msg.tool_calls or [])]
+    u = getattr(r, "usage", None)
+    return msg.content or "", calls, ({"prompt_tokens": u.prompt_tokens, "completion_tokens": u.completion_tokens} if u else {})
+
+
 def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool = False,
          temperature: float = 0.7, model: str | None = None, vision: bool = False) -> dict:
     """Returns {"content": str, "tool_calls": [{"id","name","arguments"}]}"""
@@ -121,16 +183,22 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
     client = _client()
     last: Exception | None = None
     for m in chain:
-        kwargs: dict[str, Any] = {"model": m, "messages": messages, "temperature": temperature}
+        omni = is_omni(m)
+        kwargs: dict[str, Any] = {"model": m, "messages": _json_reminder(messages) if (omni and json_mode) else messages,
+                                  "temperature": temperature}
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
-        if json_mode:
-            kwargs["response_format"] = {"type": "json_object"}
-        if m.startswith("qwen3") and not vision:
-            kwargs["extra_body"] = {"enable_thinking": False}
+        if omni:           # stream only; no response_format / enable_thinking (JSON is asked for in the prompt)
+            kwargs["stream"] = True
+            kwargs["stream_options"] = {"include_usage": True}
+        else:
+            if json_mode:
+                kwargs["response_format"] = {"type": "json_object"}
+            if m.startswith("qwen3") and not vision:
+                kwargs["extra_body"] = {"enable_thinking": False}
         try:
-            r = _create(client, kwargs)
+            text, calls, usage = _run(client, kwargs)
         except Exception as e:  # noqa: BLE001
             last = e
             if _is_model_error(e):
@@ -140,7 +208,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
                 kwargs.pop("extra_body", None)
                 kwargs.pop("response_format", None)
                 try:
-                    r = _create(client, kwargs)
+                    text, calls, usage = _run(client, kwargs)
                 except Exception as e2:  # noqa: BLE001
                     last = e2
                     if _is_model_error(e2):
@@ -148,13 +216,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
                     raise LLMError(f"大模型调用失败（{m}）：{e2}") from e2
             else:
                 raise LLMError(f"大模型调用失败（{m}）：{e}") from e
-        msg = r.choices[0].message
-        calls = []
-        for tc in (msg.tool_calls or []):
-            calls.append({"id": tc.id, "name": tc.function.name, "arguments": tc.function.arguments or "{}"})
-        u = getattr(r, "usage", None)
-        usage = {"prompt_tokens": u.prompt_tokens, "completion_tokens": u.completion_tokens} if u else {}
-        return _note_usage({"content": msg.content or "", "tool_calls": calls, "model": m, "usage": usage})
+        return _note_usage({"content": text, "tool_calls": calls, "model": m, "usage": usage})
     if strict:
         raise LLMError(f"所选模型 {chain[0] if chain else '（未设置）'} 不可用（未开启自动回退）：{last}")
     raise LLMError(f"所有候选模型都不可用：{chain}，最后错误：{last}")

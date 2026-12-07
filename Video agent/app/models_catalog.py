@@ -33,13 +33,17 @@ DOMAIN_LABELS = {"llm": "LLM", "vl": "视觉", "image": "图像", "video": "视�
                  "asr": "ASR", "music": "配乐", "omni": "Omni"}
 
 EXPERIMENTAL_NOTE = "实验 / i2i 未验证"
+# Omni models can run as LLM / VL: llm.chat streams them and puts JSON instructions in the prompt
+_OMNI_META = {"tag": "Omni", "note": "Omni 模型：流式调用、不带 response_format / enable_thinking；可用于基准对比，未列为推荐默认"}
 # domain -> [(model id, {optional note / experimental tag})]
 _VERIFIED: dict[str, list[tuple[str, dict]]] = {
     "llm": [(m, {}) for m in ("qwen4-max", "qwen3.8-max", "qwen3.7-max", "qwen3.8-flash", "qwen3.7-plus", "qwen3.6-plus",
                               "deepseek-v4-pro", "kimi-k3.1-pro")]
             + [("qwen3.8-2.4t-a95b", {"note": "只支持思考模式，调用时自动开启 enable_thinking"}),
-               ("glm-5.4", {"note": "只支持思考模式，调用时自动开启 enable_thinking"})],
-    "vl": [(m, {}) for m in ("qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-plus")],
+               ("glm-5.4", {"note": "只支持思考模式，调用时自动开启 enable_thinking"})]
+           + [(m, dict(_OMNI_META)) for m in ("qwen3.5-omni-plus", "qwen3.8-omni-flash")],
+    "vl": [(m, {}) for m in ("qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-plus")]
+          + [(m, dict(_OMNI_META)) for m in ("qwen3.5-omni-plus", "qwen3.8-omni-flash")],
     "image": [("wan2.7-image-pro", {"note": "文生图 + 多参考图图生图均已验证"}),
               ("qwen-image-3.0-pro", {"experimental": True, "tag": EXPERIMENTAL_NOTE,
                                       "note": "文生图可用；多参考图 i2i 协议未验证，主体一致性可能不如 wan2.7-image-pro"}),

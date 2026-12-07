@@ -39,8 +39,9 @@ def test_catalogue_lists_the_verified_models_and_tags_the_experimental_ones():
     d = models_catalog.domains()
     ids = {dom: [m["id"] for m in v["models"]] for dom, v in d.items()}
     assert ids["llm"] == ["qwen4-max", "qwen3.8-max", "qwen3.7-max", "qwen3.8-flash", "qwen3.7-plus", "qwen3.6-plus",
-                          "deepseek-v4-pro", "kimi-k3.1-pro", "qwen3.8-2.4t-a95b", "glm-5.4"]
-    assert ids["vl"] == ["qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-plus"]
+                          "deepseek-v4-pro", "kimi-k3.1-pro", "qwen3.8-2.4t-a95b", "glm-5.4",
+                          "qwen3.5-omni-plus", "qwen3.8-omni-flash"]
+    assert ids["vl"] == ["qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-plus", "qwen3.5-omni-plus", "qwen3.8-omni-flash"]
     assert ids["image"] == ["wan2.7-image-pro", "qwen-image-3.0-pro", "qwen-image-3.0", "z-image-turbo"]
     assert ids["video"] == ["wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v", "wan2.7-t2v", "wan2.7-r2v"]
     assert ids["tts"] == ["qwen3-tts-flash"] and ids["lipsync"] == ["videoretalk"]

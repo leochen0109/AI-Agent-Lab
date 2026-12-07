@@ -1043,7 +1043,7 @@ async function renderSettings() {
     if (!b) return;
     if (v === slot[k].default) { b.className = 'sbadge sota'; b.textContent = 'SOTA'; b.title = ''; }
     else if (m && m.experimental) { b.className = 'sbadge exp'; b.textContent = m.tag || '实验'; b.title = m.note || ''; }
-    else if (m) { b.className = 'sbadge'; b.textContent = ''; b.title = m.note || ''; }
+    else if (m) { b.className = 'sbadge'; b.textContent = m.tag || ''; b.title = m.note || ''; }
     else { b.className = 'sbadge exp'; b.textContent = '自定义'; b.title = '不在核验列表中'; }
   };
   $$('[data-mpick]').forEach(sel => {
