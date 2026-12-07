@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from typing import Any
 
 from .. import llm, trace, validate
 from ..providers.dashscope import VOICES
@@ -40,7 +41,7 @@ def _ask(stage: str, project: dict, system: str, user: str, temperature: float, 
     error, data, issues = "", None, []
     try:
         with llm.usage_scope(project.get("id")):
-            data = llm.chat_json(system, user, temperature=temperature, meta=meta)
+            data = _normalize_stage_dict(stage, llm.chat_json(system, user, temperature=temperature, meta=meta))
         if check:
             try:
                 issues = check(data)
@@ -54,6 +55,21 @@ def _ask(stage: str, project: dict, system: str, user: str, temperature: float, 
         trace.record(project.get("id"), stage, prompt_version=trace.prompt_version(system),
                      model=meta[-1]["model"] if meta else "", temperature=temperature, system=system, input=user,
                      replies=meta, output=data, validation=issues, error=error, **extra)
+
+
+# a model sometimes answers with the bare list instead of the wrapping object
+_LIST_KEYS = {"anchors": "anchors", "storyboard": "shots", "script": "scenes",
+              "prompts": "prompts", "storyboard_review": "shots"}   # the keys those stages read
+
+
+def _normalize_stage_dict(stage: str, data: Any) -> dict:
+    """Make sure a stage output is a dict: a top-level JSON list is wrapped under the stage's key
+    (anchors -> {"anchors": [...]}, storyboard -> {"shots": [...]}, script -> {"scenes": [...]}, else "items")."""
+    if isinstance(data, dict):
+        return data
+    if isinstance(data, list):
+        return {_LIST_KEYS.get(stage, "items"): data}
+    return {"raw": data}
 
 
 def _hard_count(issues: list[dict]) -> int:
@@ -78,6 +94,7 @@ def _checked(stage: str, project: dict, system: str, user: str, temperature: flo
                 data, issues = data2, issues2
         except llm.LLMError as e:  # keep the first answer and report its problems
             print(f"[{stage}] repair call failed: {e}")
+    data = _normalize_stage_dict(stage, data)
     data["_issues"] = issues
     return data
 
