@@ -6,7 +6,8 @@
 
 本地复刻阿里云「万镜一刻（WonderClip）」的 Agent 模式，基于阿里云百炼 Qwen + Wan 2.7 + Qwen3-TTS
 
-[![CI](https://github.com/leochen0109/wanjing-agent-local/actions/workflows/ci.yml/badge.svg)](https://github.com/leochen0109/wanjing-agent-local/actions/workflows/ci.yml)
+[![Repo](https://img.shields.io/badge/GitHub-AI--Agent--Lab-181717?logo=github)](https://github.com/leochen0109/AI-Agent-Lab)
+![Version](https://img.shields.io/badge/version-5.2.2-7c5cff)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -57,8 +58,8 @@
 ### macOS / Linux
 
 ```bash
-git clone https://github.com/leochen0109/wanjing-agent-local.git
-cd wanjing-agent-local
+git clone https://github.com/leochen0109/AI-Agent-Lab.git
+cd "AI-Agent-Lab/Video agent"
 ./start.sh          # 正式模式
 ./demo.sh           # 演示模式
 ```
@@ -89,6 +90,19 @@ python run.py [--port 8765] [--demo] [--no-browser]
      ├─ 质检(可选)   → 视觉模型比对锚点，不合格自动重画
      └─ 剪辑师       → 混音 + 字幕 + 配乐 → MP4 / SRT
 ```
+
+## 🔍 工作流质量（V4 → V5.2.2）
+
+本项目只对「从需求到工具调用」的工作流质量负责，视频模型随机生成的好坏不计入评分。当前版本的工作流保障：
+
+- **阶段追踪（W1）**：剧本、主体、分镜、复核、提示词每一阶段的模型、提示词版本、输入、原始输出、校验结果和修复都记录在 `data/projects/<id>/traces/`（已脱敏），也可通过 `GET /api/projects/{pid}/traces` 读取。
+- **确定性校验 + 一次修复（W2、W3、W9）**：`app/validate.py` 检查剧本、主体、分镜和提示词（未知引用、镜头过挤、台词超时、首帧与起止状态矛盾、无脸特写写口型等）。不合格先退回同一个 Agent 修一次，仍有硬性问题就在付费步骤前停下请用户确认。
+- **自动修复**：时长、枚举值、总时长（只压缩画面余量，不动台词所需时长；仍超标时删去无台词空镜）、说话人与出镜角色、主体名称与剧本说话人对齐，都由确定性规则先修，记录在 `auto_fixes`。
+- **起止状态与状态变体（W4、W5、V5-1）**：每个镜头有 `start_state` / `end_state`，有状态变化的镜头规划尾帧；角色换装、淋湿、昼夜、风暴与平静等前后不同的状态会做成 `基础名(状态)` 变体锚点，镜头按首帧状态选用。
+- **修改一致性（W6、V5-3）**：改台词、外观、音色、画幅、画风时，只把受影响的提示词、首帧、尾帧、配音、视频和成片标记为过期；只改音色不会重画画面。
+- **工具调用校验（W7、W8、V5-4）**：工具参数按 schema 校验，付费视频请求前核对模型能力与输入；每镜默认只生成一次视频；手部或物件特写的台词按画外音处理，不做口型驱动。
+- **边界请求（V5.2）**：缺少主题的请求先问 2-3 个问题再开工；6 秒以内的短片 1-2 个镜头，长片按目标规划；画幅矛盾时说明选择或询问；英文需求正常处理。
+- **与 Agent Eval Studio 对接（契约 I1-I5）**：阶段追踪接口（I1）、项目级模拟媒体（I2）、每个项目的大模型调用量 `llm_usage`（I3）、修改前后快照（I4）、仅模拟模式下的预置项目（I5，`seed_project`）。详见 [`../Shared/INTEGRATION_CONTRACT.md`](../Shared/INTEGRATION_CONTRACT.md)。
 
 ## 🧩 对照万镜一刻 Agent 模式
 
@@ -131,6 +145,10 @@ start.sh / demo.sh           macOS / Linux
 app/
   main.py                    FastAPI 接口
   settings.py  store.py      设置与项目存储（纯 JSON）
+  validate.py                确定性校验与自动修复（剧本 / 主体 / 分镜 / 提示词）
+  consistency.py             修改后的过期标记
+  trace.py                   阶段追踪（W1）
+  version.py                 /api/meta 版本指纹
   llm.py                     OpenAI 兼容 LLM 客户端（模型回退、JSON 修复、视觉）
   pipeline.py                生产流水线：设定图 / 首帧 / 配音 / 视频 / 合成
   media.py                   ffmpeg：动态分镜、字幕、混音、拼接
@@ -139,13 +157,17 @@ app/
   agents/crew.py             专家 Agent 提示词
   agents/skills.py           技能与画风
   providers/dashscope.py     百炼：Wan 图像/视频、HappyHorse、Qwen3-TTS、临时上传
+  tools/eval_workflow.py     工作流评测（真实大模型 + 模拟画面，输出 reports/V4/eval_<label>.json）
+  tools/scan_secrets.py      密钥扫描
 web/                         前端（原生 JS，无构建）
+eval/                        固定评测用例：10 个需求 + 8 段修改对话
 tests/                       离线测试（pytest）
-docs/                        架构、API、扩展文档
+reports/                     各版本执行报告与评测结果
+docs/                        架构、API、扩展文档，各版本规格
 data/                        运行后生成：设置、项目、资产库（已 gitignore）
 ```
 
-## 🧰 V2 工具（规格第 3 版）
+## 🧰 运维与评审工具
 
 | 命令 / 位置 | 用途 |
 | :--- | :--- |
@@ -163,10 +185,11 @@ data/                        运行后生成：设置、项目、资产库（已
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q              # 全部离线：演示大脑 + 模拟画面 + 伪造的 DashScope 请求
+pytest -q                          # 197 个离线测试：演示大脑 + 模拟画面 + 伪造的 DashScope 请求
+python -m app.tools.scan_secrets   # 推送前必须是 0 finding(s)
 ```
 
-CI 在 Windows 与 Ubuntu、Python 3.10 / 3.12 上运行。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+本目录的 `.github/workflows/ci.yml`（Windows 与 Ubuntu、Python 3.10 / 3.12）来自独立仓库时期；在 AI-Agent-Lab 单仓里 GitHub 只读取仓库根目录的工作流，所以它目前不会自动运行，请在本地跑上面两条命令。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## ❓ 常见问题
 
@@ -177,9 +200,9 @@ CI 在 Windows 与 Ubuntu、Python 3.10 / 3.12 上运行。详见 [CONTRIBUTING.
 
 ## 🧪 配套：Agent 评测与持续改进平台
 
-[`LLM Data Data Processing Solutions/`](LLM%20Data%20Data%20Processing%20Solutions/) 是给本 Agent 配套的评测平台（Agent Eval Studio）：把真实需求变成带版本的评测任务和 Rubric，跑 Mock V1/V2/V3 与真实万镜 Agent，自动评分 + 人工复核，在冻结的数据集上做版本对比、失败分析和回归检测。启动：进入该目录双击 `start.bat`，打开 http://127.0.0.1:8790。规格见其中的 `spec.md`。
+[`../Agent Eval Studio/`](../Agent%20Eval%20Studio/) 是与本 Agent 并列的通用评测平台：把需求变成带版本的评测任务和评分标准，通过 HTTP（契约 I1-I5）实时驱动本 Agent 跑模拟媒体的工作流评测，或导入 `reports/V4/eval_*.json`，用独立的确定性规则和文本裁判打分，并支持人工抽检、版本对比、失败分析和回归检测。本 Agent 的自评结果只作参考，不作为评分依据。启动：进入该目录双击 `start.bat`，打开 http://127.0.0.1:8790。规格见其 `docs/`。
 
-V2 规划（生成质量 QA、场景一致性、音频、首页封面）见 [`docs/V2_Spec.md`](docs/V2_Spec.md)，尚未实现。
+本项目规格：[`docs/V5.2_Spec.md`](docs/V5.2_Spec.md)（当前），依次建立在 [`V5.1`](docs/V5.1_Spec.md)、[`V5.0`](docs/V5.0_Spec.md)、[`V4`](docs/V4_Spec.md) 之上；更早的 V2、V3 规格保留在 `docs/` 中备查。
 
 ## 🙏 致谢
 

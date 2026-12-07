@@ -8,9 +8,11 @@
 
 - **Project:** Wanjing Agent Local (`wanjing-agent-local`, FastAPI on `http://127.0.0.1:8765`).
 - **Role in Portfolio:** Primary demonstration **System Under Test (SUT)** for Agent Eval Studio.
-- **Active Specification:** `docs/V4_Spec.md` (Revision 1).
-- **Core Objective (V4):** Given a user request or multi-turn edit instruction, produce a valid, internally consistent, and traceable **script, anchors (with state variants), storyboard (with start/end states), prompts, and tool calls** *before* any video is rendered.
-- **Non-Goals (V4):**
+- **Version:** 5.2.2 (`pyproject.toml`, reported by `GET /api/meta` as `version.app_version`).
+- **Active Specification:** `docs/V5.2_Spec.md`, built on `docs/V5.1_Spec.md`, `docs/V5.0_Spec.md` and `docs/V4_Spec.md` (W1 to W9).
+- **Integration:** Contract I1 to I5 in `../Shared/INTEGRATION_CONTRACT.md` (stage traces endpoint, per-project `media_mode`, per-project `llm_usage`, edit before/after snapshots, mock-only `seed_project`).
+- **Core Objective (V4 onward):** Given a user request or multi-turn edit instruction, produce a valid, internally consistent, and traceable **script, anchors (with state variants), storyboard (with start/end states), prompts, and tool calls** *before* any video is rendered.
+- **Non-Goals (V4 onward):**
   - Judging or optimizing intrinsic video model visual quality (motion physics, anatomy, lip-sync realism, random "gacha" aesthetics).
   - Blind A/B video preference gates, human lip-sync pass rate, and video QA precision targets (retired in V4).
   - Modifying Agent Eval Studio (`../Agent Eval Studio/`), which is a parallel sibling project with its own spec and lifecycle.
@@ -65,7 +67,7 @@ reports/V4/                  # Evaluation JSON/MD reports, spot_review.md, V4_Ex
 ## 4. Local Commands & Verification
 
 - **Run Server:** `start.bat` / `./start.sh` (or `python run.py` → `http://127.0.0.1:8765`)
-- **Automated Tests (Offline):** `python -m pytest`
+- **Automated Tests (Offline):** `python -m pytest` (197 tests as of v5.2.2)
 - **Secret Scan (Mandatory before push):** `python -m app.tools.scan_secrets` (must report 0 findings)
 - **Workflow Eval Runner (Paid LLM, Mock Media — requires Leo's authorization):** `python -m app.tools.eval_workflow`
 
@@ -73,6 +75,6 @@ reports/V4/                  # Evaluation JSON/MD reports, spot_review.md, V4_Ex
 
 ## 5. AI Working Boundaries
 
-- **Claude (Software Engineer):** Implements V4 fixes, tests, and agreed contract extensions (e.g., I1–I4 in `../Shared/INTEGRATION_CONTRACT.md`). Must never break `/api/meta`, `eval/` fixture schemas, or `reports/V4/` JSON compatibility without updating `../Shared/INTEGRATION_CONTRACT.md`. Never run paid LLM/video commands without Leo's explicit approval.
-- **Gemini (Product Architect & Independent QA):** Reviews code, traces, evaluation reports, and contract compliance against `docs/V4_Spec.md`. Does not directly edit Video Agent business code.
+- **Claude (Software Engineer):** Implements V5.x fixes, tests, and agreed contract extensions (I1–I5 in `../Shared/INTEGRATION_CONTRACT.md`). Must never break `/api/meta`, `eval/` fixture schemas, or `reports/V4/` JSON compatibility without updating `../Shared/INTEGRATION_CONTRACT.md`. Never run paid LLM/video commands without Leo's explicit approval.
+- **Gemini (Product Architect & Independent QA):** Reviews code, traces, evaluation reports, and contract compliance against `docs/V5.2_Spec.md` and its predecessors. Does not directly edit Video Agent business code.
 - **Language Policy:** Code, comments, docstrings, Specs, and technical docs in **English**; `README.md` / user guides and communication with Leo in **Chinese**.
