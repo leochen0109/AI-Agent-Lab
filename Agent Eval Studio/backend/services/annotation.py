@@ -87,6 +87,11 @@ def _workflow_results(s: Session, exe: Execution, crits: list[dict], status: str
                         "confidence": 1.0, "judge": "wf-rules", "judge_version": ver})
             extra[c["code"]] = {"issues": sf["issues"], "provided": sf["provided"]}
         elif st == "semantic":
+            if not (stages.get("storyboard") or {}).get("applies", True):
+                out.append({"code": c["code"], "score": None, "evidence": "不适用", "confidence": 1.0,
+                            "judge": "wf-rules", "judge_version": ver})
+                extra[c["code"]] = {"text_judge": {}, "problems": []}
+                continue
             if status != "succeeded":
                 res = {"score": 0.0, "evidence": "no deliverable", "detail": {}, "confidence": 1.0}
             elif use_text_judge:

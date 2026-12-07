@@ -76,18 +76,31 @@ def as_list(v) -> list:
     return [v]
 
 
+_CONFIRM = re.compile(r"符合|一致|匹配|准确|正常|正确|相符|吻合")
+_CONTRA = re.compile(r"不符|不一致|不匹配|冲突|矛盾|错|缺|漏|但是|但|然而|却|反而|不同|相反|未|没有|没|并非|不是")
+
+
+def _non_conflict(why: str) -> bool:
+    """True when the judge wrote a positive confirmation note instead of an actual conflict."""
+    if _empty(why):
+        return True
+    return bool(_CONFIRM.search(why)) and not bool(_CONTRA.search(why))
+
+
 def as_conflicts(v) -> list[dict]:
     """reference_conflicts as [{"anchor", "why"}]: a bare string becomes one conflict whose reason is that string."""
     out = []
     for x in as_list(v):
         if isinstance(x, dict):
             why = x.get("why")
-            if isinstance(why, str) and why.strip() and _empty(why):
-                continue                                   # {"anchor": "小禾", "why": "无冲突"}: the anchor was checked, fine
+            if isinstance(why, str) and why.strip() and _non_conflict(why):
+                continue                                   # {"anchor": "小禾", "why": "无冲突" / "符合描述"}: not a conflict
             if not (_empty(x.get("anchor")) and _empty(why)):
                 out.append({**x, "anchor": x.get("anchor") or "?", "why": x.get("why") or ""})
         else:
-            out.append({"anchor": "?", "why": str(x)})
+            s = str(x)
+            if not _non_conflict(s):
+                out.append({"anchor": "?", "why": s})
     return out
 
 

@@ -299,8 +299,8 @@ def check_storyboard(shots: list[dict], anchors: list[dict], script: dict | None
             if any(re.search(re.escape(base_name(c)) + r"\s*[:：]", dlg) for c in others):
                 out.append(issue("shot_one_speaker", sid, "一个镜头里出现了多个说话人，请拆成两个镜头"))
         need = (spoken_units(dlg) + spoken_units(s.get("narration") or "")) / CHARS_PER_S
-        if need > dur + 0.05 and dur:
-            out.append(issue("line_too_long", sid, f"台词/旁白约需 {need:.1f} 秒，超过镜头时长 {dur:.0f} 秒"))
+        if need and need + 0.5 > dur + 0.05 and dur:
+            out.append(issue("line_too_long", sid, f"台词/旁白约需 {need:.1f} 秒，加 0.5 秒余量超过镜头时长 {dur:.0f} 秒"))
         if states:
             out.extend(check_ref_states(s, anchors))
             beats = s.get("beats")
@@ -366,7 +366,7 @@ def fit_durations(shots: list[dict]) -> list[str]:
             notes.append(f"{s.get('id') or f'S{n:02d}'} 时长 {dur:g}s → {new}s（允许 {MIN_SHOT_S}-{MAX_SHOT_S}s）")
             s["duration"] = dur = new
         need = (spoken_units(s.get("dialogue") or "") + spoken_units(s.get("narration") or "")) / CHARS_PER_S
-        if need > dur + 0.05 and need + 0.5 <= MAX_SHOT_S:
+        if need and need + 0.5 > dur + 0.05 and need + 0.5 <= MAX_SHOT_S:
             new = int(-(-(need + 0.5) // 1))
             notes.append(f"{s.get('id') or f'S{n:02d}'} 时长 {dur:.0f}s → {new}s（台词约需 {need:.1f}s）")
             s["duration"] = new

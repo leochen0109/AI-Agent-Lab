@@ -51,8 +51,9 @@ def workflow_score(rows: list[dict], exec_status: str) -> dict:
     applicable = [r for r in rows if not r["na"] and r["weight"] > 0]
     wsum = sum(r["weight"] for r in applicable)
     weighted = sum(r["weight"] * r["score"] for r in applicable) / wsum if wsum else 0.0
-    pending = bool(sem and sem["na"])
-    success = exec_status == "succeeded" and hard_pass and (sem is None or (not sem["na"] and sem["passed"]))
+    sem_na = bool(sem and sem["na"] and sem.get("evidence") == "不适用")
+    pending = bool(sem and sem["na"] and not sem_na)
+    success = exec_status == "succeeded" and hard_pass and (sem is None or sem_na or (not sem["na"] and sem["passed"]))
     verdict = "pass" if success else "fail"
     if exec_status == "succeeded" and hard_pass and pending:
         verdict = "needs_review"
