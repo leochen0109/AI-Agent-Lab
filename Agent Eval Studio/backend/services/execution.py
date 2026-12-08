@@ -223,8 +223,11 @@ def run(s: Session, exe: Execution, on_event=None, should_cancel=None) -> Execut
             try:
                 adapter = adapter_for(av)
                 adapter.cancelled, adapter.on_project = wants_cancel, on_project
-                adapter.expected_version = av.key.split("@", 1)[1] if av.kind == "real" else ""
-                res = adapter.run(payload, cfg, config.ARTIFACT_DIR / av.label.lower().replace("·", "_"), emit)
+                # a model-evaluation variant ("…@<build>#llm=<model>") is the same build with its own text model (I6)
+                adapter.expected_version = av.key.split("@", 1)[1].split("#", 1)[0] if av.kind == "real" else ""
+                mo = (av.profile or {}).get("model_override") or {}
+                res = adapter.run(payload, {**(cfg or {}), **({"model_override": mo} if mo else {})},
+                                  config.ARTIFACT_DIR / av.label.lower().replace("·", "_"), emit)
             except Exception as e:  # noqa: BLE001
                 res = ExecutionResult(status="failed", error={"type": "adapter_exception", "message": str(e)[:500]})
                 emit("adapter", "error", str(e)[:500], {})

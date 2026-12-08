@@ -76,6 +76,8 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
         trend.append({"run_id": r.id, "label": avs[r.agent_version_id].label, "name": r.name, "created_at": r.created_at,
                       # same caliber (2026-12-08): a subset run is its own group, never one line with a full run
                       "group": subsets.group_key(r, dv), "subset": sub, "subset_label": subsets.subset_label(sub),
+                      "display_name": focus.run_display_name(r, avs[r.agent_version_id], ds.name if ds else "", subsets.subset_label(sub)),
+                      "legacy": sc.run_legacy(r) if sc.active else False,
                       "task_count": len((r.config or {}).get("task_ids") or []) or (dv.sample_count if dv else None),
                       "success_rate": m.get("success_rate"), "avg_quality": m.get("avg_quality"),
                       "series": trend_series(avs[r.agent_version_id], r),

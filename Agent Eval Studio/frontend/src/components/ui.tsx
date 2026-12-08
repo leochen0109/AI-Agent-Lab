@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { agentColor, fileUrl, fx, pct, setQuery, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { agentName, agentTitle, useFocus } from "@/lib/focus";
+import { SCOPES } from "@/lib/scope";
 
 // ------------------------------------------------------------------ origin labels (spec §0.4)
 const ORIGIN: Record<string, { label: string; fg: string; bg: string; title: string; stripe?: boolean }> = {
@@ -53,6 +54,37 @@ export function ReleasePill() {
       {r.label} · {tr(r.status === "frozen" ? "Frozen" : r.status)} · {tr("{n} tasks", { n: r.sample_count })}</span>
   );
 }
+
+/** The "comparison basis" selector: one task set at a time (see lib/scope.ts). */
+export function ScopeSelect({ value, onChange, available, testId = "scope-select" }: { value: string; onChange: (s: any) => void; available: string[]; testId?: string }) {
+  const tr = useT();
+  return (
+    <label className="inline-flex items-center gap-2 text-[12.5px]" data-demo-target="scope-select">
+      <span className="faint whitespace-nowrap">{tr("Comparison basis")}</span>
+      <select className="select w-auto" value={value} data-testid={testId} onChange={(e) => onChange(e.target.value)}>
+        {SCOPES.filter(([k]) => available.includes(k) || k === value).map(([k, label, hint]) =>
+          <option key={k} value={k} title={tr(hint)}>{tr(label)}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** Sub-pages of one nav item (2026-12-08 IA): e.g. requirements, tasks and the category tree under "Requirements & tasks". */
+export function SectionTabs({ items }: { items: [string, string][] }) {
+  const tr = useT();
+  const [path, setPath] = useState("");
+  React.useEffect(() => { setPath(window.location.pathname); }, []);
+  return (
+    <div className="flex gap-1 mb-3 border-b hair" role="tablist" data-testid="section-tabs">
+      {items.map(([href, label]) => {
+        const on = path.startsWith(href.replace(/\/$/, ""));
+        return <Link key={href} href={href} role="tab" aria-selected={on} className="px-3 h-9 inline-flex items-center text-[13px] -mb-px border-b-2"
+          style={on ? { borderColor: "var(--accent)", color: "var(--accent)", fontWeight: 600 } : { borderColor: "transparent", color: "var(--ink-2)" }}>{tr(label)}</Link>;
+      })}
+    </div>
+  );
+}
+export const TASK_TABS: [string, string][] = [["/requirements/", "Requirements"], ["/tasks/", "Tasks"], ["/taxonomy/", "Category tree"]];
 
 /** "Legacy V4 (n)": shows or hides records outside the release in focus. Nothing is deleted either way. */
 export function LegacyToggle({ count, on, set, testId = "legacy-toggle" }: { count: number; on: boolean; set: (on: boolean) => void; testId?: string }) {

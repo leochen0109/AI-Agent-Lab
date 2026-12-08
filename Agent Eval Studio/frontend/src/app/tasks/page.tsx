@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
-import { Agent, Card, Empty, ErrorBox, Icon, KV, Loading, Origin, PageHead, Score, Status, Toast, Verdict } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, Icon, KV, Loading, Origin, PageHead, Score, SectionTabs, Status, TASK_TABS, Toast, Verdict } from "@/components/ui";
 import { api, ago, fx, setQuery, short, useApi, useQuery } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 
@@ -27,6 +27,7 @@ function TaskList({ q }: { q: URLSearchParams }) {
   const leaves = (tax.data || []).filter((n) => n.level === 2);
   return (
     <div className="fade-in">
+      <SectionTabs items={TASK_TABS} />
       <PageHead title={tr("Task Explorer")} sub={tr("Structured, versioned evaluation tasks with provenance. Hidden test samples are masked here.")} right={<Link className="btn btn-primary" href="/requirements/">{tr("＋ New requirement")}</Link>} />
       <div className="flex flex-wrap gap-2 mb-3">
         <form onSubmit={(e) => { e.preventDefault(); f("q", search); }} className="flex gap-2">

@@ -7,6 +7,25 @@ import { Card, DomainSelect, Empty, ErrorBox, Field, Loading, PageHead, Status, 
 import { api, ago, fx, pct, setQuery, short, useApi, useQuery } from "@/lib/api";
 import { useLang, useT } from "@/lib/i18n";
 import { ModelSelector } from "@/components/ModelSelector";
+import { useFocus } from "@/lib/focus";
+
+// 2026-12-08 IA: an improvement record is named by what it fixes, not by its build hash and rule codes
+const FAULT_NAME: Record<string, string> = {
+  crowded: "Crowded shots", total_off: "Total length off target", line_long: "Line longer than its shot",
+  unknown_ref: "Unknown references", bad_enum: "Invalid camera values", prompt_copy: "Prompt copies the action",
+  ignore_settings: "Requested settings dropped", stale_miss: "Stale marks missed", forbidden_tool: "Forbidden tool used",
+  tool_fail: "Tool call failed",
+};
+function useRecordTitle() {
+  const tr = useT();
+  const f = useFocus();
+  const byKey = (k?: string) => Object.values(f?.names || {}).find((n) => n.key === k)?.display;
+  return (r: any) => {
+    const faults: string[] = (r.evidence?.patch?.changes || []).map((c: any) => c.fault).filter(Boolean);
+    if (!faults.length) return tr(r.title);
+    return `${byKey(r.before_agent_version) || r.before_agent_version} · ${tr("Fix")}: ${[...new Set(faults)].map((x) => tr(FAULT_NAME[x] || x)).join(" + ")}`;
+  };
+}
 
 const FLOW = ["proposed", "accepted", "implemented", "verified"];
 // the generic fallback text analysis.suggest writes when it has no template for a failure category
@@ -80,16 +99,17 @@ function Record({ r, runs, label, onChange }: { r: any; runs: any[]; label: (id?
     try { await api(`/improvements/${r.id}`, { method: "PATCH", body }); onChange(msg); } catch (e: any) { setErr(e); }
   };
   const candidates = runs.filter((x) => x.status === "done" && x.id !== r.before_run_id && (!before || x.dataset_version_id === before.dataset_version_id));
+  const title = useRecordTitle();
   const regCats = Object.entries<number>(o.regressed_categories || {});
   const impCats = Object.entries<number>(o.improved_categories || {});
   return (
     <div className="border-b hair last:border-b-0" data-testid="record-row">
       <button className="w-full flex items-center gap-2 px-4 py-2 text-left hover:bg-[var(--panel-2)]" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="faint text-[11px] w-3">{open ? "▾" : "▸"}</span>
-        <span className="text-[13px] font-medium truncate flex-1 min-w-0">{tr(r.title)}</span>
+        <span className="text-[13px] font-medium truncate flex-1 min-w-0" title={`${r.title} · ${r.id}`}>{title(r)}</span>
         {placeholder && <span className="pill text-[10.5px]" data-testid="placeholder-badge" style={{ color: "var(--warn)", background: "var(--warn-soft)" }}>{tr("Template placeholder")}</span>}
         <Status s={r.status} />
-        <span className="mono text-[11.5px] faint whitespace-nowrap hidden md:inline">{r.before_agent_version || "–"} → {r.after_agent_version || tr("awaiting verification run")}</span>
+        <span className="text-[11.5px] faint whitespace-nowrap hidden md:inline" title={`${r.before_agent_version || "–"} → ${r.after_agent_version || "–"}`}>{r.after_run_id ? tr("verified by a later run") : tr("awaiting verification run")}</span>
         {o.success_rate && <span className="num text-[12px] whitespace-nowrap" style={{ color: o.success_rate[1] > o.success_rate[0] ? "var(--good)" : o.success_rate[1] < o.success_rate[0] ? "var(--bad)" : undefined }}>
           {pct(o.success_rate[0], 0)} → {pct(o.success_rate[1], 0)}</span>}
         <span className="faint text-[11.5px] whitespace-nowrap">{ago(r.created_at)}</span>

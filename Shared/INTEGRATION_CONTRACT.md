@@ -99,7 +99,7 @@ Used by `Agent Eval Studio/backend/services/workflow.py` (`POST /api/workflow/fi
 
 ---
 
-## 5. Contract Evolution (I1 to I5)
+## 5. Contract Evolution (I1 to I6)
 
 **Status: implemented & released** (I1 to I4 in `v4.0.x`, I5 in `v5.2.1`; current monorepo release `v5.2.2`). All five are additive: no existing field, endpoint or report key changed. Tests: `Video agent/tests/test_contract_extensions.py` covers I1 to I4; I5 was verified by the live 54-task run and has no dedicated automated test yet.
 
@@ -180,3 +180,12 @@ Each edit item gains `before_snapshot` and `after_snapshot` (state before and af
 - `GET /api/meta` exposes `"version": {"supports_project_seed": true}`.
 - `POST /api/projects` accepts an optional `seed_project: dict` (`settings`, `script`, `anchors`, `shots`) **strictly when the project's effective `media_mode` is `"mock"`** (otherwise returns HTTP `400`).
 - The agent hydrates the project and runs mock-only placeholder rendering/assembly so external evaluators can execute live multi-turn edit benchmarks (`WF-LIVE`) over HTTP without report import or paid media calls.
+
+### I6 — Per-Project Text Models (`supports_project_models`), added 2026-12-08
+
+- Purpose: model evaluation in Agent Eval Studio. The same agent build runs the same tasks with a different underlying text model per project, so models can be compared without touching the global settings.
+- `GET /api/meta` exposes `"version": {"supports_project_models": true}` (this changes the build's `version_tag`, as any version field does).
+- `POST /api/projects` accepts an optional `"models": {"llm_model": "<name>", "vl_model": "<name>"}`. Only these two keys are allowed; values must be model names (`[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}`, never a key). Anything else: HTTP `400`. Omitted or empty: the project uses the global settings, exactly as before.
+- Stored as `models_override` on the project and returned by `GET /api/projects/{pid}`. Every LLM call made inside the project's usage scope (contract I3: Agent turns, text stages, render workers) uses the project's `llm_model` / `vl_model` unless the call names a model explicitly (for example the state-confirmation models). Fallback rules are unchanged (strict unless `allow_model_fallback` is on). Media models are not affected.
+- Studio sends `models` only for a model-evaluation run, whose agent version is the build plus the model (`<build key>#llm=<model>`), so caches and comparisons never mix models. An agent without `supports_project_models` makes such a run fail with `error.type = "unsupported"` before any call.
+- Backward compatible: no existing field, endpoint or report key changed. Tests: `Video agent/tests/test_contract_extensions.py::test_i6_*`.

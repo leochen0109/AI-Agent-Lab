@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import React, { useState } from "react";
-import { Card, Empty, ErrorBox, Field, Icon, Loading, Origin, PageHead, Status, Toast } from "@/components/ui";
+import { Card, Empty, ErrorBox, Field, Icon, Loading, Origin, PageHead, SectionTabs, Status, TASK_TABS, Toast } from "@/components/ui";
 import { api, ago, pct, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
@@ -55,6 +55,7 @@ export default function Requirements() {
 
   return (
     <div className="fade-in">
+      <SectionTabs items={TASK_TABS} />
       <PageHead title={tr("Requirements")} sub={tr("Real and expert requirements are the source of every task. Each one is parsed, then expanded into tasks, template variants and edge cases.")} />
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_420px] gap-3 items-start">
         <Card title={tr("Add a requirement")} right={

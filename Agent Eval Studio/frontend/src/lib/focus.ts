@@ -9,7 +9,8 @@ import { api, setQuery, useQuery } from "./api";
 export type AgentName = { display: string; subtitle: string; key: string; legacy: boolean };
 export type Focus = {
   release: null | { version_id: string; dataset_id: string; name: string; version: number; label: string; status: string;
-    sample_count: number; frozen_by: string; frozen_at: number; baseline_run_id: string | null };
+    sample_count: number; frozen_by: string; frozen_at: number; baseline_run_id: string | null;
+    hidden_reviewed?: number; hidden_total?: number };
   names: Record<string, AgentName>;
   legacy: { dataset_ids: string[]; agent_labels: string[]; run_ids?: string[]; open_reviews?: number };
 };

@@ -7,6 +7,7 @@ import { Agent, Card, DomainSelect, Empty, ErrorBox, Field, Icon, KV, LegacyTogg
 import { api, setQuery, short, useApi, useQuery, when } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 import { useShowLegacy } from "@/lib/focus";
+import { WorkflowWorkspace } from "@/components/WorkflowParts";
 
 export default function Datasets() {
   const tr = useT();
@@ -59,6 +60,7 @@ export default function Datasets() {
         </Card>
         {creating ? <NewDataset onDone={(v) => { setCreating(false); list.reload(); setQuery({ v }); }} /> : vid ? <Version id={vid} onChange={() => list.reload()} /> : <Card><Empty>{tr("Select a version.")}</Empty></Card>}
       </div>
+      {domain === "video_agent" && <div className="mt-3" data-testid="dataset-imports"><WorkflowWorkspace sections={["imports"]} /></div>}
     </div>
   );
 }

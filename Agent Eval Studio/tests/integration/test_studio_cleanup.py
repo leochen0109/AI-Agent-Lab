@@ -64,6 +64,15 @@ def test_display_names_keep_the_exact_identity():
 
 
 # ------------------------------------------------------------------ the real-data snapshot
+def _upgraded(eng):
+    """The server upgrades a snapshot's schema when it opens it; the tests do the same."""
+    from backend import migrate
+    from backend.core.db import Base
+    Base.metadata.create_all(eng)
+    migrate.upgrade(eng)
+    return eng
+
+
 @pytest.fixture(scope="module")
 def snap(tmp_path_factory):
     if not SNAPSHOT.exists():
@@ -71,7 +80,7 @@ def snap(tmp_path_factory):
     db = tmp_path_factory.mktemp("snap") / "ldps.db"
     with gzip.open(SNAPSHOT, "rb") as src, open(db, "wb") as dst:
         shutil.copyfileobj(src, dst)
-    eng = create_engine(f"sqlite:///{db.as_posix()}")
+    eng = _upgraded(create_engine(f"sqlite:///{db.as_posix()}"))
     with Session(eng) as s:
         yield s, db
     eng.dispose()
@@ -152,7 +161,7 @@ def test_slice_reuses_the_baseline_and_trends_never_mix_task_sets(tmp_path):
     db = tmp_path / "ldps.db"
     with gzip.open(SNAPSHOT, "rb") as src, open(db, "wb") as dst:
         shutil.copyfileobj(src, dst)
-    eng = create_engine(f"sqlite:///{db.as_posix()}")
+    eng = _upgraded(create_engine(f"sqlite:///{db.as_posix()}"))
     with Session(eng) as s:
         n_exec = s.scalar(select(func.count()).select_from(__import__("backend.models", fromlist=["Execution"]).Execution))
         sl = subsets.slice_run(s, BASELINE)

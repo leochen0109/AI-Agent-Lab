@@ -46,5 +46,6 @@ def info() -> dict:
             "media_mode": settings.media_mode(s),
             "supports_project_media_mode": True,
             "supports_project_seed": True,
+            "supports_project_models": True,                 # contract I6: POST /api/projects {"models": {...}}
             "models": {k: s.get(k) for k in settings.MODEL_KEYS},
             "settings": {k: s.get(k) for k in BEHAVIOUR_KEYS}}

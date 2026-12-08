@@ -26,7 +26,7 @@ if not (ROOT / "web" / "index.html").exists():
     pytest.skip("UI not built (cd frontend && npm run build)", allow_module_level=True)
 
 PAGES = ["/", "/playground/", "/requirements/", "/tasks/", "/taxonomy/", "/rubrics/", "/executions/", "/reviews/",
-         "/datasets/", "/benchmarks/", "/failures/", "/improvements/", "/workflow/"]
+         "/datasets/", "/benchmarks/", "/failures/", "/improvements/", "/workflow/", "/labeling/", "/models/", "/settings/"]
 
 
 @pytest.fixture(scope="module")
@@ -65,6 +65,8 @@ def page(server):
         except Exception as e:  # browser not installed
             pytest.skip(f"no chromium: {e}")
         pg = b.new_page(viewport={"width": 1440, "height": 900})
+        # the UI defaults to Chinese since 2026-12-08; these tests read English unless they switch on purpose
+        pg.add_init_script("try { if (!localStorage.getItem('ldps-lang')) localStorage.setItem('ldps-lang', 'en'); } catch (e) {}")
         pg.errors = []
         pg.on("pageerror", lambda e: pg.errors.append(str(e)))
         pg.on("dialog", lambda d: d.accept())      # "this costs money" confirmations
@@ -113,7 +115,7 @@ def test_language_switch(server, page):
     page.wait_for_selector("h1:has-text('Overview')")
     page.locator("button", has_text="中文").click()
     page.wait_for_selector("h1:has-text('总览')")
-    assert page.locator("text=实时评测台").count() >= 1
+    assert page.locator("text=数据打标").count() >= 1      # grouped navigation, plain Chinese labels
     page.goto(server + "/benchmarks/", wait_until="networkidle")      # the choice is remembered across pages
     page.wait_for_selector("h1:has-text('基准对比')")
     page.locator("button", has_text="EN").first.click()
@@ -265,13 +267,17 @@ def test_cancel_a_real_run_from_ui(server, ui, fake_agent):
 
 # ------------------------------------------------------------------ v2.1 workflow
 def test_workflow_import_compare_and_spot_review(server, ui):
-    ui.goto(server + "/workflow/", wait_until="networkidle")
+    """2026-12-08 IA: report imports live on Dataset versions, the stage table on Agent version comparison and spot
+    review under Data labeling."""
+    ui.goto(server + "/datasets/", wait_until="networkidle")
     ui.locator("[data-action=import-fixtures]").click()
     ui.wait_for_selector("text=Fixtures: 18 tasks")
     ui.locator("[data-import=small]").click()
     ui.wait_for_selector("text=Imported small", timeout=30_000)
-    ui.wait_for_selector("[data-testid=stage-table] >> text=Edit conversations passed")
+    ui.goto(server + "/benchmarks/", wait_until="networkidle")
+    ui.wait_for_selector("[data-testid=bench-stages] [data-testid=stage-table] >> text=Edit conversations passed")
     assert ui.locator("[data-testid=stage-table] >> text=1/2").count() >= 1
+    ui.goto(server + "/labeling/?tab=spot", wait_until="networkidle")
     ui.select_option("select[aria-label='Run to review']", index=1)
     ui.wait_for_selector("[data-testid=spot-item]")
     ui.fill("[data-testid=spot-item] input[aria-label='Your name']", "Leo")
@@ -286,8 +292,8 @@ def test_workflow_import_compare_and_spot_review(server, ui):
 
 
 # ------------------------------------------------------------------ v5.0
-DEMO_ROUTES = ["/", "/tasks/", "/benchmarks/", "/benchmarks/", "/failures/", "/executions/", "/reviews/", "/datasets/",
-               "/improvements/", "/workflow/", "/benchmarks/"]
+DEMO_ROUTES = ["/", "/tasks/", "/benchmarks/", "/benchmarks/", "/failures/", "/executions/", "/labeling/", "/datasets/",
+               "/improvements/", "/benchmarks/", "/benchmarks/"]
 
 
 def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
@@ -314,7 +320,7 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
     assert "domain=coding_agent" in ui.url and "Coding Agent" in ui.get_by_test_id("demo-title").inner_text()
     assert ui.get_by_test_id("demo-finish").is_visible()
     ui.get_by_test_id("demo-step-10").click()                   # any step is one click away
-    ui.wait_for_url("**/workflow/")
+    ui.wait_for_url("**/benchmarks/?scope=history*")
     ui.get_by_test_id("demo-close").click()
     assert ui.get_by_test_id("demo-drawer").count() == 0
     # Chinese (v5.1: the sidebar button is the single trigger)
@@ -342,11 +348,12 @@ def test_milestone_pin_and_overview_toggle(server, ui):
     ui.get_by_test_id("pin-milestone").click()
     ui.wait_for_selector("[data-testid=pin-milestone]:has-text('Milestone')")
     ui.goto(server + "/", wait_until="networkidle")
-    ui.get_by_test_id("milestones-only").click()
+    box = ui.get_by_test_id("milestones-only")
+    box.check()
     ui.wait_for_url("**/?milestones=1")
-    ui.wait_for_selector("[data-testid=milestones-only].btn-primary")
-    ui.get_by_test_id("milestones-all").click()
-    ui.wait_for_selector("[data-testid=milestones-all].btn-primary")
+    assert box.is_checked()
+    box.uncheck()
+    ui.wait_for_function("!location.search.includes('milestones=1')")
 
 
 # ------------------------------------------------------------------ v5.1
@@ -358,7 +365,7 @@ def test_single_guided_demo_button_and_spotlight(server, ui):
     assert ui.locator("button", has_text="Guided Demo").count() == 1
     ui.get_by_test_id("demo-open-sidebar").click()
     ui.get_by_test_id("demo-step-10").click()
-    ui.wait_for_url("**/workflow/")
+    ui.wait_for_url("**/benchmarks/?scope=history*")
     ui.wait_for_selector("[data-testid=stage-comparison].demo-focus")
     ui.get_by_test_id("demo-step-9").click()
     ui.wait_for_url("**/improvements/*")
@@ -435,17 +442,17 @@ def test_playground_pipeline_uses_workflow_copy_and_locale_prompt(server, ui):
     ui.evaluate("localStorage.setItem('ldps-lang', 'en')")
 
 
-def test_workflow_page_puts_stage_comparison_first_and_hides_the_host_path(server, ui):
-    """UI51-4: Stage Comparison above the reports table; the agent folder is shown without the host path."""
+def test_workflow_imports_moved_to_datasets_and_hide_the_host_path(server, ui):
+    """UI51-4, 2026-12-08 IA: the old /workflow page redirects to Agent version comparison; report imports sit on
+    Dataset versions and show the agent folder without the host path."""
     ui.goto(server + "/workflow/", wait_until="networkidle")
-    sc, rp = ui.get_by_test_id("stage-comparison"), ui.get_by_test_id("reports-card")
-    sc.wait_for(); rp.wait_for()
-    assert sc.bounding_box()["y"] < rp.bounding_box()["y"]
+    ui.wait_for_url("**/benchmarks/*")
+    ui.goto(server + "/datasets/", wait_until="networkidle")
+    ui.get_by_test_id("reports-card").wait_for()
     d = ui.get_by_test_id("agent-dir")
     assert d.inner_text() == "tests/fixtures/agent" and d.get_attribute("title").endswith("agent")
     body = ui.locator("main").inner_text()
     assert str(ROOT) not in body and str(Path.home()) not in body
-    assert "Spec v2.1" not in body and "V5 workflow contract" in body
 
 
 # ------------------------------------------------------------------ v5.2
@@ -489,7 +496,8 @@ def test_benchmarks_export_report_and_resume(server, ui):
     assert dl.value.suggested_filename.startswith("eval_report_") and dl.value.suggested_filename.endswith(".md")
     r = ui.request.get(server + html.get_attribute("href"))
     assert r.status == 200 and "text/html" in r.headers["content-type"] and "Agent Evaluation Report" in r.text()
-    btn = ui.locator("tr", has_text="e2e-v52-resume-run").locator("[data-testid=resume-run]")   # only this run
+    # runs are listed by their plain name; the stored name is the row's tooltip
+    btn = ui.locator("tr:has(td[title='e2e-v52-resume-run'])").locator("[data-testid=resume-run]")   # only this run
     assert btn.count() == 1
     with ui.expect_response(lambda x: "/resume" in x.url and x.request.method == "POST") as resp:
         btn.click()
@@ -623,3 +631,33 @@ def test_model_picker_leads_with_four_primary_models_and_tucks_the_rest_away(ser
     assert pick.input_value() == before and "Fewer models" in texts()
     pick.select_option("__less")
     ui.wait_for_function("() => ![...document.querySelectorAll('[data-testid=model-picker-improver_model] option')].some(o => o.value === 'deepseek-v4-pro')")
+
+
+# ------------------------------------------------------------------ 2026-12-08 IA
+def test_new_ia_labeling_and_model_evaluation_pages(server, ui):
+    """Grouped navigation; Data labeling hosts the task / reference / stage / review / spot queues; the old /reviews
+    link lands on the review tab; Model evaluation offers an estimate before anything can be started."""
+    ui.goto(server + "/", wait_until="networkidle")
+    for nav in ("nav-labeling", "nav-models", "nav-benchmarks", "nav-improvements", "nav-settings"):
+        assert ui.get_by_test_id(nav).count() == 1, nav
+    tids = make_tasks("Generate a 6-second 16:9 video of a glass lantern on a pier, e2e labeling.")
+    vid = make_version("e2e-labeling", tids)
+    ui.goto(server + "/labeling/", wait_until="networkidle")
+    for k in ("task", "reference", "stage", "review", "spot"):
+        assert ui.get_by_test_id(f"labeling-tab-{k}").is_visible()
+    ui.get_by_test_id("labeler-name").fill("e2e-labeler")
+    ui.get_by_test_id("label-new-queue").first.click()          # a queue over any dataset version, from the UI
+    ui.get_by_test_id("label-new-queue-source").select_option(vid)
+    ui.get_by_test_id("label-new-queue-create").click()
+    ui.get_by_test_id("label-queue").wait_for()
+    ui.get_by_test_id("label-item").first.wait_for()
+    assert "AI" in ui.get_by_test_id("label-ai").inner_text()
+    ui.get_by_test_id("label-save").click()                     # confirm the AI pre-label as a person
+    ui.wait_for_selector("[data-testid=label-state-done] >> text=1")
+    assert ui.get_by_test_id("label-export-json").is_visible() and ui.get_by_test_id("label-export-csv").is_visible()
+    ui.goto(server + "/reviews/", wait_until="networkidle")
+    ui.wait_for_url("**/labeling/**tab=review*")
+    ui.get_by_test_id("calibration-card").wait_for()
+    ui.goto(server + "/models/", wait_until="networkidle")
+    ui.get_by_test_id("models-tabs").wait_for()
+    assert ui.get_by_test_id("me-estimate").is_visible() and ui.get_by_test_id("me-subset").is_visible()

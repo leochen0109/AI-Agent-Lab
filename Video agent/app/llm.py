@@ -37,6 +37,24 @@ def usage_scope(pid: str | None):
         _scope.reset(token)
 
 
+_PROJECT_MODELS: dict = {}
+
+
+def project_models(pid: str | None = None) -> dict:
+    """Contract I6: the text models a project was created with ({"llm_model", "vl_model"}), {} for none. Read once
+    per project (they are fixed at creation)."""
+    pid = pid or _scope.get()
+    if not pid:
+        return {}
+    if pid not in _PROJECT_MODELS:
+        try:
+            from . import store
+            _PROJECT_MODELS[pid] = dict(store.get(pid).get("models_override") or {})
+        except Exception:  # noqa: BLE001  (no project, no override)
+            return {}
+    return _PROJECT_MODELS[pid]
+
+
 def _note_usage(result: dict) -> dict:
     pid = _scope.get()
     if pid:
@@ -176,10 +194,11 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
         return _note_usage(_override.chat(messages, tools=tools, json_mode=json_mode, model=model))
     s = settings.load()
     strict = not settings.fallback_allowed(s)
+    pm = project_models()                                  # contract I6: a project's own text models win
     if vision:
-        chain = _model_chain(model or s["vl_model"], [] if strict else s.get("vl_fallback_models", []))
+        chain = _model_chain(model or pm.get("vl_model") or s["vl_model"], [] if strict else s.get("vl_fallback_models", []))
     else:
-        chain = _model_chain(model or s["llm_model"], [] if strict else s.get("llm_fallback_models", []))
+        chain = _model_chain(model or pm.get("llm_model") or s["llm_model"], [] if strict else s.get("llm_fallback_models", []))
     client = _client()
     last: Exception | None = None
     for m in chain:

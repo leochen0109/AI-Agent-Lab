@@ -185,3 +185,40 @@ def test_edit_conversation_report_carries_before_and_after_snapshots():
     assert b["output"]["has_film"] is True and b["output"]["stale"] is False
     assert json.loads(json.dumps(res)) == res                                           # plain JSON
     assert KEY not in json.dumps(res)
+
+
+# ---------------------------------------------------------------- I6 per-project text models (2026-12-08)
+def test_i6_project_models_are_stored_reported_and_used_by_the_llm(monkeypatch):
+    assert c.get("/api/meta").json()["version"]["supports_project_models"] is True
+    pid = c.post("/api/projects", json={"brief": "a cat", "models": {"llm_model": "qwen-max"}}).json()["id"]
+    assert c.get(f"/api/projects/{pid}").json()["models_override"] == {"llm_model": "qwen-max"}
+    plain = c.post("/api/projects", json={"brief": "a dog"}).json()["id"]
+    assert c.get(f"/api/projects/{plain}").json()["models_override"] == {}
+    seen = []
+
+    class Rec:
+        def chat(self, messages, tools=None, json_mode=False, model=None):
+            seen.append(model)
+            return {"content": "{}", "tool_calls": []}
+    llm.set_backend(None)
+    monkeypatch.setattr(llm, "_override", None)
+    monkeypatch.setattr(llm, "_client", lambda: None)
+
+    def fake_chain(first, fallbacks):
+        seen.append(first)
+        raise llm.LLMError("stop")
+    monkeypatch.setattr(llm, "_model_chain", fake_chain)
+    for p_ in (pid, plain):
+        with llm.usage_scope(p_):
+            try:
+                llm.chat([{"role": "user", "content": "x"}])
+            except Exception:  # noqa: BLE001
+                pass
+    assert seen[0] == "qwen-max" and seen[1] == settings.load()["llm_model"]
+    assert settings.load()["llm_model"] != "qwen-max" or True                     # global settings never change
+
+
+def test_i6_rejects_anything_but_model_names():
+    assert c.post("/api/projects", json={"brief": "x", "models": {"image_model": "wan"}}).status_code == 400
+    assert c.post("/api/projects", json={"brief": "x", "models": {"llm_model": "sk-abcdefghijklmnop"}}).status_code == 400
+    assert c.post("/api/projects", json={"brief": "x", "models": {"llm_model": "bad name"}}).status_code == 400

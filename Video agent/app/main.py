@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import mimetypes
+import re
 import os
 import threading
 import time
@@ -160,10 +161,17 @@ def create_project(body: dict = Body(default={})):
     language = body.get("language") or None
     if language not in (None, "zh", "en"):
         raise HTTPException(400, "language 只能是 zh 或 en")
+    # contract I6 (2026-12-08): per-project text models for model evaluation; the global settings never change
+    models = body.get("models") or {}
+    if not isinstance(models, dict) or any(k not in ("llm_model", "vl_model") for k in models) \
+            or any(not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}", v) or v.lower().startswith("sk-")
+                   for v in models.values()):
+        raise HTTPException(400, "models 只能包含 llm_model / vl_model，值为模型名")
     p = store.new_project(body.get("brief", ""), body.get("skill", ""), body.get("title", ""), language)
     skill = sk.SKILL_MAP.get(body.get("skill", ""))
     with store.edit(p["id"]) as px:
         px["media_mode_override"] = override
+        px["models_override"] = {k: v for k, v in models.items() if v}
         if skill:
             px["settings"].update({k: v for k, v in skill["defaults"].items() if k != "style_id"})
             st = sk.style(skill["defaults"].get("style_id", ""))

@@ -47,6 +47,7 @@ V3_COLUMNS = [
     ("datasets", "domain_id", "'video_agent'"), ("datasets", "dataset_tier", "'release'"),
     ("benchmark_runs", "domain_id", "'video_agent'"), ("benchmark_runs", "stage_metrics", "'{}'"),
     ("benchmark_runs", "execution_source_summary", "'{}'"),
+    ("dataset_samples", "labels", "'{}'"),                       # 2026-12-08 data labeling
 ]
 REGRESSION_DATASETS = ("V4 workflow fixtures", "Playground additions")
 

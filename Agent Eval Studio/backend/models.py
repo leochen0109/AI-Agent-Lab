@@ -277,6 +277,51 @@ class DatasetSample(Entity, Base):
     sample_type: Mapped[str] = mapped_column(String(16), default="unlabelled")
     reference_execution_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     rubric_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    labels: Mapped[dict] = mapped_column(JSON, default=dict)          # 2026-12-08: labels fixed into this version
+
+
+class Label(Entity, Base):
+    """2026-12-08 data labeling: one structured label on one object, append-only (a correction is a new row; the
+    latest human row wins). target_type: task | reference | stage. target_id: task id, dataset sample id, or
+    execution id (with stage). source ai = the pre-label read from existing data; human = a person's label."""
+    __tablename__ = "labels"
+    target_type: Mapped[str] = mapped_column(String(16), index=True)
+    target_id: Mapped[str] = mapped_column(String(40), index=True)
+    stage: Mapped[str] = mapped_column(String(24), default="")
+    field: Mapped[str] = mapped_column(String(32))
+    value: Mapped[dict] = mapped_column(JSON, default=dict)            # {"v": ...}
+    source: Mapped[str] = mapped_column(String(8), default="human")
+    labeler: Mapped[str] = mapped_column(String(60), default="")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    ai_value: Mapped[dict] = mapped_column(JSON, default=dict)          # the AI pre-label shown when this was made
+    queue_id: Mapped[str] = mapped_column(String(40), default="")
+
+
+class LabelQueue(Entity, Base):
+    """A saved labeling queue: which objects, which fields. filter: {"target_type", "dataset_version_id", "subset",
+    "run_id", "stages"}."""
+    __tablename__ = "label_queues"
+    name: Mapped[str] = mapped_column(String(120))
+    target_type: Mapped[str] = mapped_column(String(16))
+    filter: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str] = mapped_column(String(60), default="")
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ModelEval(Entity, Base):
+    """2026-12-08 model evaluation: several underlying models on one task set, one benchmark run each (the run's
+    config carries model_eval_id and model_override). role: llm | vl | media."""
+    __tablename__ = "model_evals"
+    name: Mapped[str] = mapped_column(String(120), default="")
+    role: Mapped[str] = mapped_column(String(12), default="llm")
+    models: Mapped[list] = mapped_column(JSON, default=list)
+    dataset_version_id: Mapped[str] = mapped_column(String(40))
+    subset: Mapped[str] = mapped_column(String(24), default="")
+    judge_model: Mapped[str] = mapped_column(String(64), default="")
+    status: Mapped[str] = mapped_column(String(12), default="pending")
+    estimate: Mapped[dict] = mapped_column(JSON, default=dict)
+    run_ids: Mapped[dict] = mapped_column(JSON, default=dict)          # model -> benchmark run id
+    created_by: Mapped[str] = mapped_column(String(60), default="")
 
 
 class BenchmarkRun(Entity, Base):

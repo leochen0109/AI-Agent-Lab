@@ -3,10 +3,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import { Chart, agentHex, base, heatInk } from "@/components/Chart";
-import { Agent, Card, Empty, ErrorBox, HeatCell, Icon, Kpi, LegacyToggle, Loading, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
+import { Agent, Card, Empty, ErrorBox, HeatCell, Icon, Kpi, Loading, ScopeSelect, Origin, PageHead, Score, Source, Status, Tabs, Toast, Verdict, useJudgeLabel } from "@/components/ui";
 import { API, agentFamily, api, ago, fx, pct, secs, setQuery, short, usd, useApi, useQuery } from "@/lib/api";
 import { maskText, useLang, useT } from "@/lib/i18n";
-import { agentName, useFocus, useShowLegacy } from "@/lib/focus";
+import { agentName, useFocus } from "@/lib/focus";
+import { inScope, useScope } from "@/lib/scope";
+import { WorkflowWorkspace } from "@/components/WorkflowParts";
 
 export default function Benchmarks() {
   const q = useQuery();
@@ -82,16 +84,15 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
   // spec v5.1 UI51-1: Milestones only narrows the list; ticked runs and the comparison below are unaffected
   // real-data first: when this domain has real agent runs, finished mock simulator runs are listed only on request (?mock=1)
   const q = useQuery();
-  // 2026-12-08 cleanup: legacy V4 runs (imported V4 reports, earlier builds) are listed only behind "Legacy V4";
-  // a ticked run stays listed whatever the toggle says
-  const [showLegacy, setShowLegacy] = useShowLegacy();
+  // 2026-12-08 IA: one comparison basis (?scope=) instead of the legacy / mock / subset switches; a ticked run or one
+  // that needs action stays listed whatever the basis
   const focus = useFocus();
   const nm = (l: string) => agentName(focus, l);
-  const legacyCount = allRuns.filter((r) => r.legacy).length;
+  const [scope, setScope, avail] = useScope(allRuns.filter((r) => r.status === "done"), focus?.release?.version_id);
   const ticked0 = ids ? ids.split(",") : [];
-  const focusRuns = allRuns.filter((r) => showLegacy || !r.legacy || ticked0.includes(r.id));
+  const focusRuns = allRuns.filter((r) => inScope(r, scope, focus?.release?.version_id) || ticked0.includes(r.id) || r.status !== "done");
   const hasReal = allRuns.some(isRealRun);
-  const showMock = !hasReal || q.get("mock") === "1";
+  const showMock = true;                                  // the basis decides (Simulated data), not a separate switch
   const mockCount = allRuns.filter((r) => !isRealRun(r)).length;
   const ticked = ids ? ids.split(",") : [];
   const runs = (milestones ? focusRuns.filter((r) => r.config?.pinned) : focusRuns).filter((r) => showMock || isRealRun(r) || ticked.includes(r.id) || r.status !== "done");  // runs that need action stay listed
@@ -153,10 +154,8 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                 {tr(on ? "Milestones only" : "All runs")} <span className="faint num">{on ? focusRuns.filter((r) => r.config?.pinned).length : focusRuns.length}</span></button>
             ))}
           </div>
-          <LegacyToggle count={legacyCount} on={showLegacy} set={setShowLegacy} testId="bench-legacy" />
-          {hasReal && mockCount > 0 && <button className={`btn btn-sm ${showMock ? "btn-primary" : ""}`} data-testid="bench-show-mock"
-            onClick={() => setQuery({ mock: showMock ? null : "1" }, true)} title={tr("Mock simulator runs are demo and test data, never evidence about the real agent")}>
-            {tr("Mock runs")} <span className="faint num">{mockCount}</span></button>}
+
+          <ScopeSelect value={scope} onChange={(s) => setQuery({ scope: s, ids: null }, true)} available={avail} testId="bench-scope" />
           <button className="btn btn-sm btn-ghost" data-testid="runs-expand" onClick={() => setExpand(!expand)}>{tr(expand ? "Collapse" : "Expand")}</button>
         </div>}>
         <div className={`${expand ? "max-h-[640px]" : "max-h-[168px]"} overflow-auto scroll-thin mt-2`} data-testid="runs-table">
@@ -166,7 +165,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
               {runs.map((r) => (
                 <tr key={r.id} className="click" onClick={() => router.push(`/benchmarks/?id=${r.id}`)}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" disabled={r.status !== "done"} checked={sel.includes(r.id)} onChange={() => toggle(r.id)} /></td>
-                  <td className="font-medium">{r.name}</td>
+                  <td className="font-medium" title={r.name}>{r.display_name || r.name}</td>
                   <td><Agent label={r.label} keyName={r.agent_key} /></td>
                   <td className="text-[12px] muted whitespace-nowrap" data-testid="run-dataset" title={r.dataset_version_id}>{r.dataset || r.dataset_version_id.slice(-6)}{r.subset_label ? ` · ${r.subset_label}` : ""}</td>
                   <td><span className="inline-flex items-center gap-1.5">{r.status === "running" ? <Progress p={r.progress} /> : <Status s={r.status} />}
@@ -356,6 +355,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
           </Card>
         </>
       )}
+      {domain === "video_agent" && <div className="mt-3" data-testid="bench-stages"><WorkflowWorkspace sections={["stages"]} /></div>}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { Chart, base } from "@/components/Chart";
-import { Card, ErrorBox, Field, Loading, Origin, PageHead, Toast } from "@/components/ui";
+import { Card, ErrorBox, Field, Loading, Origin, PageHead, SectionTabs, TASK_TABS, Toast } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
@@ -23,6 +23,7 @@ export default function Taxonomy() {
 
   return (
     <div className="fade-in">
+      <SectionTabs items={TASK_TABS} />
       <PageHead title={tr("Taxonomy Explorer")} sub={<>{tr("Capability tree")}{" "}<span className="mono">{data[0]?.taxonomy_version}</span>{" "}{tr("and how well the task pool covers it. Empty leaves are gaps to fill.")}</>} />
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-3 items-start">
         <Card title={tr("Coverage")} sub={tr("Inner ring: category · outer ring: subcategory · click to inspect")}>

@@ -107,6 +107,14 @@ MODEL_CATALOG = (
         {"id": "deepseek-v4-pro"}, {"id": "kimi-k3.1-pro"}]},
 )
 CATALOG_VERIFIED = "2026-12-07"
+# 2026-12-08 model evaluation: USD per 1M input / output tokens, ESTIMATES for the cost columns (override in .env as
+# LDPS_MODEL_PRICES='{"qwen4-max": [1.6, 6.4]}'). Shown as "estimated" everywhere; the provider's bill is the truth.
+MODEL_PRICES = {"qwen4-max": (1.6, 6.4), "qwen3.8-max": (1.6, 6.4), "qwen-max": (1.6, 6.4), "qwen3.8-flash": (0.05, 0.4),
+                "qwen3.7-plus": (0.4, 1.2), "qwen3.7-max": (1.6, 6.4), "qwen3.6-plus": (0.4, 1.2), "qwen-plus": (0.4, 1.2)}
+try:
+    MODEL_PRICES.update({k: tuple(v) for k, v in json.loads(os.getenv("LDPS_MODEL_PRICES") or "{}").items()})
+except (ValueError, TypeError):
+    pass
 # 2026-12-08 Studio cleanup: the four purpose-picked models the selector shows first, each with a short role tag. The
 # full catalog above stays one click away ("More models") and any other name can still be typed (custom).
 PRIMARY_MODELS = (

@@ -44,6 +44,10 @@ def display_label(av: AgentVersion | None) -> str:
     prof = av.profile or {}
     if prof.get("display_label"):
         return str(prof["display_label"])
+    if "#" in (av.key or "") and prof.get("model_override"):       # a model-evaluation variant of one build
+        base = AgentVersion(key=av.key.split("#", 1)[0], label=av.label, version=av.version, kind=av.kind,
+                            profile={k: v for k, v in prof.items() if k != "model_override"})
+        return f"{display_label(base)} · {'/'.join(prof['model_override'].values())}"
     if av.key in RELEASE_NAMES:
         return RELEASE_NAMES[av.key]
     rep = prof.get("imported_report")
@@ -63,6 +67,13 @@ def subtitle(av: AgentVersion) -> str:
     report:v4_run1), which is what every score pins."""
     build = (av.key or "").split("@", 1)[-1]
     return av.label if not build or build == av.label else f"{av.label} · {build}"
+
+
+def run_display_name(run, av: AgentVersion | None, dataset: str = "", subset: str | None = None) -> str:
+    """A run as people say it: "Video Agent v5.3 · Release v1 · Core-14". The stored name (with build hashes and
+    round numbers) stays in the tooltip and on the run's page."""
+    where = " · ".join(x for x in (dataset.replace("Video Agent Workflow ", ""), subset) if x)
+    return f"{display_label(av)} · {where}" if where else display_label(av)
 
 
 def _legacy_av(av: AgentVersion) -> bool:
@@ -133,12 +144,21 @@ def info(s: Session) -> dict:
         out["release"] = {"version_id": rel.id, "dataset_id": rel.dataset_id, "name": ds.name if ds else "", "version": rel.version,
                           "label": f"Release v{rel.version}", "status": rel.status, "sample_count": rel.sample_count,
                           "frozen_by": rel.frozen_by, "frozen_at": rel.frozen_at,
+                          **{k: v for k, v in _readiness(s, rel).items() if k in ("hidden_reviewed", "hidden_total")},
                           "baseline_run_id": next((r.id for r in runs if len(_task_ids(s, r)) == rel.sample_count), runs[0].id if runs else None)}
         legacy_runs = [r.id for r in s.scalars(select(BenchmarkRun)) if sc.run_legacy(r)]
         out["legacy"]["run_ids"] = sorted(legacy_runs)
         out["legacy"]["open_reviews"] = sum(1 for it in s.scalars(select(ReviewItem).where(ReviewItem.status == "open"))
                                             if (e := s.get(Execution, it.execution_id)) and sc.execution_legacy(e))
     return out
+
+
+def _readiness(s: Session, rel: DatasetVersion) -> dict:
+    from . import dataset as dssvc
+    try:
+        return dssvc.freeze_readiness(s, rel) or {}
+    except Exception:  # noqa: BLE001  (display only)
+        return {}
 
 
 def _task_ids(s: Session, r: BenchmarkRun) -> set:

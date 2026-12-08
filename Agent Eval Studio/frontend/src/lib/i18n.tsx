@@ -25,7 +25,7 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
     let l: Lang = "en";
     try {
       const saved = localStorage.getItem("ldps-lang");
-      l = saved === "zh" || saved === "en" ? saved : navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+      l = saved === "zh" || saved === "en" ? saved : "zh";        // 2026-12-08: Chinese by default, English on request
     } catch {}
     setLangState(l);
   }, []);

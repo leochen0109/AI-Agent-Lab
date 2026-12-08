@@ -28,13 +28,13 @@ export const DEMO_STEPS: DemoStep[] = [
     href: () => "/?milestones=1",
     points: [
       "We score the agent's workflow (intake, script, anchors, storyboard, prompts, tools, edits, assembly), not the video model's aesthetics.",
-      "Every number carries its provenance: WORKFLOW (live), IMPORTED (agent reports) and MOCK (simulator) are never mixed into one line.",
-      "The Workflow Impact strip is the headline: the first versus the latest real workflow run.",
+      "One comparison basis at a time: the Core-14 standard set, the full 54 tasks, the V4 history or simulated data, never mixed into one line.",
+      "The cards answer the headline: the current version against the one before it, on the same tasks.",
     ],
     cues: [
-      { text: "Read the source mix: live workflow runs and imported agent reports.", target: "source-mix" },
-      { text: "Point at the Workflow Impact strip: first versus latest real run.", target: "impact-strip" },
-      { text: "On the trend card: the Real Workflow series across releases.", target: "trend-card" },
+      { text: "Pick the comparison basis: Core-14 by default.", target: "scope-select" },
+      { text: "The current version against the one before it, and what waits for a person.", target: "overview-kpis" },
+      { text: "On the trend card: releases on the same task set.", target: "trend-card" },
     ],
   },
   {
@@ -113,8 +113,8 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    route: "/reviews/", stage: "Stage 5", title: "Human Spot Review Overrides the AI",
-    href: (e) => (e.review_execution_id ? `/reviews/?id=${e.review_execution_id}` : "/reviews/"),
+    route: "/labeling/", stage: "Stage 5", title: "Human Spot Review Overrides the AI",
+    href: (e) => (e.review_execution_id ? `/labeling/?tab=review&id=${e.review_execution_id}` : "/labeling/?tab=review"),
     evidence: (e) => e.review_execution_id,
     points: [
       "Routed executions wait in the review queue, real agent runs first.",
@@ -144,7 +144,7 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    route: "/improvements/", stage: "Stage 8", title: "Closed-Loop Improvement on the Real Agent",
+    route: "/improvements/", stage: "Improvement loop", title: "Closed-Loop Improvement on the Real Agent",
     href: (e) => (e.cycle_id ? `/improvements/?cycle=${e.cycle_id}` : "/improvements/"),
     evidence: (e) => e.cycle_id,
     points: [
@@ -159,8 +159,8 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    route: "/workflow/", stage: "Stages 4-7", title: "Real Workflow Releases and Live-Run Safety",
-    href: () => "/workflow/",
+    route: "/benchmarks/", stage: "Stages 4-7", title: "Real Workflow Releases and Live-Run Safety",
+    href: () => "/benchmarks/?scope=history",
     points: [
       "Agent releases compared stage by stage from the agent's own reports, re-checked with this platform's rules.",
       "WF-LIVE runs always use project-level mock media; a run stops if the project does not report mock.",

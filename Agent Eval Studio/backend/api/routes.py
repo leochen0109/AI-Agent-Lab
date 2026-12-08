@@ -117,6 +117,167 @@ def overview(domain_id: str | None = None, milestones_only: bool = False, scope:
         return analysis.overview(s, domain_id, milestones_only=milestones_only, release_only=scope == "release")
 
 
+# ------------------------------------------------------------------ 2026-12-08 model evaluation
+@api.get("/model-evals")
+def me_list():
+    from ..services import model_eval
+    with session() as s:
+        return model_eval.listing(s)
+
+
+@api.get("/model-evals/options")
+def me_options():
+    """Task sets and models the launcher offers, with the estimated prices it uses."""
+    from ..services import model_eval
+    return {"subsets": [{"key": k, "label": v["label"], "tasks": len(v["task_ids"]), "rule": v.get("rule", "")}
+                        for k, v in subsets.SUBSETS.items()],
+            "models": [p["id"] for p in config.PRIMARY_MODELS] + [m for m in config.MODEL_PRESETS if m not in {p["id"] for p in config.PRIMARY_MODELS}],
+            "prices": {k: list(v) for k, v in config.MODEL_PRICES.items()}, "judge_default": config.TEXT_JUDGE_MODEL,
+            "core5": model_eval.CORE5}
+
+
+@api.post("/model-evals")
+def me_create(body: dict = Body(...)):
+    """Several text models on one task set. Without confirm_real: 400 with the estimate (nothing is spent)."""
+    from ..services import model_eval
+    models, subset = body.get("models") or [], body.get("subset") or "core-5"
+    judge = body.get("judge_model") or config.TEXT_JUDGE_MODEL
+    with session() as s:
+        try:
+            est = model_eval.estimate(s, models, subset)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if not body.get("confirm_real"):
+            raise HTTPException(400, {"message": "a model evaluation calls paid models (the agent's text model per run and the "
+                                                 "text judge); check the estimate and pass confirm_real=true", "estimate": est})
+        try:
+            me = model_eval.create(s, models, subset, judge, body.get("name", ""), body.get("created_by", ""))
+        except execution.AgentUnavailable as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        mid = me.id
+    model_eval.start(mid)
+    return {"id": mid}
+
+
+@api.get("/model-evals/probes")
+def me_probes():
+    from ..services import model_eval
+    return model_eval.probes()
+
+
+@api.get("/model-evals/{mid}")
+def me_get(mid: str):
+    from ..services import model_eval
+    with session() as s:
+        try:
+            return model_eval.detail(s, mid)
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+
+
+@api.get("/model-evals/{mid}/tasks/{task_id}")
+def me_task(mid: str, task_id: str):
+    from ..services import model_eval
+    with session() as s:
+        try:
+            return model_eval.task_side_by_side(s, mid, task_id)
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+
+
+# ------------------------------------------------------------------ 2026-12-08 data labeling
+@api.get("/labeling/queues")
+def lab_queues():
+    from ..services import labeling
+    with session() as s:
+        return labeling.queues(s)
+
+
+@api.post("/labeling/queues")
+def lab_queue_create(body: dict = Body(...)):
+    from ..services import labeling
+    with session() as s:
+        try:
+            return labeling.create_queue(s, body.get("name", ""), body.get("target_type", ""), body.get("filter") or {},
+                                         body.get("created_by", "")).to_dict()
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+
+@api.get("/labeling/items")
+def lab_items(queue: str, state: str | None = None):
+    from ..services import labeling
+    with session() as s:
+        try:
+            return labeling.items(s, queue, state)
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+
+
+@api.get("/labeling/context")
+def lab_context(target_type: str, target_id: str, stage: str = ""):
+    from ..services import labeling
+    with session() as s:
+        try:
+            return labeling.item_context(s, target_type, target_id, stage)
+        except PermissionError as e:
+            raise HTTPException(403, f"{e}: hidden samples are reviewed only through hidden review")
+
+
+@api.post("/labels")
+def lab_add(body: dict = Body(...)):
+    """Confirm or correct one object's labels: {target_type, target_id, stage?, values: {field: value}, labeler, reason?}."""
+    from ..services import labeling
+    with session() as s:
+        try:
+            rows = labeling.add_labels(s, body.get("target_type", ""), body.get("target_id", ""), body.get("values") or {},
+                                       body.get("labeler", ""), body.get("stage", ""), body.get("reason", ""), body.get("queue_id", ""))
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return [r.to_dict() for r in rows]
+
+
+@api.get("/labeling/agreement")
+def lab_agreement():
+    from ..services import labeling
+    with session() as s:
+        return labeling.agreement(s)
+
+
+@api.get("/labels/export")
+def lab_export(queue: str, format: str = "json"):
+    import json as _json
+    from fastapi.responses import Response
+    from ..services import labeling
+    with session() as s:
+        try:
+            data = labeling.export(s, queue, format)
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+    body = data if format == "csv" else _json.dumps(data, ensure_ascii=False, indent=1)
+    media = "text/csv; charset=utf-8" if format == "csv" else "application/json"
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="labels_{queue}.{"csv" if format == "csv" else "json"}"'})
+
+
+@api.post("/labels/apply")
+def lab_apply(body: dict = Body(...)):
+    """Labeled tasks flow back as a new DRAFT dataset version (frozen versions are never changed)."""
+    from ..services import labeling
+    with session() as s:
+        try:
+            v = labeling.apply_to_new_version(s, body.get("queue", ""), body.get("name", ""), body.get("created_by", ""),
+                                              bool(body.get("only_agreed", True)))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"version_id": v.id, "dataset_id": v.dataset_id, "samples": v.sample_count, "status": v.status}
+
+
 @api.get("/focus")
 def focus_info():
     """What the UI opens on (the active frozen release), a readable name per agent version (the exact label and
@@ -799,6 +960,8 @@ def bench_list(domain_id: str | None = None):
         return [{**r.to_dict(), "label": avs[r.agent_version_id].label, "agent_key": avs[r.agent_version_id].key,
                  "display_label": focus.display_label(avs[r.agent_version_id]), "legacy": sc.run_legacy(r),
                  "group": subsets.group_key(r, dvs.get(r.dataset_version_id)),
+                 "display_name": focus.run_display_name(r, avs[r.agent_version_id], names.get(dvs[r.dataset_version_id].dataset_id, "") if r.dataset_version_id in dvs else "",
+                                                        subsets.subset_label(subsets.subset_of(r, dvs.get(r.dataset_version_id)))),
                  "subset_label": subsets.subset_label(subsets.subset_of(r, dvs.get(r.dataset_version_id))),
                  "released_at": avs[r.agent_version_id].released_at, "dataset": dataset(r.dataset_version_id)}
                 for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()))

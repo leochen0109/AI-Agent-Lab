@@ -87,6 +87,12 @@ class WanjingWorkflowAgent(AgentAdapter):
         if project_mock:
             body["media_mode"] = "mock"
             sent.append("media_mode")
+        if cfg.get("model_override"):                     # contract I6: this project's own text models
+            if not h.get("supports_project_models") and not (h.get("version") or {}).get("supports_project_models"):
+                res.status, res.error = "failed", {"type": "unsupported", "message": "the video agent cannot set models per project (contract I6)"}
+                return res
+            body["models"] = dict(cfg["model_override"])
+            sent.append("models")
         if has_base:
             body["seed_project"] = spec["base"]
             sent.append("seed_project")
