@@ -1255,6 +1255,6 @@ Object.assign(ZH, {
   "Recommended": "推荐", "Current": "当前", "More models…": "更多模型…", "Fewer models": "收起更多模型",
   "SOTA · LLM / Improver": "SOTA · 主模型 / 改进器", "SOTA · Independent Judge": "SOTA · 独立评审",
   "Baseline Judge · v5.2": "基线评审 · v5.2", "Fast / Low-cost": "快速 / 低成本",
-  "Legacy V4": "历史 V4", "Hide legacy V4": "隐藏历史 V4", "Frozen": "已冻结", "frozen by {f}": "冻结人 {f}",
+  "same tasks, subset": "同口径子集", "Legacy V4": "历史 V4", "Hide legacy V4": "隐藏历史 V4", "Frozen": "已冻结", "frozen by {f}": "冻结人 {f}",
   "Legacy V4 fixtures, imported V4 reports and earlier builds: kept in full, hidden from the default view": "历史 V4 固定用例、导入的 V4 报告与早期构建：完整保留，默认视图中隐藏",
 });

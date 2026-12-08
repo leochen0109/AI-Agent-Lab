@@ -55,10 +55,14 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
     if sc.active:
         legacy_exe = {e.id for e in s.scalars(select(Execution)) if sc.execution_legacy(e)}
         rows = [r for r in rows if r["execution_id"] not in legacy_exe]
-    runs = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
-            if (not domain_id or (r.domain_id or "video_agent") == domain_id) and not sc.run_legacy(r)]
+    from . import subsets
+    every = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
+             if not domain_id or (r.domain_id or "video_agent") == domain_id]
     avs = {a.id: a for a in s.scalars(select(AgentVersion))}
-    latest = max(runs, key=lambda r: r.created_at) if runs else None      # the KPI: the run made most recently
+    focus_runs = [r for r in every if not sc.run_legacy(r)]
+    latest = max(focus_runs, key=lambda r: r.created_at) if focus_runs else None      # the KPI: the run made most recently
+    # the trend keeps the V4 fixture history (its own dataset tab) even in release focus; only stray rebuilds stay out
+    runs = [r for r in every if avs[r.agent_version_id].key not in focus.LEGACY_KEYS] if sc.active else focus_runs
     # the trend axis is release order: an old baseline imported today still sits left of the releases that followed it
     runs = sorted(runs, key=lambda r: (avs[r.agent_version_id].released_at or 0, r.created_at))
     dvs = {v.id: v for v in s.scalars(select(DatasetVersion).where(DatasetVersion.id.in_({r.dataset_version_id for r in runs})))} if runs else {}
@@ -68,7 +72,11 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
         dv = dvs.get(r.dataset_version_id)
         ds = dsets.get(dv.dataset_id) if dv else None
         m, wf = r.metrics or {}, (r.metrics or {}).get("workflow") or {}
+        sub = subsets.subset_of(r, dv)
         trend.append({"run_id": r.id, "label": avs[r.agent_version_id].label, "name": r.name, "created_at": r.created_at,
+                      # same caliber (2026-12-08): a subset run is its own group, never one line with a full run
+                      "group": subsets.group_key(r, dv), "subset": sub, "subset_label": subsets.subset_label(sub),
+                      "task_count": len((r.config or {}).get("task_ids") or []) or (dv.sample_count if dv else None),
                       "success_rate": m.get("success_rate"), "avg_quality": m.get("avg_quality"),
                       "series": trend_series(avs[r.agent_version_id], r),
                       "released_at": avs[r.agent_version_id].released_at,
@@ -190,15 +198,18 @@ def workflow_impact(s: Session, wf_trend: list[dict]) -> dict | None:
         return None
     groups: dict[str, list[dict]] = {}
     for p in wf_trend:
-        groups.setdefault(p["dataset_version_id"], []).append(p)
+        groups.setdefault(p.get("group") or p["dataset_version_id"], []).append(p)
     multi = [g for g in groups.values() if len(g) >= 2]
-    pool = max(multi, key=lambda g: (len(g), max(p["created_at"] for p in g))) if multi else wf_trend
+    from .subsets import CORE
+    core = [g for g in multi if g[0].get("subset") == CORE]          # the standard quick-regression set first
+    pool = core[0] if core else max(multi, key=lambda g: (len(g), max(p["created_at"] for p in g))) if multi else wf_trend
     first, last = pool[0], pool[-1]
     a, b = _impact_figures(s.get(BenchmarkRun, first["run_id"])), _impact_figures(s.get(BenchmarkRun, last["run_id"]))
-    side = lambda p, f: {"run_id": p["run_id"], "label": p["label"], "dataset": p["dataset"], "pinned": p["pinned"], **f}
+    side = lambda p, f: {"run_id": p["run_id"], "label": p["label"], "dataset": p["dataset"], "pinned": p["pinned"],
+                         "subset_label": p.get("subset_label"), **f}
     delta = {k: (round(b[k] - a[k], 4) if a[k] is not None and b[k] is not None else None) for k in IMPACT_KEYS}
     return {"baseline": side(first, a), "latest": side(last, b), "delta": delta,
-            "same_dataset": first["dataset_version_id"] == last["dataset_version_id"]}
+            "same_dataset": (first.get("group") or first["dataset_version_id"]) == (last.get("group") or last["dataset_version_id"])}
 
 
 def trend_series(av: AgentVersion, run: BenchmarkRun) -> str:

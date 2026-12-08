@@ -34,17 +34,21 @@ def evidence(s: Session) -> dict:
     live = [r for r in runs if _live(r)]
     head = (live or runs or [None])[-1]
     # before / after: the first and the last released real run on the dataset version with the most real runs
-    per_dv = Counter(r.dataset_version_id for r in runs)
+    from . import subsets
+    gk = {r.id: subsets.group_key(r, s.get(DatasetVersion, r.dataset_version_id)) for r in runs}
+    per_dv = Counter(gk[r.id] for r in runs)                  # same caliber: a subset run pairs only with its own group
     pair = None
     # 2026-12-08 cleanup: the active frozen release comes first once it has two real runs (the release baseline and
     # a verification run), so the demo lands on the release in focus rather than the legacy V4 fixtures
     from .focus import active_release
-    rel = active_release(s)
+    release_v = active_release(s)
     if per_dv and per_dv.most_common(1)[0][1] >= 2:
-        dv = rel.id if rel is not None and per_dv.get(rel.id, 0) >= 2 else per_dv.most_common(1)[0][0]
+        core = f"{release_v.id}|{subsets.CORE}" if release_v is not None else None
+        dv = next((g for g in (core, release_v.id if release_v is not None else None) if g and per_dv.get(g, 0) >= 2), None) \
+            or per_dv.most_common(1)[0][0]
         # in release order of the agent version (an imported report may be imported after a later release)
         rel = lambda r: ((s.get(AgentVersion, r.agent_version_id).released_at or r.created_at), r.created_at)  # noqa: E731
-        on = sorted((r for r in runs if r.dataset_version_id == dv), key=rel)
+        on = sorted((r for r in runs if gk[r.id] == dv), key=rel)
         pair = [on[0].id, on[-1].id]
     hidden = visibility.hidden_task_ids(s)
     failed_eid = stage = None

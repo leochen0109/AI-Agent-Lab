@@ -135,14 +135,16 @@ function TrendCard({ data, milestones, releaseId, onOpen }: { data: any; milesto
   // first), ties going to the dataset run most recently
   const groups: { id: string; pts: any[] }[] = [];
   for (const p of pts) {
-    const id = p.dataset_version_id || p.dataset || "";
+    const id = p.group || p.dataset_version_id || p.dataset || "";        // same caliber: a subset is its own group
     let g = groups.find((x) => x.id === id);
     if (!g) groups.push((g = { id, pts: [] }));
     g.pts.push(p);
   }
   const latest = (g: { pts: any[] }) => Math.max(...g.pts.map((p) => p.created_at || 0));
   // the active frozen release is the default tab when it is in the series (2026-12-08 cleanup)
-  const best = groups.find((g) => releaseId && g.id === releaseId) ?? [...groups].sort((a, b) => b.pts.length - a.pts.length || latest(b) - latest(a))[0];
+  // default tab: the standard Core-14 set, then the active frozen release, then the group with the most runs
+  const best = groups.find((g) => g.pts[0]?.subset === "core-14") ?? groups.find((g) => releaseId && g.id === releaseId)
+    ?? [...groups].sort((a, b) => b.pts.length - a.pts.length || latest(b) - latest(a))[0];
   const active = groups.find((g) => g.id === dsPick) ?? best;
   const activePts: any[] = active?.pts ?? [];
   const label = kind === "workflow" ? tr("Real Workflow: live and imported runs (real LLM, mocked media)") : tr("Mock Demo: deterministic simulator, never evidence about the real agent");
@@ -173,10 +175,10 @@ function TrendCard({ data, milestones, releaseId, onOpen }: { data: any; milesto
             return (
               <button key={g.id} role="tab" aria-selected={on} data-testid="trend-dataset-tab" data-dataset={g.id}
                 className={`btn btn-sm ${on ? "btn-primary" : ""}`} onClick={() => setDsPick(g.id)} title={p0.dataset}>
-                <span className="truncate max-w-[260px]">{p0.dataset || tr("dataset")}</span>
+                <span className="truncate max-w-[260px]">{p0.dataset || tr("dataset")}{p0.subset_label ? ` · ${p0.subset_label}` : ""}</span>
                 <span className="pill text-[10.5px]" style={on ? { background: "rgba(255,255,255,.2)", color: "inherit" } : { background: "var(--panel-2)", color: "var(--ink-2)" }}>
-                  {tr(p0.dataset_tier === "regression" ? "regression set" : "release set")}</span>
-                {p0.sample_count != null && <span className="num" style={{ opacity: .75 }}>· {tr("{n} tasks in set", { n: p0.sample_count })}</span>}
+                  {tr(p0.subset ? "same tasks, subset" : p0.dataset_tier === "regression" ? "regression set" : "release set")}</span>
+                {(p0.task_count ?? p0.sample_count) != null && <span className="num" style={{ opacity: .75 }}>· {tr("{n} tasks in set", { n: p0.task_count ?? p0.sample_count })}</span>}
                 <span className="num" style={{ opacity: .75 }}>({g.pts.length})</span>
               </button>
             );

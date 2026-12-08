@@ -40,20 +40,25 @@ function pickDefault(runs: any[]): string[] {
   // real agent runs first: the page opens on real evidence whenever there is a dataset with two real runs
   const realDone = runs.filter((r) => r.status === "done" && isRealRun(r));
   const per: Record<string, number> = {};
-  for (const r of realDone) per[r.dataset_version_id] = (per[r.dataset_version_id] || 0) + 1;
-  if (realDone.some((r) => per[r.dataset_version_id] >= 2)) return pickFrom(realDone);
+  for (const r of realDone) per[gk(r)] = (per[gk(r)] || 0) + 1;
+  if (realDone.some((r) => per[gk(r)] >= 2)) return pickFrom(realDone);
   return pickFrom(runs.filter((r) => r.status === "done"));
 }
+
+/** Same caliber (2026-12-08): runs compare by default only within one dataset version AND one task subset. */
+const gk = (r: any) => r.group || r.dataset_version_id;
 
 function pickFrom(done: any[]): string[] {
   if (!done.length) return [];
   // newest first: the newest dataset version with two or more finished runs, so the page opens on a real comparison;
   // only when no dataset has two runs, the newest run's dataset
   const count: Record<string, number> = {};
-  for (const r of done) count[r.dataset_version_id] = (count[r.dataset_version_id] || 0) + 1;
-  const dv = (done.find((r) => count[r.dataset_version_id] >= 2) || done[0]).dataset_version_id;
+  for (const r of done) count[gk(r)] = (count[gk(r)] || 0) + 1;
+  // the standard Core-14 set first when it has two runs, then the newest group with two or more
+  const core = done.find((r) => String(gk(r)).endsWith("|core-14") && count[gk(r)] >= 2);
+  const dv = gk(core || done.find((r) => count[gk(r)] >= 2) || done[0]);
   const latest: Record<string, any> = {};
-  for (const r of done.filter((r) => r.dataset_version_id === dv)) if (!latest[r.label]) latest[r.label] = r;
+  for (const r of done.filter((r) => gk(r) === dv)) if (!latest[r.label]) latest[r.label] = r;
   const order = ["V1", "V2", "V3", "REAL", "CODE-V1", "CODE-V2"];
   return Object.values(latest).sort((a: any, b: any) => order.indexOf(agentFamily(a.label)) - order.indexOf(agentFamily(b.label))).map((r: any) => r.id);
 }
@@ -163,7 +168,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" disabled={r.status !== "done"} checked={sel.includes(r.id)} onChange={() => toggle(r.id)} /></td>
                   <td className="font-medium">{r.name}</td>
                   <td><Agent label={r.label} keyName={r.agent_key} /></td>
-                  <td className="text-[12px] muted whitespace-nowrap" data-testid="run-dataset" title={r.dataset_version_id}>{r.dataset || r.dataset_version_id.slice(-6)}</td>
+                  <td className="text-[12px] muted whitespace-nowrap" data-testid="run-dataset" title={r.dataset_version_id}>{r.dataset || r.dataset_version_id.slice(-6)}{r.subset_label ? ` · ${r.subset_label}` : ""}</td>
                   <td><span className="inline-flex items-center gap-1.5">{r.status === "running" ? <Progress p={r.progress} /> : <Status s={r.status} />}
                     {(r.status === "cancelled" || r.status === "failed") && <button className="btn btn-sm" data-testid="resume-run"
                       onClick={(e) => { e.stopPropagation(); resumeRun(r.id); }}>{tr("Resume")}</button>}</span></td>

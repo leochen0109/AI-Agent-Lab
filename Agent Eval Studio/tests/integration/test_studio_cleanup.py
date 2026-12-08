@@ -107,7 +107,8 @@ def test_snapshot_opens_on_release_v1_with_legacy_v4_behind_the_toggle(snap):
     assert not sc.run_legacy(s.get(BenchmarkRun, BASELINE))
     o = analysis.overview(s, "video_agent", release_only=True)
     assert o["kpi"]["total_tasks"] == 54 and o["focus"]["release_version_id"] == RELEASE_V1
-    assert {p["dataset_version_id"] for p in o["workflow_trend"]} == {RELEASE_V1}
+    # release KPIs only; the trend keeps the V4 fixture history as its own dataset tab (2026-12-08)
+    assert all(p["dataset_version_id"] == RELEASE_V1 or p["dataset"].startswith("V4 workflow fixtures") for p in o["workflow_trend"])
     every = analysis.overview(s, "video_agent")
     assert o["kpi"]["pending_reviews"] < every["kpi"]["pending_reviews"]
     assert info["legacy"]["open_reviews"] == every["kpi"]["pending_reviews"] - o["kpi"]["pending_reviews"]
@@ -120,3 +121,52 @@ def test_snapshot_guided_demo_evidence_has_no_nulls(snap):
     ev = demo_evidence.evidence(s)
     assert [k for k, v in ev.items() if v is None] == []
     assert ev["dataset_version_id"] == RELEASE_V1
+
+
+# ------------------------------------------------------------------ Core-14 and same-caliber trends (2026-12-08)
+def test_core14_is_a_fixed_rule_based_subset_without_hidden_tasks(snap):
+    from backend.services import subsets
+    s, _ = snap
+    spec = subsets.SUBSETS[subsets.CORE]
+    rows = {x.task_id: x.split for x in s.scalars(select(DatasetSample).where(DatasetSample.version_id == RELEASE_V1))}
+    assert len(spec["task_ids"]) == 14 and all(rows[t] in ("dev", "val") for t in spec["task_ids"])
+    import hashlib
+    from collections import defaultdict
+    from backend.models import Task
+    by = defaultdict(list)
+    for t in s.scalars(select(Task).where(Task.id.in_([k for k, v in rows.items() if v in ("dev", "val")]))):
+        by[t.subcategory].append(t.id)
+    h = lambda t: hashlib.sha256((t + "core-v1").encode()).hexdigest()  # noqa: E731
+    want = []
+    for cat, ids in sorted(by.items()):
+        ids = sorted(ids, key=h)
+        if cat == "edit":
+            want += [t for t in ids if rows[t] == "dev"][:2] + [t for t in ids if rows[t] == "val"][:1]
+        else:
+            want += ids[:2 if cat == "edge_case" else 1]
+    assert sorted(want) == sorted(spec["task_ids"])                      # the rule, not a hand pick
+
+
+def test_slice_reuses_the_baseline_and_trends_never_mix_task_sets(tmp_path):
+    from backend.services import subsets
+    db = tmp_path / "ldps.db"
+    with gzip.open(SNAPSHOT, "rb") as src, open(db, "wb") as dst:
+        shutil.copyfileobj(src, dst)
+    eng = create_engine(f"sqlite:///{db.as_posix()}")
+    with Session(eng) as s:
+        n_exec = s.scalar(select(func.count()).select_from(__import__("backend.models", fromlist=["Execution"]).Execution))
+        sl = subsets.slice_run(s, BASELINE)
+        assert subsets.slice_run(s, BASELINE).id == sl.id                 # idempotent
+        assert sl.metrics["tasks"] == 14 and (sl.config or {})["derived_from"] == BASELINE
+        assert s.scalar(select(func.count()).select_from(__import__("backend.models", fromlist=["Execution"]).Execution)) == n_exec
+        base = {x.task_id: (x.success, x.weighted_score) for x in s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id == BASELINE))}
+        for x in s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id == sl.id)):
+            assert base[x.task_id] == (x.success, x.weighted_score)       # the full run's own numbers
+        o = analysis.overview(s, "video_agent", release_only=True)
+        groups = {}
+        for p in o["workflow_trend"]:
+            groups.setdefault(p["group"], set()).add(p["task_count"])
+        assert all(len(v) == 1 for v in groups.values())                  # one task count per line
+        assert f"{RELEASE_V1}|core-14" in groups and RELEASE_V1 in groups
+        assert any(p["dataset"].startswith("V4 workflow fixtures") for p in o["workflow_trend"])   # V4 history shown
+    eng.dispose()

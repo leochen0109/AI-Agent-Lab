@@ -28,15 +28,16 @@ export default function WorkflowPage() {
   const groups = useMemo(() => {
     const out: { id: string; dataset: string; tier: string; runs: any[] }[] = [];
     for (const r of wfRuns) {
-      let g = out.find((x) => x.id === r.dataset_version_id);
-      if (!g) out.push((g = { id: r.dataset_version_id, dataset: r.dataset || r.dataset_version_id.slice(-6), tier: "", runs: [] }));
+      const id = r.group || r.dataset_version_id;                  // a task subset is its own column group
+      let g = out.find((x) => x.id === id);
+      if (!g) out.push((g = { id, dataset: (r.dataset || r.dataset_version_id.slice(-6)) + (r.subset_label ? ` · ${r.subset_label}` : ""), tier: "", runs: [] }));
       g.runs.push(r);
     }
     return out;
   }, [wfRuns]);
   const [dsPick, setDsPick] = useState<string | null>(null);
   const newest = (g: { runs: any[] }) => Math.max(...g.runs.map((r) => r.created_at || 0));
-  const best = groups.find((g) => g.id === focus?.release?.version_id)
+  const best = groups.find((g) => g.id.endsWith("|core-14")) ?? groups.find((g) => g.id === focus?.release?.version_id)
     ?? [...groups].sort((a, b) => b.runs.length - a.runs.length || newest(b) - newest(a))[0];
   const group = groups.find((g) => g.id === dsPick) ?? best;
   const dsRuns: any[] = group?.runs ?? [];

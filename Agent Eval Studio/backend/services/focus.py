@@ -23,7 +23,7 @@ from ..models import (AgentVersion, BenchmarkRun, Dataset, DatasetSample, Datase
 # (or put "display_label" into that agent version's profile, which wins over this table).
 RELEASE_NAMES = {
     "wanjing-workflow@0.1.0+c392dcc7": "Video Agent v5.2",
-    "wanjing-workflow@5.3.0+5ffef240": "Video Agent v5.3",      # 7f13a90: Release v1 patterns, qwen4-max, happywan-prime
+    "wanjing-workflow@5.3.0+c0fd59bc": "Video Agent v5.3",      # f704539, accepted on Core-14 (bench_2612081eb2279d)
     "wanjing-workflow@0.1.0+6fa2d4d2": "Video Agent v5.2 · build 6fa2d4",
     "wanjing-workflow@0.1.0+6063b6b3": "Video Agent v5.2 · build 6063b6",
     "wanjing-workflow@0.1.0+b0fa71fa": "Video Agent V4 · live build",
@@ -49,6 +49,12 @@ def display_label(av: AgentVersion | None) -> str:
     rep = prof.get("imported_report")
     if rep and rep in REPORT_NAMES:
         return REPORT_NAMES[rep]
+    # any other live workflow build that reports a release number: "Video Agent v5.3 · build 0b9716" (the accepted build
+    # of a release gets its plain name in RELEASE_NAMES)
+    app = str(((prof.get("version") or {}).get("app_version")) or "")
+    if prof.get("eval_mode") == "workflow" and app and app != "0.1.0" and "+" in (av.key or ""):
+        mm = ".".join(app.split(".")[:2])
+        return f"Video Agent v{mm} · build {av.key.split('+')[-1][:6]}"
     return av.label
 
 
@@ -88,7 +94,9 @@ class Scope:
         return self.release is not None
 
     def execution_legacy(self, e: Execution) -> bool:
-        return self.active and (e.agent_version_id in self.legacy_av_ids or e.task_id in self.legacy_task_ids)
+        # a Mock V1-V3 simulator run on release tasks is trend context only (Mock tab), never a release KPI or review
+        return self.active and (e.agent_version_id in self.legacy_av_ids or e.task_id in self.legacy_task_ids
+                                or (e.mode == "mock" and e.task_id in self.release_task_ids))
 
     def run_legacy(self, r: BenchmarkRun) -> bool:
         return self.active and (r.dataset_version_id in self.legacy_version_ids or r.agent_version_id in self.legacy_av_ids)

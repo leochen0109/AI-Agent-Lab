@@ -17,7 +17,7 @@ from ..evaluation import judges
 from ..models import (AccessLog, AgentVersion, Artifact, BenchmarkRun, Dataset, DatasetVersion, Execution,
                       ImprovementRecord, PipelineRun, Requirement, ReviewItem, Rubric, Subtask, Task, TaxonomyNode)
 from ..services import (analysis, annotation, benchmark, dataset as dssvc, execution, focus, llm, playground,
-                        requirement as reqsvc, rubric as rubsvc, taxonomy, visibility, workflow)
+                        requirement as reqsvc, rubric as rubsvc, subsets, taxonomy, visibility, workflow)
 from ..evaluation import text_judge
 
 
@@ -764,6 +764,11 @@ def bench_create(body: dict = Body(...)):
             if bad:
                 raise HTTPException(400, f"task_ids not in this dataset version / splits: {bad[:5]}")
             cfg["task_ids"] = list(dict.fromkeys(body["task_ids"]))
+            # a task list that is exactly a named subset (Core-14) is tagged with it, so trends group it by name
+            named = next((k for k, v in subsets.SUBSETS.items() if v["dataset_version_id"] == body["dataset_version_id"]
+                          and set(v["task_ids"]) == set(cfg["task_ids"])), None)
+            if named:
+                cfg["subset"] = named
         if (av.kind == "real" or cfg.get("text_judge")) and not body.get("confirm_real"):
             _404(s.get(DatasetVersion, body["dataset_version_id"]))
             est = benchmark.estimate(s, body["dataset_version_id"], av, body.get("splits"), cfg)
@@ -793,6 +798,8 @@ def bench_list(domain_id: str | None = None):
         sc = focus.scope(s)
         return [{**r.to_dict(), "label": avs[r.agent_version_id].label, "agent_key": avs[r.agent_version_id].key,
                  "display_label": focus.display_label(avs[r.agent_version_id]), "legacy": sc.run_legacy(r),
+                 "group": subsets.group_key(r, dvs.get(r.dataset_version_id)),
+                 "subset_label": subsets.subset_label(subsets.subset_of(r, dvs.get(r.dataset_version_id))),
                  "released_at": avs[r.agent_version_id].released_at, "dataset": dataset(r.dataset_version_id)}
                 for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()))
                 if not domain_id or (r.domain_id or domains.DEFAULT_DOMAIN) == domain_id]
