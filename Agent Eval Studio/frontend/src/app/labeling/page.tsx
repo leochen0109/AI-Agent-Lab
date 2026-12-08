@@ -215,7 +215,7 @@ function LabelForm({ item, fields, who, queueId, onSaved, onMove }: { item: any;
     <Card title={tr("Label")} attrs={{ "data-testid": "label-form" }}>
       <div className="rounded-lg px-3 py-2 mt-2 text-[12.5px]" style={{ background: "var(--accent-soft)" }} data-testid="label-ai">
         <div className="font-medium" style={{ color: "var(--accent)" }}>{tr("AI suggestion")}</div>
-        <div className="muted mt-0.5">{item.ai_reason}</div>
+        <div className="muted mt-0.5">{tr(item.ai_reason || "")}</div>
       </div>
       <div className="space-y-3 mt-3">
         {fields.map(([f, kind]) => (

@@ -929,6 +929,8 @@ export const ZH_PATTERNS: [RegExp, string][] = [
   [/^no deliverable \(execution (\w+)\)$/, "无交付物（执行状态 $1）"],
   [/^manifest has no '(.+)'$/, "清单中没有「$1」"],
   [/^VLM judge error: /, "视觉评委出错："],
+  [/^category and difficulty from the task \((.+?)\); the requirement parser found ambiguities: (.*)$/, "类别与难度取自任务本身（$1）；需求解析发现歧义：$2"],
+  [/^category and difficulty from the task \((.+?)\)$/, "类别与难度取自任务本身（$1）"],
   [/^the model call failed \((.*)\): used the fixed templates instead$/, "模型调用失败（$1）：已改用固定模板"],
 ];
 
@@ -1339,5 +1341,6 @@ Object.assign(ZH, {
 });
 Object.assign(ZH, {
   "New queue": "新建队列", "Benchmark run": "基准运行", "Dataset version": "数据集版本", "Create": "创建",
-  "Pick a finished benchmark run": "选择一次已完成的基准运行", "Pick a dataset version": "选择数据集版本",
+  "Pick a finished benchmark run": "选择一次已完成的基准运行", "rules passed": "规则全部通过", "no rule applies": "没有适用的规则",
+  "every hard rule and the text judge passed": "所有硬规则和文本评审都通过", "not evaluated": "尚未评测", "Pick a dataset version": "选择数据集版本",
 });
