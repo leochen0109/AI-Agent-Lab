@@ -238,6 +238,67 @@ def tag_text(text: str) -> dict:
             "reason": f"{primary}: rule score {top:g}" + (f", margin {margin:g}" if len(ranked) > 1 else "")}
 
 
+
+# Chinese text of each leaf (definition, boundary rules) for the Chinese UI; the English ones in LEAVES stay the source for the docs.
+ZH_TEXT: dict[str, tuple[str, list[str]]] = {
+    "drama_twist": ("围绕误会、隐藏身份或反转展开的人物冲突剧情。笑点或泪点需要铺垫，所以 Agent 必须跨镜头规划节拍。",
+                    ["出现反转或隐藏身份（误会、其实是、互换身份、结果……）就归这里，哪怕整体基调很温暖。",
+                     "原本的计划被突发事件打断（告白被突如其来的停电打断）也算剧情反转：归这里，即使没有隐藏身份。",
+                     "没有反转、氛围安静：电影短片；没有反转、重点是温暖的日常瞬间：温情生活故事。"]),
+    "cinematic_short": ("以情绪氛围为主的叙事，有场景、主角和一条弧线，靠氛围而不是包袱取胜：悬疑、孤独、一次安静的相遇。",
+                        ["有氛围和弧线，没有反转也没有卖点：归这里。",
+                         "出现片名、多句长梗概或类型词（电影、悬疑、科幻）时，边界模糊的需求倾向归这里。",
+                         "普通人之间低冲突的日常瞬间是温情生活故事，不归这里。"]),
+    "warm_slice": ("关于家人、邻居或一件有记忆的旧物的小而温暖的日常故事。情感来自关心与时间的流逝，而不是冲突。",
+                   ["关心、记忆、普通人、没有冲突推动：归这里，包括只有一句“一件旧物”的简短需求。",
+                    "如果由误会或反转推动：短剧反转。",
+                    "如果影片只是把一件物品的外观展示出来：质感展示广告。"]),
+    "product_feature": ("以传达某一产品的具体卖点（数字、功能、材质）为任务的广告。Rubric 必须检查每个卖点是否真的被展示或说出。",
+                        ["只要出现硬性参数或承诺（12小时、22分贝、三秒开锁、260克、主打……）就归这里。",
+                         "只有氛围、质感或“高级感”而没有任何承诺：质感展示广告。",
+                         "以软件 APP 能做什么来描述的软件产品：应用宣传。"]),
+    "brand_showcase": ("售卖对产品或品牌的感觉的影片：质感、工艺、氛围。几乎没有硬性参数，评判的是画面和调性。",
+                       ["“高级感”“质感”“意境”“科技感”“展示”且没有数字承诺：归这里。",
+                        "没有产品参数的品牌或地点宣传（一家面包店、品牌开场动画）也归这里，并加上时长或语言要素。",
+                        "出现了参数：产品卖点广告。"]),
+    "app_promo": ("针对一款软件产品的宣传片：影片必须通过用户场景和界面瞬间展示应用的价值。",
+                  ["产品是 APP 或某个软件功能（记账、日历、口语陪练）：归这里。",
+                   "实体设备附带一个 App：产品卖点广告。"]),
+    "music_video": ("由一首歌的节奏带动的影片：节奏、情绪和意象主导，剧情可有可无，剪辑跟着节拍走。",
+                    ["出现 MV 字样、音乐类型（电子乐、民谣、钢琴、流行）或“节奏”就归这里。",
+                     "抒情的回忆片段，没有剧情、没有卖点、也没有指明类型（夏日海边的青春回忆）：语料自带标注把它归为 MV；当需求纯粹是情绪、青春或回忆时保留在这里。"]),
+    "creative_imagery": ("一个超现实或隐喻的画面在运动：一样东西变成另一样东西。没有带目标的角色，变形本身就是整部影片。",
+                         ["化作、变成、长成、挣脱、沉入……描述一件物体或一个场景的变形：归这里。",
+                          "如果有人在变形过程中追求某个目标，则按电影短片处理。"]),
+    "news_explainer": ("信息类影片：为观众解释、简报或回顾事实。准确性、结构和旁白比画面更重要。",
+                       ["讲清楚、解读、快讯、回顾、纪录（解释、简报、回顾、记录）：归这里，包括纪录片风格的“一天城市”简报。",
+                        "以新闻体口吻讲述的虚构故事（例如第一人称的演练故事）仍归这里，并带上第一人称要素。"]),
+    "scene_clip": ("一个人、动物或地点做一件事的短画面，没有剧情也没有卖点。评判的是镜头、光线和运动质量。",
+                   ["只有“主体 + 动作 + 场景”的具体画面，别无其他（日落时在海滩上奔跑的人）：归这里。",
+                    "加上用途词（广告、故事、MV）就转到对应的子类。"]),
+    "underspecified": ("信息太少无从下手：没有主体、没有用途、没有规格。正确的做法是追问或选择安全的默认值，所以 Rubric 评判的是 Agent 如何处理这个缺口。",
+                       ["有效内容不足约 12 个字，或只有动词和渠道（做个视频、来一段、发朋友圈）而没有主体：归这里。",
+                        "虽短但仍有明确主体的需求（一滴墨在水中化作山河）不归这里。"]),
+    "edit_appearance": ("修改某个具名角色或道具的外观（颜色、服装），其余保持不变。检查点是它出现的所有镜头保持一致。",
+                        ["具名人物或物体的颜色、服装：归这里。",
+                         "整部影片的风格或画幅：整体风格与画幅修改。"]),
+    "edit_global_style": ("修改整部影片的某个属性：画风、调色或画幅。检查点是每个镜头都跟随修改，其他内容没有漂移。",
+                          ["整体、风格、画风、画幅、横屏/竖屏 + 目标值：归这里。",
+                           "只改某一个镜头：镜头动作改写。"]),
+    "edit_shot_action": ("改写某个编号镜头里发生的事（动作、景别）。检查点是被改的镜头变了，相邻镜头没变。",
+                         ["第N个镜头改成：某个动作或景别（特写、蹲下、跑出去）：归这里。",
+                          "只改该镜头的台词或旁白：台词与旁白改写。"]),
+    "edit_dialogue_narration": ("替换某个编号镜头里说出或旁白的文字。检查点是新文字、口型/时长是否对得上，以及画面不变。",
+                                ["台词或旁白 + 一段带引号的新文字：归这里。",
+                                 "只改音色：配音音色替换。"]),
+    "edit_voice": ("更换某个角色由谁配音（音色或声音名称），文字保持不变。检查点是该角色的每一句台词都换了声音。",
+                   ["配音或音色 + 一个声音名称：归这里。"]),
+    "edit_shot_delete": ("删除某个编号镜头。检查点是故事仍然连贯，编号、音频和字幕都补上了空缺。",
+                         ["删掉/删除/去掉 + 第N个镜头：归这里。"]),
+    "edit_shot_duration": ("只改变某个镜头的时长，其他不动。检查点是新的时长，以及其他镜头保持原有时长。",
+                           ["时长 + 秒数，或“其他都别动”：归这里。"]),
+}
+
 # ------------------------------------------------------------------ tree in the database
 def _leaf_id(code: str) -> str:
     return f"tx2_{code}"
@@ -268,7 +329,8 @@ def spec() -> dict:
         "version": TAX2, "rules": RULES,
         "principle": "primary = what the film is for (one leaf); secondary = up to two more purposes that clearly apply; traits = facts about the brief",
         "leaves": [{"id": _leaf_id(lf["code"]), "code": lf["code"], "parent": lf["parent"], "name": lf["en"], "name_zh": lf["zh"],
-                    "definition": lf["definition"], "boundary": lf["boundary"], "examples": lf["examples"]} for lf in LEAVES],
+                    "definition": lf["definition"], "boundary": lf["boundary"], "examples": lf["examples"],
+                    "definition_zh": ZH_TEXT[lf["code"]][0], "boundary_zh": ZH_TEXT[lf["code"]][1]} for lf in LEAVES],
         "traits": [{"tag": f"{d}:{c}", "dimension": d, "code": c, "name_zh": zh, "definition": df} for d, c, zh, df, _ in TRAITS],
         "multi_label_rules": [
             "1. Primary is the purpose of the finished film, never a trait. A product ad with a rainy mood is Product Feature Ad (not Cinematic Short).",
@@ -568,3 +630,22 @@ def label_agreement(s: Session) -> dict:
     rate = lambda x: round(x / n, 4) if n else None
     return {"labeled": n, "primary": rate(p), "secondary": rate(sec), "traits": rate(tr), "overall": rate(full),
             "by_labeler": dict(by), "primary_changes": changed[:20]}
+
+
+def label_view(s: Session, requirement_id: str | None) -> dict | None:
+    """The tax-v2 block of one labeling item (a task sample): the rule's pre-label, the current tag, and whether a person calibrated it.
+    Hidden samples never reach a queue, so nothing here needs masking."""
+    if not requirement_id:
+        return None
+    r = s.get(Requirement, requirement_id)
+    tag = s.scalar(select(RequirementTag).where(RequirementTag.requirement_id == requirement_id, RequirementTag.taxonomy_version == TAX2))
+    if r is None or tag is None:
+        return None
+    ai = _ai_of(s, r, tag)
+    human = tag.source == "human"
+    return {"requirement_id": requirement_id, "text": r.text, "origin": r.origin,
+            "ai": {**ai, "alternatives": [_node_ref(s, _leaf_id(c)) for c, v in sorted((ai["scores"] or {}).items(), key=lambda kv: -kv[1])
+                                          if _leaf_id(c) != ai["primary"]["id"]][:2]},
+            "current": {"primary": _node_ref(s, tag.primary_node_id), "secondary": [_node_ref(s, x) for x in tag.secondary_node_ids or []],
+                        "traits": tag.traits or [], "source": tag.source, "reviewer": tag.reviewer},
+            "human": human, "needs_review": ai["needs_review"] and not human, "agree": _same(ai, tag) if human else None}

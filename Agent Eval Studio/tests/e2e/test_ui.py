@@ -764,7 +764,7 @@ def test_taxonomy_v2_subclass_explorer_and_case_chain(server, ui):
     ui.goto(server + "/taxonomy/", wait_until="networkidle")
     ui.get_by_test_id("subclass-explorer").wait_for()
     assert ui.get_by_test_id("tx2-principle").is_visible()
-    ui.get_by_test_id("tx2-leaf-product_feature").click()
+    ui.get_by_test_id("tx2-bar-product_feature").click()
     assert "主打" in ui.get_by_test_id("tx2-boundary").inner_text() or "selling" in ui.get_by_test_id("tx2-boundary").inner_text().lower() or "spec" in ui.get_by_test_id("tx2-boundary").inner_text().lower()
     ui.get_by_test_id(f"tx2-case-{rid}").click()
     chain = ui.get_by_test_id("case-chain")
@@ -774,51 +774,56 @@ def test_taxonomy_v2_subclass_explorer_and_case_chain(server, ui):
     assert "咖啡杯" in ui.get_by_test_id("chain-text").inner_text()
     assert "Product Feature Ad" in ui.get_by_test_id("chain-tag-chips").inner_text()
     ui.get_by_test_id("chain-criteria").wait_for()
-    ui.get_by_test_id("tx2-leaf-edit_voice").click()
+    ui.get_by_test_id("tx2-bar-edit_voice").click()
     ui.get_by_test_id(f"tx2-case-{rid}").wait_for(state="detached")                 # filtered out by another sub-class
     ui.goto(server + "/requirements/", wait_until="networkidle")
     assert ui.get_by_test_id("req-tag").count() >= 1
 
 
-def test_labeling_tax2_tab_calibration_and_the_subclass_map(server, ui):
-    """2026-12-08: /labeling has a tax-v2 tab (queues, AI pre-label with its rule basis, a person confirms or changes it, the
-    agreement figure) and /taxonomy has a sub-class map whose bars and sunburst filter the cases."""
+def test_task_sample_card_carries_tax2_tags_and_the_taxonomy_page_is_slim(server, ui):
+    """2026-12-08: tax-v2 lives in the Task samples label card (one card: sub-class tags, difficulty, keep, ambiguity; no separate
+    tab), the AI basis is plain words, and /taxonomy shows grouped bars (no sunburst, no duplicate list)."""
     tids = make_tasks("一款便携咖啡杯，主打保温12小时、单手开盖 e2e tax2 label")
+    vid = make_version("e2e-tax2-merge", tids)
     with session() as s:
         rid = s.get(Task, tids[0]).requirement_id
-    ui.goto(server + "/labeling/?tab=tax2", wait_until="networkidle")
-    ui.get_by_test_id("tax2-labeling").wait_for()
-    for qn in ("todo", "needs_review", "calibrated", "all"):
-        assert ui.get_by_test_id(f"tax2-queue-{qn}").is_visible()
-    ui.get_by_test_id("tax2-search").fill("e2e tax2 label")
-    ui.get_by_test_id(f"tax2-item-{rid}").click()
-    ui.get_by_test_id("tax2-calibrate").wait_for()
-    assert "咖啡杯" in ui.get_by_test_id("tax2-text").inner_text()
-    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text() and "rule score" in ui.get_by_test_id("tax2-ai-reason").inner_text()
+    ui.goto(server + "/labeling/", wait_until="networkidle")
+    assert ui.get_by_test_id("labeling-tab-tax2").count() == 0                              # no separate tab any more
+    ui.get_by_test_id("label-new-queue").first.click()
+    ui.get_by_test_id("label-new-queue-source").select_option(vid)
+    ui.get_by_test_id("label-new-queue-create").click()
+    ui.get_by_test_id("label-item").first.wait_for()
+    ui.get_by_test_id("tax2-section").wait_for()
+    assert ui.get_by_test_id("label-lowconf").is_visible() and ui.get_by_test_id("label-skip").is_visible()
+    assert ui.locator("[data-testid^=label-category-]").count() == 0                        # category is the sub-class now
+    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text()
+    basis = ui.get_by_test_id("tax2-ai-reason").inner_text()
+    assert "Matched the rules" in basis and "rule score" not in basis and "margin" not in basis
+    assert ui.get_by_test_id("tax2-traits").locator("button").count() >= 10 and ui.get_by_test_id("label-difficulty-easy").is_visible()
     ui.get_by_test_id("labeler-name").fill("")
-    assert ui.get_by_test_id("tax2-save").is_disabled()                                       # a person's name is needed
+    ui.get_by_test_id("label-save").click()
+    ui.wait_for_selector("[data-testid=label-form] >> text=Enter your name")
     ui.get_by_test_id("labeler-name").fill("e2e-leo")
-    assert "Confirm the AI label" in ui.get_by_test_id("tax2-save").inner_text()
-    ui.get_by_test_id("tax2-primary").select_option("tx2_brand_showcase")                     # change the primary
-    ui.get_by_test_id("tax2-sec-warm_slice").click()
+    ui.get_by_test_id("tax2-primary").select_option("tx2_brand_showcase")                   # change the primary
+    ui.get_by_test_id("tax2-secondary-1").select_option("tx2_warm_slice")
     ui.get_by_test_id("tax2-trait-pick-audio:music").click()
-    assert "Save my correction" in ui.get_by_test_id("tax2-save").inner_text()
-    ui.get_by_test_id("tax2-note").fill("it is a brand piece")
-    ui.get_by_test_id("tax2-save").click()
-    ui.get_by_test_id("tax2-agreement").wait_for()
-    ui.get_by_test_id("tax2-queue-calibrated").click()
-    ui.get_by_test_id("tax2-search").fill("e2e tax2 label")
-    ui.get_by_test_id(f"tax2-item-{rid}").click()
+    ui.get_by_test_id("label-save").click()
+    ui.wait_for_selector("[data-testid=label-form] >> text=short reason")                   # a change needs a reason
+    ui.get_by_test_id("label-reason").fill("it is a brand piece")
+    ui.get_by_test_id("label-save").click()
+    ui.get_by_test_id("label-state-disputed").click()
+    ui.get_by_test_id("label-item").first.click()
     ui.wait_for_selector("[data-testid=tax2-by]:has-text('e2e-leo')")
-    assert "Changed" in ui.get_by_test_id(f"tax2-item-{rid}").inner_text()
-    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text()                   # the AI pre-label stays visible
-    assert "Human agreement" in ui.get_by_test_id("tax2-agreement").inner_text() and "calibrated" in ui.get_by_test_id("tax2-agreement").inner_text()
-    # the map on the taxonomy page
+    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text()                # the AI pre-label stays visible
+    ui.get_by_test_id("tax2-agreement").wait_for()
+    assert "Sub-class agreement" in ui.get_by_test_id("tax2-agreement").inner_text()
+    # the taxonomy page: grouped bars, no duplicate 18-row list, bars filter the cases
     ui.goto(server + "/taxonomy/", wait_until="networkidle")
-    ui.get_by_test_id("tx2-chart").wait_for()
-    assert ui.get_by_test_id("tx2-chart").locator("svg").count() >= 1
+    ui.get_by_test_id("tx2-bars").wait_for()
+    assert ui.locator("[data-testid^=tx2-bar-]").count() == 18 and ui.locator("[data-testid^=tx2-leaf-]").count() == 0
+    assert ui.get_by_test_id("tx2-chart").locator("svg").count() == 0 and ui.get_by_test_id("tx1-bars").is_visible()
     ui.get_by_test_id("tx2-bar-brand_showcase").click()
     ui.wait_for_function("location.search.includes('node=tx2_brand_showcase')")
-    ui.get_by_test_id(f"tx2-case-{rid}").wait_for()                                           # the corrected tag is now filed here
+    ui.get_by_test_id(f"tx2-case-{rid}").wait_for()                                         # the corrected tag is now filed here
     ui.get_by_test_id("tx2-bar-edit_voice").click()
     ui.get_by_test_id(f"tx2-case-{rid}").wait_for(state="detached")

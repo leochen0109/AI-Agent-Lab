@@ -75,9 +75,9 @@ def evidence(s: Session) -> dict:
                  if t.id not in hidden), None)
     coding = [r.id for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at))
               if r.status == "done" and r.domain_id == "coding_agent"]
-    tx_node, tx_case = _taxonomy_case(s)
+    tx_node, tx_case, tx_task = _taxonomy_case(s)
     return {
-        "taxonomy_node_id": tx_node, "taxonomy_case_id": tx_case,
+        "taxonomy_node_id": tx_node, "taxonomy_case_id": tx_case, "taxonomy_task_id": tx_task,
         "real_run_id": head.id if head else None,
         "real_run_is_live": bool(head and _live(head)),
         "compare_ids": pair,
@@ -91,15 +91,20 @@ def evidence(s: Session) -> dict:
     }
 
 
-def _taxonomy_case(s: Session) -> tuple[str | None, str | None]:
-    """tax-v2: a visible tagged requirement with the most runs (a real one first), so the demo lands on a full case chain.
+def _taxonomy_case(s: Session) -> tuple[str | None, str | None, str | None]:
+    """tax-v2: a visible tagged requirement with the most runs (a real one first), so the demo lands on a full case chain; and one
+    of its tasks that sits in the Core-14 labeling queue (any visible task when none does), so the labeling step opens on it.
     Only ids are returned; hidden samples are never picked."""
-    from . import taxonomy_v2
+    from . import subsets, taxonomy_v2
+    core = set(subsets.SUBSETS[subsets.CORE]["task_ids"])
     rows = [c for c in taxonomy_v2.cases(s, limit=1000)["cases"] if not c["hidden"]]
     if not rows:
-        return None, None
+        return None, None, None
     best = max(rows, key=lambda c: (c["runs"], c["origin"] == "real", c["tag"]["status"] != "needs_review"))
-    return best["tag"]["primary"]["id"], best["requirement_id"]
+    in_core = [c for c in rows if any(x["id"] in core and not x["hidden"] for x in c["tasks"])]
+    lab = max(in_core or [best], key=lambda c: (c["runs"], c["origin"] == "real"))
+    task = next((x["id"] for x in lab["tasks"] if x["id"] in core and not x["hidden"]), None) or next((x["id"] for x in lab["tasks"] if not x["hidden"]), None)
+    return best["tag"]["primary"]["id"], best["requirement_id"], task
 
 
 __all__ = ["evidence", "REAL_SOURCES"]

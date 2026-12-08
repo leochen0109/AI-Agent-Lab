@@ -6,8 +6,8 @@ import Link from "next/link";
 import React, { useState } from "react";
 import { api, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { currentLang, useT } from "@/lib/i18n";
-import { Chart, base } from "@/components/Chart";
 import { Card, Empty, ErrorBox, Loading, Origin } from "@/components/ui";
+import { BasisText, traitName } from "@/components/Tax2Fields";
 
 const zh = () => currentLang() === "zh";
 export const nodeName = (n: any) => (zh() && n?.name_zh ? n.name_zh : n?.name || "");
@@ -24,6 +24,54 @@ export function TagChips({ tag, testId }: { tag?: any; testId?: string }) {
   );
 }
 
+/** Text that stays whole: clamped to a few lines with a button to read it all, never cut in the middle of a word. */
+export function Clamp({ text, lines = 3, testId }: { text: string; lines?: number; testId?: string }) {
+  const tr = useT();
+  const [open, setOpen] = useState(false);
+  const long = (text || "").length > lines * 34;
+  return (
+    <div data-testid={testId}>
+      <div className="whitespace-pre-wrap break-words" style={open || !long ? undefined : { display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{text}</div>
+      {long && <button type="button" className="text-[11.5px] underline faint mt-0.5" data-testid={testId ? `${testId}-toggle` : undefined} onClick={() => setOpen(!open)}>{tr(open ? "Collapse" : "Show all")}</button>}
+    </div>
+  );
+}
+
+export type BarRow = { id: string; label: string; count: number; count2?: number; note?: string; gap?: boolean; review?: number; title?: string };
+export type BarGroup = { key: string; title: string; rows: BarRow[]; id?: string };
+
+/** Grouped horizontal bars: nothing overlaps and every row keeps its full label. Click a row (or a group title) to select it. */
+export function GroupBars({ groups, selected, onPick, testId, rowId }: { groups: BarGroup[]; selected?: string; onPick: (id: string) => void; testId?: string; rowId?: (id: string) => string }) {
+  const tr = useT();
+  const max = Math.max(1, ...groups.flatMap((g) => g.rows.map((r) => r.count + (r.count2 || 0))));
+  return (
+    <div style={{ columnWidth: 420, columnGap: 40 }} data-testid={testId}>
+      {groups.map((g) => (
+        <div key={g.key} className="mb-4" style={{ breakInside: "avoid" }}>
+          <div className="text-[12.5px] font-medium mb-1.5 flex items-center gap-2">
+            {g.id ? <button className="hover:underline text-left" onClick={() => onPick(g.id!)} style={selected === g.id ? { color: "var(--accent)" } : undefined}>{g.title}</button> : g.title}
+            <span className="faint num text-[11.5px]">{g.rows.reduce((a, r) => a + r.count, 0)}</span>
+          </div>
+          <div className="space-y-0.5">
+            {g.rows.map((r) => (
+              <button key={r.id} data-testid={rowId ? rowId(r.id) : undefined} aria-pressed={selected === r.id} onClick={() => onPick(r.id)} title={r.title}
+                className="w-full grid items-center gap-3 px-2 py-1 rounded hover:bg-[var(--panel-2)] text-left text-[13px]"
+                style={{ gridTemplateColumns: "minmax(96px, 150px) minmax(80px, 1fr) 48px", ...(selected === r.id ? { background: "var(--accent-soft)" } : {}) }}>
+                <span className="leading-snug break-words">{r.label}{r.review ? <span className="ml-1 text-[11px]" style={{ color: "var(--warn)" }} title={tr("needs review")}>●{r.review}</span> : null}</span>
+                <span className="flex h-3 rounded overflow-hidden" style={{ background: "var(--line)" }}>
+                  <span style={{ width: `${(r.count / max) * 100}%`, background: r.gap ? "var(--warn)" : "var(--s1)" }} />
+                  <span style={{ width: `${((r.count2 || 0) / max) * 100}%`, background: "var(--s1)", opacity: 0.35 }} />
+                </span>
+                <span className="num text-right">{r.gap ? <span style={{ color: "var(--warn)" }}>{tr("gap")}</span> : <>{r.count}{r.count2 ? <span className="faint">+{r.count2}</span> : null}</>}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function SubclassExplorer() {
   const tr = useT();
   const q = useQuery();
@@ -37,60 +85,46 @@ export function SubclassExplorer() {
   if (!tree.data) return <Loading />;
   const t = tree.data;
   const parents: string[] = Array.from(new Set(t.leaves.map((l: any) => l.parent)));
-  const traitDims: string[] = Array.from(new Set(t.traits.map((x: any) => x.dimension)));
+  const traitDims: string[] = ["subject", "audio", "constraint", "clarity"];
   const picked = t.leaves.find((l: any) => l.id === node);
+  const pick = (id: string) => setQuery({ node: node === id ? null : id, case: null });
+  const groups: BarGroup[] = parents.map((p) => ({ key: p, title: tr(p), rows: t.leaves.filter((l: any) => l.parent === p).map((l: any) =>
+    ({ id: l.id, label: nodeName(l), count: l.primary_count, count2: l.secondary_count, review: l.needs_review, title: l.definition })) }));
   return (
     <div className="mt-3" data-testid="subclass-explorer">
-      <SubclassMap t={t} node={node} />
-      <Card className="mt-3" title={tr("Sub-classes (tax-v2)")} sub={tr("{n} requirements tagged · {r} need review · {h} confirmed by a person", { n: t.summary.total, r: t.summary.needs_review, h: t.summary.human })}
-        attrs={{ "data-demo-target": "subclass-tree" }} right={<button className="btn btn-sm" data-testid="tx2-clear" onClick={() => setQuery({ node: null, trait: null, tagstatus: null, case: null })}>{tr("Clear filters")}</button>}>
-        <div className="text-[12.5px] muted mb-2" data-testid="tx2-principle">{tr("Primary = what the film is for. Secondary = up to two more purposes that clearly apply. Traits = facts about the brief (subject, sound, constraints, clarity).")}</div>
-        <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-          {parents.map((p) => (
-            <div key={p}>
-              <div className="text-[12px] faint mb-1">{tr(p)}</div>
-              {t.leaves.filter((l: any) => l.parent === p).map((l: any) => (
-                <button key={l.id} data-testid={`tx2-leaf-${l.code}`} onClick={() => setQuery({ node: node === l.id ? null : l.id, case: null })}
-                  className="w-full flex items-center gap-2 px-2 py-1 rounded hover:bg-[var(--panel-2)] text-left text-[13px]" style={node === l.id ? { background: "var(--accent-soft)" } : undefined}>
-                  <span>{nodeName(l)}</span>
-                  {l.secondary_count > 0 && <span className="faint text-[11px]">+{l.secondary_count}</span>}
-                  {l.needs_review > 0 && <span className="text-[11px]" style={{ color: "var(--warn)" }}>●{l.needs_review}</span>}
-                  <span className="ml-auto num">{l.primary_count}</span>
-                </button>
-              ))}
-            </div>
-          ))}
+      <Card title={tr("Sub-classes (tax-v2)")} sub={tr("{n} requirements tagged · {r} need review · {h} confirmed by a person", { n: t.summary.total, r: t.summary.needs_review, h: t.summary.human })}
+        attrs={{ "data-testid": "tx2-chart", "data-demo-target": "subclass-chart" }}
+        right={<button className="btn btn-sm" data-testid="tx2-clear" onClick={() => setQuery({ node: null, trait: null, tagstatus: null, case: null })}>{tr("Clear filters")}</button>}>
+        <div className="text-[12.5px] muted mb-3" data-testid="tx2-principle">{tr("Primary = what the film is for. Secondary = up to two more purposes that clearly apply. Traits = facts about the brief (subject, sound, constraints, clarity).")}</div>
+        <GroupBars groups={groups} selected={node} onPick={pick} testId="tx2-bars" rowId={(id) => `tx2-bar-${id.replace("tx2_", "")}`} />
+        <div className="text-[11.5px] faint mt-2">{tr("Solid = primary tags, light = also tagged as secondary")}</div>
+        <div className="mt-3 pt-3 border-t hair flex flex-wrap items-center gap-3" data-demo-target="subclass-filters" data-testid="tx2-filters">
+          <label className="inline-flex items-center gap-2 text-[12.5px] whitespace-nowrap">{tr("Filter by trait")}
+            <select className="select w-auto" value={trait} data-testid="tx2-trait-filter" aria-label={tr("Filter by trait")} onChange={(e) => setQuery({ trait: e.target.value || null, case: null })}>
+              <option value="">{tr("All traits")}</option>
+              {traitDims.map((d) => <optgroup key={d} label={dimLabel(d)}>{t.traits.filter((x: any) => x.dimension === d).map((x: any) => <option key={x.tag} value={x.tag}>{zh() ? x.name_zh : x.code} ({x.count})</option>)}</optgroup>)}
+            </select>
+          </label>
+          <label className="text-[12.5px] inline-flex items-center gap-1"><input type="checkbox" checked={status === "needs_review"} onChange={(e) => setQuery({ tagstatus: e.target.checked ? "needs_review" : null })} data-testid="tx2-only-review" />{tr("Only tags that need review")}</label>
         </div>
-        <div className="mt-3 pt-3 border-t hair flex flex-wrap gap-x-4 gap-y-1">
-          {traitDims.map((d) => (
-            <span key={d} className="inline-flex flex-wrap items-center gap-1">
-              <span className="faint text-[11.5px]">{tr(d)}</span>
-              {t.traits.filter((x: any) => x.dimension === d).map((x: any) => (
-                <button key={x.tag} data-testid={`tx2-trait-${x.tag}`} title={x.definition} onClick={() => setQuery({ trait: trait === x.tag ? null : x.tag, case: null })}
-                  className="tag" style={trait === x.tag ? { background: "var(--accent-soft)", color: "var(--accent)" } : undefined}>{zh() ? x.name_zh : x.code} <span className="faint">{x.count}</span></button>
-              ))}
-            </span>
-          ))}
-        </div>
-        <label className="text-[12px] inline-flex items-center gap-1 mt-2"><input type="checkbox" checked={status === "needs_review"} onChange={(e) => setQuery({ tagstatus: e.target.checked ? "needs_review" : null })} data-testid="tx2-only-review" />{tr("Only tags that need review")}</label>
       </Card>
       {picked && (
         <Card className="mt-3" attrs={{ "data-demo-target": "subclass-spec" }} title={<span>{nodeName(picked)} <span className="tag mono">{picked.id}</span></span>} sub={zh() ? picked.name : picked.name_zh} >
-          <div className="text-[13px] mb-2" data-testid="tx2-definition">{picked.definition}</div>
+          <div className="text-[13px] mb-2" data-testid="tx2-definition">{zh() && picked.definition_zh ? picked.definition_zh : picked.definition}</div>
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
-            <div><div className="text-[12px] faint mb-1">{tr("Boundary rules")}</div><ul className="list-disc pl-4 text-[12.5px] space-y-1" data-testid="tx2-boundary">{picked.boundary.map((b: string, i: number) => <li key={i}>{b}</li>)}</ul></div>
+            <div><div className="text-[12px] faint mb-1">{tr("Boundary rules")}</div><ul className="list-disc pl-4 text-[12.5px] space-y-1" data-testid="tx2-boundary">{(zh() && picked.boundary_zh ? picked.boundary_zh : picked.boundary).map((b: string, i: number) => <li key={i}>{b}</li>)}</ul></div>
             <div><div className="text-[12px] faint mb-1">{tr("Verbatim examples")}</div><ul className="list-disc pl-4 text-[12.5px] space-y-1">{picked.examples.map((b: string, i: number) => <li key={i}>{b}</li>)}</ul></div>
           </div>
         </Card>
       )}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 items-start mt-3">
-        <Card attrs={{ "data-demo-target": "subclass-cases" }} title={tr("Real cases")} sub={tr("{n} requirements", { n: cases.data?.count ?? 0 })} pad={false}>
+        <Card attrs={{ "data-demo-target": "subclass-cases" }} title={tr("Real cases")} sub={<span className="whitespace-nowrap">{tr("{n} requirements", { n: cases.data?.count ?? 0 })}</span>} pad={false}>
           {!cases.data ? <Loading /> : !cases.data.count ? <Empty>{tr("No requirement matches these filters.")}</Empty> : (
             <div className="overflow-auto scroll-thin" style={{ maxHeight: 560 }} data-testid="tx2-cases">
               {cases.data.cases.map((c: any) => (
                 <button key={c.requirement_id} data-testid={`tx2-case-${c.requirement_id}`} onClick={() => setQuery({ case: c.requirement_id })}
                   className="w-full text-left px-4 py-2 border-b hair hover:bg-[var(--panel-2)]" style={rid === c.requirement_id ? { background: "var(--accent-soft)" } : undefined}>
-                  <div className="text-[13px] truncate" title={c.hidden ? "" : c.text}>{c.hidden ? tr("🔒 hidden") : c.text}</div>
+                  <div className="text-[13px] break-words" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} title={c.hidden ? "" : c.text}>{c.hidden ? tr("🔒 hidden") : c.text}</div>
                   <div className="flex flex-wrap items-center gap-2 mt-1"><Origin o={c.origin} /><TagChips tag={c.tag} />
                     <span className="ml-auto faint text-[11.5px]">{tr("{n} tasks", { n: c.tasks.length })} · {c.passed}/{c.runs} {tr("passed")}</span></div>
                 </button>
@@ -104,61 +138,8 @@ export function SubclassExplorer() {
   );
 }
 
-/** Interactive map of the 18 sub-classes: a sunburst for the hierarchy and bars for the counts. Click a node or a bar and the cases below follow. */
-function SubclassMap({ t, node }: { t: any; node: string }) {
-  const tr = useT();
-  const parents: string[] = Array.from(new Set(t.leaves.map((l: any) => l.parent)));
-  const max = Math.max(1, ...t.leaves.map((l: any) => l.primary_count + l.secondary_count));
-  const pick = (id: string) => setQuery({ node: node === id ? null : id, case: null });
-  const total = t.leaves.reduce((a: number, l: any) => a + l.primary_count, 0);
-  return (
-    <Card title={tr("Sub-class map")} sub={tr("Inner ring: level-2 class · outer ring: level-3 sub-class (size = primary tags) · click to list its cases below")}
-      attrs={{ "data-testid": "tx2-chart", "data-demo-target": "subclass-chart" }}>
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-4 items-start">
-        <Chart height={380} onClick={(p) => { const id = p.data?.leafId; if (id) pick(id); }} option={(th) => {
-          const b = base(th);
-          const cols = [th.s1, th.s2, th.s3, th.s7];
-          return {
-            tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => `${p.name}: <b>${p.data?.leafId ? p.data.count : p.value}</b> ${tr("requirements")}` },
-            series: [{
-              type: "sunburst", radius: ["14%", "94%"], sort: undefined, nodeClick: false,
-              itemStyle: { borderColor: th.panel, borderWidth: 2, borderRadius: 4 },
-              label: { color: "#fff", fontSize: 11, minAngle: 14, overflow: "truncate" },
-              levels: [{}, { r0: "14%", r: "46%", label: { rotate: "tangential", fontWeight: 600 } }, { r0: "46%", r: "94%", label: { rotate: "radial" } }],
-              data: parents.map((p, i) => ({
-                name: tr(p), itemStyle: { color: cols[i % cols.length] },
-                children: t.leaves.filter((l: any) => l.parent === p).map((l: any) => ({
-                  name: nodeName(l), leafId: l.id, count: l.primary_count, value: Math.max(l.primary_count, 0.35),
-                  itemStyle: { color: cols[i % cols.length], opacity: node && node !== l.id ? 0.35 : l.primary_count ? 0.85 : 0.25, borderColor: node === l.id ? th.ink : th.panel, borderWidth: node === l.id ? 3 : 2 },
-                })),
-              })),
-            }],
-          };
-        }} />
-        <div data-testid="tx2-bars" className="space-y-3">
-          {parents.map((p) => (
-            <div key={p}>
-              <div className="text-[12px] faint mb-1">{tr(p)}</div>
-              {t.leaves.filter((l: any) => l.parent === p).map((l: any) => (
-                <button key={l.id} data-testid={`tx2-bar-${l.code}`} aria-pressed={node === l.id} onClick={() => pick(l.id)} title={l.definition}
-                  className="w-full grid items-center gap-2 px-1 py-0.5 rounded hover:bg-[var(--panel-2)] text-left text-[12.5px]"
-                  style={{ gridTemplateColumns: "150px 1fr 56px", ...(node === l.id ? { background: "var(--accent-soft)" } : {}) }}>
-                  <span className="truncate">{nodeName(l)}</span>
-                  <span className="flex h-3 rounded overflow-hidden" style={{ background: "var(--line)" }}>
-                    <span style={{ width: `${(l.primary_count / max) * 100}%`, background: "var(--s1)" }} />
-                    <span style={{ width: `${(l.secondary_count / max) * 100}%`, background: "var(--s1)", opacity: 0.35 }} />
-                  </span>
-                  <span className="num text-right">{l.primary_count}{l.secondary_count ? <span className="faint">+{l.secondary_count}</span> : null}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-          <div className="text-[11.5px] faint">{tr("Solid = primary tags, light = also tagged as secondary")} · {tr("{n} requirements tagged", { n: total })}</div>
-        </div>
-      </div>
-    </Card>
-  );
-}
+const DIM_LABEL: Record<string, [string, string]> = { subject: ["主体", "Subject"], audio: ["音频", "Sound"], constraint: ["约束", "Constraints"], clarity: ["清晰度", "Clarity"] };
+const dimLabel = (d: string) => (DIM_LABEL[d] ? DIM_LABEL[d][zh() ? 0 : 1] : d);
 
 function Step({ n, title, testId, children }: { n: number; title: string; testId: string; children: React.ReactNode }) {
   return (
@@ -189,14 +170,13 @@ export function CaseChain({ rid }: { rid: string }) {
   return (
     <Card title={tr("Case chain")} sub={<span className="mono">{c.requirement_id}</span>} attrs={{ "data-testid": "case-chain", "data-demo-target": "case-chain" }}>
       <Step n={1} title={tr("Requirement (original text)")} testId="chain-text">
-        <div className="text-[13.5px] whitespace-pre-wrap" style={{ maxHeight: 140, overflow: "auto" }}>{c.hidden ? tr("🔒 hidden") : c.text}</div>
+        <div className="text-[13.5px]">{c.hidden ? tr("🔒 hidden") : <Clamp text={c.text} lines={4} testId="chain-text-body" />}</div>
         <div className="mt-1 flex items-center gap-2"><Origin o={c.origin} /><span className="faint text-[12px]">{c.language}</span></div>
       </Step>
       <Step n={2} title={tr("Sub-class tags (primary / secondary)")} testId="chain-tags">
         <TagChips tag={c.tag} testId="chain-tag-chips" />
-        <div className="flex flex-wrap gap-1 mt-2">{c.tag.traits.map((x: string) => <span key={x} className="tag">{x}</span>)}</div>
-        <div className="text-[12px] faint mt-2">{c.tag.source === "human" ? `${tr("Confirmed by")} ${c.tag.reviewer}` : `${tr("Rule")} ${c.tag.taxonomy_version} · ${c.tag.reason} · ${tr("confidence")} ${pct(c.tag.confidence, 0)}`}</div>
-        {!c.hidden && Object.keys(c.scores || {}).length > 0 && <div className="text-[11.5px] faint mt-1 mono">{Object.entries<number>(c.scores).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>}
+        <div className="flex flex-wrap gap-1 mt-2">{c.tag.traits.map((x: string) => <span key={x} className="tag">{traitName(x, tree.data?.traits)}</span>)}</div>
+        <div className="text-[12px] faint mt-2" data-testid="chain-tag-basis">{c.tag.source === "human" ? `${tr("Confirmed by")} ${c.tag.reviewer}` : <BasisText ai={ruleBasis(c, leaves)} />}</div>
         <button className="btn btn-sm mt-2" data-testid="chain-fix-tag" onClick={() => { setEdit(!edit); setPrimary(c.tag.primary.id); }}>{tr("Correct the tags")}</button>
         {edit && (
           <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="chain-fix-form">
@@ -212,7 +192,7 @@ export function CaseChain({ rid }: { rid: string }) {
         {!c.tasks.length ? <div className="faint text-[12.5px]">{tr("No task derived yet.")}</div> : c.tasks.map((t: any) => (
           <div key={t.id} className="text-[12.5px] flex flex-wrap items-center gap-2 mb-1">
             {t.hidden ? <span>{tr("🔒 hidden")}</span> : <Link className="underline" href={`/tasks/?id=${t.id}`}>{t.title}</Link>}
-            <span className="tag">{t.difficulty}</span>{t.split && <span className="tag">{t.split}</span>}
+            <span className="tag">{tr(t.difficulty)}</span>{t.split && <span className="tag">{tr(t.split)}</span>}
             <span className="faint">{t.runs} {tr("runs")}{t.latest_score !== null && t.latest_score !== undefined ? ` · ${tr("latest")} ${pct(t.latest_score, 0)}` : ""}</span>
           </div>
         ))}
@@ -222,8 +202,8 @@ export function CaseChain({ rid }: { rid: string }) {
           <div key={t.id} className="mb-3">
             {t.rubric ? (
               <div className="text-[12.5px] mb-1">
-                <Link className="underline" href={`/rubrics/?task=${t.id}`}>{`Rubric v${t.rubric.version}`}</Link> · <span className="tag">{t.rubric.status}</span>
-                {t.rubric.approved_by ? ` · ${tr("approved by")} ${t.rubric.approved_by}` : ""} · {t.rubric.hard} {tr("hard")} / {t.rubric.soft} {tr("soft")} · <span className="mono faint">{t.rubric.generator}</span>
+                <Link className="underline" href={`/rubrics/?task=${t.id}`}>{`Rubric v${t.rubric.version}`}</Link> · <span className="tag">{tr(t.rubric.status)}</span>
+                {t.rubric.approved_by ? ` · ${tr("approved by")} ${t.rubric.approved_by}` : ""} · {t.rubric.hard} {tr("hard rules")} / {t.rubric.soft} {tr("soft rules")} · <span className="mono faint">{t.rubric.generator}</span>
               </div>
             ) : <div className="faint text-[12.5px]">{tr("No Rubric.")}</div>}
             {t.hidden && <div className="faint text-[12px]">{tr("Criteria are not shown for hidden test samples.")}</div>}
@@ -233,18 +213,26 @@ export function CaseChain({ rid }: { rid: string }) {
                 <tbody>{t.criteria.map((k: any) => {
                   const b = t.latest_execution?.basis?.find((x: any) => x.code === k.code);
                   return (
-                    <tr key={k.code}><td className="mono">{k.code}</td><td>{k.type}</td><td className="text-right num">{k.weight}</td>
-                      <td className="max-w-[220px]"><div className="truncate" title={k.description}>{k.description}</div><div className="faint mono text-[11px]">{k.verification}</div></td>
-                      <td className="max-w-[240px]">{b ? <><span className="num">{b.score === null || b.score === undefined ? tr("n/a") : b.score}</span> <span className="faint" title={b.evidence}>{String(b.evidence || "").slice(0, 70)}</span></> : <span className="faint">–</span>}</td></tr>
+                    <tr key={k.code}><td className="mono">{k.code}</td><td className="whitespace-nowrap">{k.type === "hard" ? tr("hard rules") : k.type === "soft" ? tr("soft rules") : tr(k.type)}</td><td className="text-right num">{k.weight}</td>
+                      <td className="max-w-[260px]"><Clamp text={k.description} lines={2} /><div className="faint mono text-[11px] break-all">{k.verification}</div></td>
+                      <td className="max-w-[260px]">{b ? <><span className="num">{b.score === null || b.score === undefined ? tr("n/a") : b.score}</span> <span className="faint"><Clamp text={String(b.evidence || "")} lines={2} /></span></> : <span className="faint">–</span>}</td></tr>
                   );
                 })}</tbody>
               </table>
             )}
-            {t.latest_execution && <div className="text-[12px] mt-1">{tr("Latest verdict")}: <b>{t.latest_execution.success ? tr("pass") : tr("fail")}</b> · {pct(t.latest_execution.weighted_score, 0)}{t.latest_execution.failure_category ? ` · ${t.latest_execution.failure_category}` : ""} · {t.latest_execution.human_verified ? tr("human verified") : tr("AI annotation")}
+            {t.latest_execution && <div className="text-[12px] mt-1">{tr("Latest verdict")}: <b>{t.latest_execution.success ? tr("pass") : tr("fail")}</b> · {pct(t.latest_execution.weighted_score, 0)}{t.latest_execution.failure_category ? ` · ${tr(t.latest_execution.failure_category)}` : ""} · {t.latest_execution.human_verified ? tr("human verified") : tr("AI annotation")}
               {" "}<Link className="underline" href={`/executions/?id=${t.latest_execution.id}`}>{tr("Open run")}</Link></div>}
           </div>
         ))}
       </Step>
     </Card>
   );
+}
+
+/** The rule's result of a case as the shape BasisText reads: primary, the two runner-ups by name, confidence, review flag. */
+function ruleBasis(c: any, leaves: any[]) {
+  const code = c.tag.primary.code;
+  const alts = Object.entries<number>(c.scores || {}).filter(([k]) => k !== code).sort((a, b) => b[1] - a[1]).slice(0, 2)
+    .map(([k]) => leaves.find((l) => l.code === k)).filter(Boolean);
+  return { primary: c.tag.primary, alternatives: alts, confidence: c.tag.confidence, needs_review: c.tag.status === "needs_review" };
 }

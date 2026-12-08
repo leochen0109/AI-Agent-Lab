@@ -20,12 +20,12 @@ from sqlalchemy.orm import Session
 from ..core.ids import new_id
 from ..models import (Annotation, BenchmarkRun, Dataset, DatasetSample, DatasetVersion, EvaluationResult, Execution,
                       Label, LabelQueue, Requirement, Task)
-from . import annotation, subsets, visibility
+from . import annotation, subsets, taxonomy_v2, visibility
 
 TARGETS = ("task", "reference", "stage")
 STAGES = ("script", "anchors", "storyboard", "prompts")
 FIELDS = {
-    "task": [("category", "choice"), ("difficulty", "choice:easy,medium,hard"), ("keep", "choice:yes,no"),
+    "task": [("difficulty", "choice:easy,medium,hard"), ("keep", "choice:yes,no"),
              ("ambiguous", "choice:no,yes")],
     "reference": [("gold_ok", "choice:pass,fail")],
     "stage": [("verdict", "choice:pass,fail,na"), ("score", "choice:1,2,3,4,5")],
@@ -102,7 +102,7 @@ def _latest_ann(s: Session, eid: str) -> Annotation | None:
 def _ai_task(s: Session, t: Task) -> tuple[dict, str]:
     req = s.get(Requirement, t.requirement_id) if t.requirement_id else None
     amb = bool(req and req.ambiguities)
-    why = f"category and difficulty from the task ({t.origin}, {t.generation_method or 'expert'})"
+    why = "difficulty is taken from the task itself"
     if amb:
         why += "; the requirement parser found ambiguities: " + "; ".join(map(str, req.ambiguities))[:160]
     return {"category": t.subcategory, "difficulty": t.difficulty, "keep": "yes", "ambiguous": "yes" if amb else "no"}, why
@@ -253,7 +253,10 @@ def items(s: Session, queue_id: str, state: str | None = None) -> list[dict]:
                 hum = _human(s, "reference", smp.id)
                 tid = smp.id
             st, human, who = _state(ai, hum)
-            out.append({"key": f"{q.target_type}:{tid}", "target_type": q.target_type, "target_id": tid, "stage": "",
+            tax2 = taxonomy_v2.label_view(s, t.requirement_id) if q.target_type == "task" else None
+            if st == "done" and tax2 and tax2["human"] and not all((tax2["agree"] or {}).values()):
+                st = "disputed"                                   # a person changed the rule's sub-class tags
+            out.append({"key": f"{q.target_type}:{tid}", "target_type": q.target_type, "target_id": tid, "stage": "", "tax2": tax2,
                         "task_id": t.id, "title": t.title, "split": smp.split, "category": t.subcategory,
                         "difficulty": t.difficulty, "ai": ai, "ai_reason": why, "human": human, "labelers": who,
                         "state": st, "execution_id": ref if q.target_type == "reference" else None})

@@ -9,12 +9,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { API, api, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Card, Empty, ErrorBox, Loading, PageHead, Toast } from "@/components/ui";
-import { Tax2Labeling } from "@/components/Tax2Labeling";
+import { AiTags, sameTax2, Tax2Editor, Tax2Value } from "@/components/Tax2Fields";
+import { nodeName } from "@/components/TaxonomyCases";
 import { ReviewsWorkspace } from "@/components/ReviewsWorkspace";
 import { WorkflowWorkspace } from "@/components/WorkflowParts";
 import { STAGE_LABEL } from "@/components/Workflow";
 
-const TABS: [string, string][] = [["tax2", "Requirement tags (tax-v2)"], ["task", "Task samples"], ["reference", "Gold references"], ["stage", "Stage quality"],
+const TABS: [string, string][] = [["task", "Task samples"], ["reference", "Gold references"], ["stage", "Stage quality"],
   ["review", "Result review"], ["spot", "Shot spot review"]];
 const STATES: [string, string][] = [["pending", "To label"], ["done", "Labeled"], ["disputed", "Disputed"], ["seeded", "AI pre-label (auto-adopted)"]];
 const FIELD_LABEL: Record<string, string> = { category: "Category", difficulty: "Difficulty", keep: "Keep in set", ambiguous: "Ambiguous",
@@ -28,6 +29,8 @@ export default function Labeling() {
   useEffect(() => { try { setWho(localStorage.getItem("ldps-labeler") || ""); } catch {} }, []);
   const agree = useApi<any>("/labeling/agreement", 15000);
   const a = agree.data;
+  const ax = useApi<any>("/labeling/tax2/agreement", 15000);
+  const x2 = ax.data;
   return (
     <div className="fade-in">
       <PageHead title={tr("Data labeling")} sub={tr("Label tasks, gold references and stage outputs. The AI suggestion comes from existing data; you confirm or correct it.")}
@@ -38,6 +41,8 @@ export default function Labeling() {
             style={{ color: "var(--muted)" }}>{tr("Human agreement: no human labels yet")}</span>}
           {a && a.labeled > 0 && <span className="pill" data-testid="label-agreement" title={tr("Share of your labels that match the AI suggestion")}
             style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{tr("Human agreement {p} · {n} labels", { p: pct(a.overall, 0), n: a.labeled })}</span>}
+          {x2 && x2.labeled > 0 && <span className="pill" data-testid="tax2-agreement" title={tr("Share of calibrated sub-class tags that match the rule's pre-label")}
+            style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{tr("Sub-class agreement {p} · {n} calibrated", { p: pct(x2.overall, 0), n: x2.labeled })}</span>}
           <input className="input w-[150px]" placeholder={tr("Your name")} aria-label={tr("Your name")} value={who} data-testid="labeler-name"
             onChange={(e) => { setWho(e.target.value); try { localStorage.setItem("ldps-labeler", e.target.value); } catch {} }} />
         </div>} />
@@ -48,8 +53,8 @@ export default function Labeling() {
             style={tab === k ? { borderColor: "var(--accent)", color: "var(--accent)", fontWeight: 600 } : { borderColor: "transparent", color: "var(--ink-2)" }}>{tr(label)}</button>
         ))}
       </div>
-      {tab === "tax2" ? <Tax2Labeling who={who} onSaved={() => agree.reload()} /> : tab === "review" ? <ReviewsWorkspace /> : tab === "spot" ? <><LocalCreationCard /><MediaSpotCard /><WorkflowWorkspace sections={["spot"]} /></>
-        : <LabelWorkspace key={tab} targetType={tab} who={who} onSaved={() => agree.reload()} />}
+      {tab === "review" ? <ReviewsWorkspace /> : tab === "spot" ? <><LocalCreationCard /><MediaSpotCard /><WorkflowWorkspace sections={["spot"]} /></>
+        : <LabelWorkspace key={tab} targetType={tab} who={who} onSaved={() => { agree.reload(); ax.reload(); }} />}
     </div>
   );
 }
@@ -99,9 +104,13 @@ function LabelWorkspace({ targetType, who, onSaved }: { targetType: string; who:
   const state = q.get("state") || "pending";
   const list = useApi<any[]>(queueId ? `/labeling/items?queue=${queueId}` : null);
   const all = list.data || [];
-  const shown = all.filter((i) => i.state === state);
+  const low = q.get("lowconf") === "1";
+  const lowCount = all.filter((i) => i.tax2?.needs_review && i.state === state).length;
+  // low-confidence sub-class tags come first; "only low confidence" narrows the list to them
+  const shown = all.filter((i) => i.state === state && (!low || i.tax2?.needs_review))
+    .map((i, n) => ({ i, n })).sort((a, b) => (+!!b.i.tax2?.needs_review - +!!a.i.tax2?.needs_review) || a.n - b.n).map((x) => x.i);
   const itemKey = q.get("item") || shown[0]?.key;
-  const item = shown.find((i) => i.key === itemKey) || shown[0];
+  const item = shown.find((i) => i.key === itemKey) || all.find((i) => i.key === q.get("item")) || shown[0];
   const queue = mine.find((x) => x.id === queueId);
   const [toast, setToast] = useState<string>();
   const [err, setErr] = useState<Error>();
@@ -133,6 +142,10 @@ function LabelWorkspace({ targetType, who, onSaved }: { targetType: string; who:
           {STATES.map(([k, label]) => <button key={k} className={`btn btn-sm ${state === k ? "btn-primary" : ""}`} data-testid={`label-state-${k}`}
             onClick={() => setQuery({ state: k, item: null })}>{tr(label)} <span className="faint num">{counts[k] ?? 0}</span></button>)}
         </div>
+        {targetType === "task" && <label className="inline-flex items-center gap-1 text-[12.5px]" data-testid="label-lowconf-wrap"
+          title={tr("Show only tasks whose sub-class tag the rule marked low confidence")}>
+          <input type="checkbox" checked={low} onChange={(e) => setQuery({ lowconf: e.target.checked ? "1" : null, item: null })} data-testid="label-lowconf" />
+          {tr("Low confidence only")} <span className="faint num">{lowCount}</span></label>}
         <span className="ml-auto inline-flex items-center gap-1">
           <a className="btn btn-sm" href={`${API}/api/labels/export?queue=${queueId}&format=json`} download data-testid="label-export-json">JSON</a>
           <a className="btn btn-sm" href={`${API}/api/labels/export?queue=${queueId}&format=csv`} download data-testid="label-export-csv">CSV</a>
@@ -142,7 +155,7 @@ function LabelWorkspace({ targetType, who, onSaved }: { targetType: string; who:
       </div>
       <ErrorBox error={err} />
       <Toast msg={toast} onDone={() => setToast(undefined)} />
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_320px] gap-3 items-start" data-testid="label-layout">
+      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_minmax(400px,440px)] gap-3 items-start" data-testid="label-layout">
         <Card pad={false} title={tr(queue?.name || "")}>
           <div className="max-h-[calc(100vh-260px)] overflow-auto scroll-thin py-1 mt-2" data-testid="label-list">
             {state === "seeded" && <div className="faint text-[11.5px] px-4 py-2" data-testid="seed-note">{tr("These labels are the AI pre-label adopted automatically (demo-seed), not human labels. Open one and label it to replace it with your own.")}</div>}
@@ -150,8 +163,10 @@ function LabelWorkspace({ targetType, who, onSaved }: { targetType: string; who:
               shown.map((i) => (
                 <button key={i.key} onClick={() => setQuery({ item: i.key }, true)} data-testid="label-item"
                   className="w-full text-left px-4 py-2 border-b hair hover:bg-[var(--panel-2)]" style={i.key === item?.key ? { background: "var(--accent-soft)" } : undefined}>
-                  <div className="text-[12.5px] truncate">{i.title}</div>
-                  <div className="faint text-[11.5px] flex gap-2 mt-0.5"><span>{tr(i.split)}</span><span>{tr(i.category)}</span>
+                  <div className="text-[12.5px] break-words" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} title={i.title}>{i.title}</div>
+                  <div className="faint text-[11.5px] flex flex-wrap gap-x-2 mt-0.5"><span>{tr(i.split)}</span>
+                    <span>{i.tax2 ? nodeName(i.tax2.current.primary) : tr(i.category)}</span>
+                    {i.tax2?.needs_review && <span style={{ color: "var(--warn)" }} data-testid="label-item-lowconf">{tr("needs review")}</span>}
                     {i.stage && <span>{tr(STAGE_LABEL[i.stage] || i.stage)}</span>}</div>
                 </button>
               ))}
@@ -171,7 +186,7 @@ function Context({ item }: { item: any }) {
   const tr = useT();
   const c = useApi<any>(`/labeling/context?target_type=${item.target_type}&target_id=${item.target_id}&stage=${item.stage || ""}`);
   return (
-    <Card title={item.title} sub={<span className="flex flex-wrap gap-2"><span className="tag">{tr(item.split)}</span><span className="tag">{tr(item.category)}</span>
+    <Card title={item.title} sub={<span className="flex flex-wrap gap-2"><span className="tag">{tr(item.split)}</span><span className="tag">{item.tax2 ? nodeName(item.tax2.current.primary) : tr(item.category)}</span>
       <span className="tag">{tr(item.difficulty)}</span>{item.stage && <span className="tag">{tr(STAGE_LABEL[item.stage] || item.stage)}</span>}
       {item.execution_id && <a className="tag hover:underline" href={`/executions/?id=${item.execution_id}`}>{tr("Open the run")}</a>}</span>}>
       <div className="space-y-2 max-h-[calc(100vh-300px)] overflow-auto scroll-thin mt-2" data-testid="label-context">
@@ -187,13 +202,20 @@ function Context({ item }: { item: any }) {
 
 function LabelForm({ item, fields, who, queueId, onSaved, onMove }: { item: any; fields: [string, string][]; who: string; queueId?: string; onSaved: () => void; onMove: (d: number) => void }) {
   const tr = useT();
+  const tax = item.tax2;                                              // the tax-v2 tags of this sample's requirement (task queues only)
+  const tree = useApi<any>(tax ? "/taxonomy/v2" : null);
   const start = useMemo(() => Object.fromEntries(fields.map(([f]) => [f, item.human?.[f] ?? item.ai?.[f] ?? ""])), [item, fields]);
+  const aiTax: Tax2Value | null = tax ? { primary: tax.ai.primary.id, secondary: tax.ai.secondary.map((x: any) => x.id), traits: tax.ai.traits } : null;
+  const startTax: Tax2Value | null = tax ? (tax.human ? { primary: tax.current.primary.id, secondary: tax.current.secondary.map((x: any) => x.id), traits: tax.current.traits } : aiTax) : null;
   const [vals, setVals] = useState<Record<string, string>>(start);
+  const [tv, setTv] = useState<Tax2Value | null>(startTax);
   const [reason, setReason] = useState("");
   const [err, setErr] = useState<string>();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
-  const opts = (f: string, kind: string) => kind.startsWith("choice:") ? kind.slice(7).split(",") : f === "category" ? [item.ai?.category, item.human?.category].filter(Boolean) : [];
-  const changed = fields.some(([f]) => item.ai?.[f] != null && String(vals[f]) !== String(item.ai[f]));
+  const opts = (f: string, kind: string) => kind.startsWith("choice:") ? kind.slice(7).split(",") : [];
+  const labelChanged = fields.some(([f]) => item.ai?.[f] != null && String(vals[f]) !== String(item.ai[f]));
+  const taxChanged = !!(tv && aiTax && !sameTax2(tv, aiTax));
+  const changed = labelChanged || taxChanged;
   async function save() {
     setErr(undefined);
     if (!who.trim()) { setErr(tr("Enter your name at the top first.")); return; }
@@ -201,6 +223,8 @@ function LabelForm({ item, fields, who, queueId, onSaved, onMove }: { item: any;
     const values = Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== ""));
     try {
       await api("/labels", { body: { target_type: item.target_type, target_id: item.target_id, stage: item.stage || "", values, labeler: who, reason, queue_id: queueId } });
+      if (tax && tv) await api(`/taxonomy/cases/${tax.requirement_id}/tag`, { method: "PUT", body: { primary: tv.primary, secondary: tv.secondary.slice(0, 2), traits: tv.traits, reviewer: who,
+        note: reason.trim() || (taxChanged ? "corrected in the task labeling card" : "confirmed the rule pre-label") } });
       onSaved();
     } catch (e: any) { setErr(e.message); }
   }
@@ -221,29 +245,39 @@ function LabelForm({ item, fields, who, queueId, onSaved, onMove }: { item: any;
   });
   return (
     <Card title={tr("Label")} attrs={{ "data-testid": "label-form", "data-demo-target": "label-form" }}>
-      <div className="rounded-lg px-3 py-2 mt-2 text-[12.5px]" style={{ background: "var(--accent-soft)" }} data-testid="label-ai">
+      <div className="rounded-lg px-3 py-2 mt-2 text-[12.5px]" style={{ background: "var(--accent-soft)" }} data-testid="label-ai" data-demo-target="label-ai">
         <div className="font-medium" style={{ color: "var(--accent)" }}>{tr("AI suggestion")}</div>
         <div className="muted mt-0.5">{tr(item.ai_reason || "")}</div>
+        {tax && tree.data && <div className="mt-2 pt-2 border-t hair"><AiTags ai={tax.ai} traits={tree.data.traits} /></div>}
       </div>
       <div className="space-y-3 mt-3">
-        {fields.map(([f, kind]) => (
-          <div key={f}>
-            <div className="text-[12px] muted mb-1">{tr(FIELD_LABEL[f] || f)}</div>
-            <div className="flex flex-wrap gap-1">
-              {opts(f, kind).map((o: string, i: number) => (
-                <button key={o} className={`btn btn-sm ${String(vals[f]) === String(o) ? "btn-primary" : ""}`} data-testid={`label-${f}-${o}`}
-                  onClick={() => setVals({ ...vals, [f]: o })} title={f === fields[0][0] ? `${i + 1}` : undefined}>
-                  {tr(o)}{String(item.ai?.[f]) === String(o) && <span className="ml-1 text-[10px]" style={{ opacity: .7 }}>AI</span>}</button>
-              ))}
-            </div>
+        {tax && tv && tree.data && (
+          <div className="rounded-lg border hair px-3 py-3" data-testid="tax2-section" data-demo-target="tax2-section">
+            <div className="text-[12.5px] font-medium mb-2">{tr("Sub-class tags (tax-v2)")}
+              {tax.human && <span className="faint text-[11.5px] ml-2" data-testid="tax2-by">{tr("Calibrated by")} {tax.current.reviewer}</span>}</div>
+            <Tax2Editor value={tv} onChange={setTv} leaves={tree.data.leaves} traits={tree.data.traits} ai={tax.ai} />
           </div>
-        ))}
+        )}
+        <div className="grid gap-x-4 gap-y-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+          {fields.map(([f, kind]) => (
+            <div key={f}>
+              <div className="text-[12px] muted mb-1">{tr(FIELD_LABEL[f] || f)}</div>
+              <div className="flex flex-wrap gap-1">
+                {opts(f, kind).map((o: string, i: number) => (
+                  <button key={o} className={`btn btn-sm ${String(vals[f]) === String(o) ? "btn-primary" : ""}`} data-testid={`label-${f}-${o}`}
+                    onClick={() => setVals({ ...vals, [f]: o })} title={f === fields[0][0] ? `${i + 1}` : undefined}>
+                    {tr(o)}{String(item.ai?.[f]) === String(o) && <span className="ml-1 text-[10px]" style={{ opacity: .7 }}>AI</span>}</button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
         <textarea ref={reasonRef} className="input w-full h-16 text-[12.5px]" placeholder={tr("Reason (needed when you change the AI label)")} value={reason}
           onChange={(e) => setReason(e.target.value)} data-testid="label-reason" />
         {err && <div className="text-[12px]" style={{ color: "var(--bad)" }}>{err}</div>}
         <div className="flex items-center gap-2">
           <button className="btn btn-primary" onClick={save} data-testid="label-save">{tr(changed ? "Save correction" : "Confirm AI label")} ⏎</button>
-          <button className="btn btn-ghost" onClick={() => onMove(1)}>{tr("Skip")} (S)</button>
+          <button className="btn btn-ghost" onClick={() => onMove(1)} data-testid="label-skip">{tr("Skip")} (S)</button>
         </div>
         <div className="faint text-[11px]">{tr("Keys: 1-9 option · Enter save · J / K next / previous · E reason")}</div>
         {Object.keys(item.human || {}).length > 0 && <div className="faint text-[11.5px]" data-testid="label-history">
