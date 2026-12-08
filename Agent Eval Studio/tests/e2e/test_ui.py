@@ -733,5 +733,6 @@ def test_local_creations_card_and_sync_button(server, ui):
     ui.get_by_test_id("local-sync").click()
     ui.wait_for_selector("[data-testid=local-sync-msg]")
     assert ui.get_by_test_id("local-sync-msg").inner_text().strip()
+    assert ui.get_by_test_id("local-include-mock").count() == 1          # mock / demo projects are opt-in
     ui.goto(server + "/executions/", wait_until="networkidle")
     assert ui.get_by_test_id("local-sync").count() == 1

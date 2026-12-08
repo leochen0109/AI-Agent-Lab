@@ -284,10 +284,10 @@ def ms_retry(mid: str, body: dict = Body(default={})):
 
 # ------------------------------------------------------------------ local creation (Video Agent web page -> Studio)
 @api.get("/local-creations")
-def lc_list():
+def lc_list(include_mock: bool = False):
     from ..services import local_creation
     with session() as s:
-        return local_creation.listing(s)
+        return local_creation.listing(s, include_mock)
 
 
 @api.post("/local-creations/sync")
@@ -296,7 +296,16 @@ def lc_sync(body: dict = Body(default={})):
     from ..services import local_creation
     ids = body.get("ids")
     with session() as s:
-        return local_creation.sync(s, ids if isinstance(ids, list) and ids else None, trigger="manual")
+        return local_creation.sync(s, ids if isinstance(ids, list) and ids else None, trigger="manual",
+                                   include_mock=bool(body.get("include_mock")), clean=bool(body.get("clean")))
+
+
+@api.post("/local-creations/purge")
+def lc_purge(body: dict = Body(default={})):
+    """Removes earlier imports of mock / demo / Studio-evaluation projects. Project folders on disk are not touched."""
+    from ..services import local_creation
+    with session() as s:
+        return local_creation.purge(s, bool(body.get("include_mock")))
 
 
 @api.post("/local-creations/report")
@@ -312,7 +321,7 @@ def lc_report(body: dict = Body(...)):
     except ValueError as e:
         raise HTTPException(400, str(e))
     with session() as s:
-        return local_creation.ingest(s, p, trigger=str(body.get("trigger") or "report")[:40])
+        return local_creation.ingest(s, p, trigger=str(body.get("trigger") or "report")[:40], include_mock=bool(body.get("include_mock")))
 
 
 @api.get("/local-creations/queue")
