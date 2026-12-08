@@ -14,7 +14,7 @@ SCOPE_ADVISORY = "advisory_artifact"
 SCOPES = (SCOPE_WORKFLOW, SCOPE_ADVISORY)
 
 # The four execution sources (spec v3 §4.3, §5.3) and the provenance badge each one shows.
-EXECUTION_SOURCES = {"live_workflow": "WORKFLOW", "live_full": "REAL", "mock": "MOCK", "imported_report": "IMPORTED"}
+EXECUTION_SOURCES = {"live_workflow": "WORKFLOW", "live_full": "REAL", "mock": "MOCK", "imported_report": "IMPORTED", "local_creation": "LOCAL"}
 MEDIA_MODES = ("mock", "real", "none")
 COST_STATUSES = ("measured", "estimated", "unknown")
 TIERS = ("regression", "release")

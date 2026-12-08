@@ -21,7 +21,7 @@ def stage_names() -> set[str]:
     return {st.name for p in domains.all_packs() for st in p.stages}
 
 
-def _final_rows(s: Session, context: str | None = None, domain_id: str | None = None) -> list[dict]:
+def _final_rows(s: Session, context: str | None = None, domain_id: str | None = None, include_local: bool = False) -> list[dict]:
     q = select(Execution)
     if context:
         q = q.where(Execution.context == context)
@@ -30,6 +30,8 @@ def _final_rows(s: Session, context: str | None = None, domain_id: str | None = 
     tasks = {t.id: t for t in s.scalars(select(Task))}
     hidden = visibility.hidden_task_ids(s)
     for e in s.scalars(q):
+        if e.execution_source == "local_creation" and not include_local:      # hand-made projects never touch benchmark figures
+            continue
         fin = annotation.final_verdict(s, e.id)
         if not fin:
             continue
@@ -38,7 +40,7 @@ def _final_rows(s: Session, context: str | None = None, domain_id: str | None = 
             continue
         rows.append({"execution_source": e.execution_source, "domain_id": t.domain_id if t else "", "execution_id": e.id, "agent": avs[e.agent_version_id].label, "mode": e.mode, "origin": e.origin,
                      "status": e.status, "success": fin["success"], "score": fin["weighted_score"],
-                     "failure_category": fin.get("failure_category") or "", "category": t.subcategory if t else "",
+                     "failure_category": fin.get("failure_category") or "", "verdict": fin.get("verdict"), "category": t.subcategory if t else "",
                      "parent": t.parent_category if t else "", "difficulty": t.difficulty if t else "",
                      "task_id": e.task_id, "title": visibility.MASK if e.task_id in hidden else (t.title if t else ""),
                      "hidden": e.task_id in hidden, "created_at": e.created_at,
@@ -265,7 +267,7 @@ def stage_rule_clusters(s: Session, failed: list[dict]) -> list[dict]:
 
 def failures(s: Session, agent: str | None = None, run_ids: list[str] | None = None, domain_id: str | None = None,
              group_by: str | None = None, mode: str | None = None) -> dict:
-    rows = _final_rows(s, domain_id=domain_id)
+    rows = _final_rows(s, domain_id=domain_id, include_local=True)          # local creations are part of the failure picture
     if mode in ("real", "mock"):
         rows = [r for r in rows if r["mode"] == mode]
     if run_ids:
@@ -274,7 +276,8 @@ def failures(s: Session, agent: str | None = None, run_ids: list[str] | None = N
         rows = [r for r in rows if r["execution_id"] in ex_ids]
     if agent:
         rows = [r for r in rows if same_agent(r["agent"], agent)]
-    failed = [r for r in rows if not r["success"]]
+    # a local creation whose hard rules all passed but whose text judge has not run is "needs review", not a failure
+    failed = [r for r in rows if not r["success"] and not (r["execution_source"] == "local_creation" and r.get("verdict") == "needs_review")]
     agents = sorted({r["agent"] for r in rows})
     cats = sorted({r["category"] for r in rows})
     heat = []
@@ -288,7 +291,8 @@ def failures(s: Session, agent: str | None = None, run_ids: list[str] | None = N
         by_fc.setdefault(r["failure_category"] or "Unclassified", []).append(r)
     return {
         "taxonomy": FAILURE_TAXONOMY,
-        "total": len(rows), "failed": len(failed),
+        "total": len(rows), "failed": len(failed), "local_creation": {"total": sum(1 for r in rows if r["execution_source"] == "local_creation"),
+                                                                       "failed": sum(1 for r in failed if r["execution_source"] == "local_creation")},
         "by_category": {k: len(v) for k, v in sorted(by_fc.items(), key=lambda kv: -len(kv[1]))},
         "by_agent": {a: {k: sum(1 for r in failed if r["agent"] == a and (r["failure_category"] or "Unclassified") == k)
                          for k in by_fc} for a in agents},

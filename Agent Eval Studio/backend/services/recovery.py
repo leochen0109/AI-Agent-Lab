@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..adapters import wanjing
-from ..models import BenchmarkRun, Execution, PipelineRun
+from ..models import BenchmarkRun, Execution, ModelEval, PipelineRun
 from . import benchmark
 
 MESSAGE = "the server was restarted while this was running"
@@ -39,7 +39,7 @@ def claim_data_dir(path: Path) -> bool:
 
 def recover(s: Session) -> dict:
     """Call once at server start, before anything new is started."""
-    n = {"executions": 0, "benchmarks": 0, "playground": 0}
+    n = {"executions": 0, "benchmarks": 0, "playground": 0, "model_evals": 0}
     for e in s.scalars(select(Execution).where(Execution.status.in_(["pending", "running"]))):
         project = (e.config or {}).get("project_id")
         if e.mode == "real" and project:
@@ -53,5 +53,12 @@ def recover(s: Session) -> dict:
         p.status, p.error = "failed", MESSAGE
         p.stages = [{**x, "status": "failed"} if x.get("status") == "running" else x for x in p.stages]
         n["playground"] += 1
+    s.flush()
+    from . import model_eval
+    for me in s.scalars(select(ModelEval).where(ModelEval.status.in_(["pending", "running"]))):
+        if me.role in ("omni", "media"):          # own background threads, gone now
+            me.status, n["model_evals"] = "failed", n["model_evals"] + 1
+        elif model_eval.reconcile(s, me):         # children are closed above: follow them
+            n["model_evals"] += 1
     s.flush()
     return n

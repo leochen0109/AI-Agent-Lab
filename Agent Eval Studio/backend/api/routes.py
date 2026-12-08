@@ -282,6 +282,46 @@ def ms_retry(mid: str, body: dict = Body(default={})):
     return {"id": mid, "retry": len(left)}
 
 
+# ------------------------------------------------------------------ local creation (Video Agent web page -> Studio)
+@api.get("/local-creations")
+def lc_list():
+    from ..services import local_creation
+    with session() as s:
+        return local_creation.listing(s)
+
+
+@api.post("/local-creations/sync")
+def lc_sync(body: dict = Body(default={})):
+    """Imports (or refreshes) projects from the Video Agent's data/projects folder. $0: files and rules only."""
+    from ..services import local_creation
+    ids = body.get("ids")
+    with session() as s:
+        return local_creation.sync(s, ids if isinstance(ids, list) and ids else None, trigger="manual")
+
+
+@api.post("/local-creations/report")
+def lc_report(body: dict = Body(...)):
+    """The Video Agent tells Studio a project reached a milestone (film made, QA blocked, run failed). Studio reads the
+    project from disk by id; nothing in the request body is trusted as project content."""
+    from ..services import local_creation
+    pid = str(body.get("project_id") or "")
+    try:
+        p = local_creation.load_project(pid)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    with session() as s:
+        return local_creation.ingest(s, p, trigger=str(body.get("trigger") or "report")[:40])
+
+
+@api.get("/local-creations/queue")
+def lc_queue():
+    from ..services import local_creation
+    with session() as s:
+        return {"items": local_creation.queue(s)}
+
+
 @api.post("/model-evals/{mid}/cancel")
 def me_cancel(mid: str):
     from ..services import model_eval, omni_eval
@@ -301,6 +341,10 @@ def me_cancel(mid: str):
                     out = benchmark.request_cancel(s, run)
                 except ValueError:
                     pass
+        # the evaluation's own status must follow, whatever the child runs were (all failed after a restart, none left...)
+        me = s.get(ModelEval, mid)
+        if me is not None and model_eval.reconcile(s, me, force=True):
+            out = "cancelled"
     return {"status": out}
 
 

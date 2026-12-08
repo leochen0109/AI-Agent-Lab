@@ -237,6 +237,8 @@ def detail(s: Session, me_id: str) -> dict:
     me = s.get(ModelEval, me_id)
     if me is None:
         raise ValueError("unknown model evaluation")
+    if me.role not in ("omni", "media"):
+        reconcile(s, me)
     rows = [_model_row(s, m, s.get(BenchmarkRun, rid)) for m, rid in (me.run_ids or {}).items() if s.get(BenchmarkRun, rid)]
     done = [r for r in rows if r["tasks"]]
     # real and simulated columns are never compared: badges go to the best of each kind (real only, when both exist)
@@ -298,9 +300,41 @@ def task_side_by_side(s: Session, me_id: str, task_id: str) -> dict:
     return {"task_id": task_id, "title": t.title if t else task_id, "prompt": t.prompt if t else "", "columns": cols}
 
 
+TERMINAL = ("done", "failed", "cancelled")
+
+
+def reconcile(s: Session, me: ModelEval, force: bool = False) -> bool:
+    """2026-12-08: an evaluation must never stay "running" when nothing is running it any more.
+    The status follows its child runs: if one is still being executed (benchmark.ACTIVE) it is left alone; if every child run
+    is finished (or there are none) the evaluation is closed: done when all done, else failed when any failed, else
+    cancelled. force=True is the user's "cancel": anything not done ends as cancelled, whatever the children say.
+    Returns True when the status changed."""
+    if me.status not in ("pending", "running"):
+        return False
+    runs = [s.get(BenchmarkRun, rid) for rid in (me.run_ids or {}).values()]
+    runs = [r for r in runs if r is not None]
+    if any(r.id in benchmark.ACTIVE for r in runs):
+        return False
+    if not force and any(r.status not in TERMINAL for r in runs):
+        return False                      # between two models of a live evaluation: the thread starts the next one
+    sts = {r.status for r in runs}
+    if runs and sts == {"done"}:
+        me.status = "done"
+    elif force:
+        me.status = "cancelled"
+    elif "failed" in sts or not runs:
+        me.status = "failed"
+    else:
+        me.status = "cancelled"
+    s.flush()
+    return True
+
+
 def listing(s: Session) -> list[dict]:
     out = []
     for me in s.scalars(select(ModelEval).order_by(ModelEval.created_at.desc())):
+        if me.role not in ("omni", "media"):
+            reconcile(s, me)
         rows = [_model_row(s, m, s.get(BenchmarkRun, rid)) for m, rid in (me.run_ids or {}).items() if s.get(BenchmarkRun, rid)]
         out.append({**me.to_dict(), "summary": [{k: r[k] for k in ("model", "success_rate", "avg_quality", "status")} for r in rows]})
     return out

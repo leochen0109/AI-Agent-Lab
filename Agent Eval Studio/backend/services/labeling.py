@@ -51,6 +51,11 @@ def ensure_default_queues(s: Session) -> None:
     s.flush()
 
 
+def annotation_final(s: Session, eid: str):
+    from . import annotation
+    return annotation.final_verdict(s, eid)
+
+
 def _latest_core_run(s: Session) -> str | None:
     runs = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
             if (r.config or {}).get("subset") == subsets.CORE and not (r.config or {}).get("derived_from")
@@ -252,6 +257,19 @@ def items(s: Session, queue_id: str, state: str | None = None) -> list[dict]:
                         "task_id": t.id, "title": t.title, "split": smp.split, "category": t.subcategory,
                         "difficulty": t.difficulty, "ai": ai, "ai_reason": why, "human": human, "labelers": who,
                         "state": st, "execution_id": ref if q.target_type == "reference" else None})
+    elif flt.get("context") == "local":                       # hand-made projects: only the ones with something wrong
+        for e in s.scalars(select(Execution).where(Execution.context == "local").order_by(Execution.created_at.desc())):
+            loc = (e.output or {}).get("local") or {}
+            fin = annotation_final(s, e.id)
+            if flt.get("only_flagged") and not (loc.get("flags") or (fin and not fin.get("success"))):
+                continue
+            t = s.get(Task, e.task_id)
+            for stg in flt.get("stages") or STAGES:
+                ai, why = _ai_stage(s, e.id, stg)
+                st, human, who = _state(ai, _human(s, "stage", e.id, stg))
+                out.append({"key": f"stage:{e.id}:{stg}", "target_type": "stage", "target_id": e.id, "stage": stg, "task_id": t.id,
+                            "title": t.title, "split": "local", "category": t.subcategory, "difficulty": t.difficulty, "ai": ai,
+                            "ai_reason": why, "human": human, "labelers": who, "state": st, "execution_id": e.id})
     else:
         run_id = flt.get("run_id") or _latest_core_run(s)
         hidden = visibility.hidden_task_ids(s)

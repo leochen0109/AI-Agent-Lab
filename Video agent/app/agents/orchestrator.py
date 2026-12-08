@@ -11,7 +11,7 @@ import threading
 import time
 import traceback
 
-from .. import consistency, llm, pipeline, qa, runs, settings, store, trace
+from .. import consistency, llm, pipeline, qa, runs, settings, store, studio_report, trace
 from . import crew
 from . import skills as sk
 
@@ -499,7 +499,21 @@ class Runner:
                 or self._gate(("script", "anchors", "storyboard", "prompts"), accept_issues, shot_ids)
                 or pipeline.render_videos(self.pid, shot_ids, force, self.progress, mode=mode))
 
+    def _reported(self, fn, ok_trigger: str):
+        """Runs fn, then tells Studio (best effort): the film is done, QA stopped the run, or it failed."""
+        try:
+            res = fn()
+        except Exception as e:  # noqa: BLE001
+            studio_report.notify(self.pid, "failed", f"{type(e).__name__}: {e}")
+            raise
+        stopped = isinstance(res, dict) and (res.get("needs_user") or res.get("stopped_before"))
+        studio_report.notify(self.pid, "qa_blocked" if stopped else ok_trigger if (not isinstance(res, dict) or res.get("film") or res.get("video")) else "run_finished")
+        return res
+
     def assemble_film(self, subtitles=None):
+        return self._reported(lambda: self._assemble_film(subtitles), "film_done")
+
+    def _assemble_film(self, subtitles=None):
         out = pipeline.assemble(self.pid, subtitles, self.progress)
         res = {"video": out["video"], "duration": out["duration"], "real_video_shots": out["real_shots"], "shots": out["shots"],
                "voice": out.get("voice")}
@@ -551,9 +565,9 @@ class Runner:
             return res
 
         if has_run:
-            return _exec()
+            return self._reported(_exec, "film_done")
         with qa.budget_run(self.pid, cap, "一键成片"):
-            return _exec()
+            return self._reported(_exec, "film_done")
 
     def set_bgm(self, upload_path: str):
         bad = self._missing_files([upload_path])

@@ -4,6 +4,7 @@
    a person confirms (Enter) or corrects them. Keys: 1-9 pick an option of the first field, Enter saves, J / K move,
    S skips, E jumps to the reason. Hidden test tasks never appear here. */
 import { MediaSpotCard } from "@/components/MediaSpot";
+import { LocalCreationCard } from "@/components/LocalCreation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { API, api, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -46,7 +47,7 @@ export default function Labeling() {
             style={tab === k ? { borderColor: "var(--accent)", color: "var(--accent)", fontWeight: 600 } : { borderColor: "transparent", color: "var(--ink-2)" }}>{tr(label)}</button>
         ))}
       </div>
-      {tab === "review" ? <ReviewsWorkspace /> : tab === "spot" ? <><MediaSpotCard /><WorkflowWorkspace sections={["spot"]} /></>
+      {tab === "review" ? <ReviewsWorkspace /> : tab === "spot" ? <><LocalCreationCard /><MediaSpotCard /><WorkflowWorkspace sections={["spot"]} /></>
         : <LabelWorkspace key={tab} targetType={tab} who={who} onSaved={() => agree.reload()} />}
     </div>
   );

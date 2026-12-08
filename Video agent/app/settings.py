@@ -91,6 +91,8 @@ DEFAULTS: dict = {
     "kf2v_policy": "always",          # V5.4: always (today) | smart | off (when a planned end frame is used)
     "video_qa_mode": "off",           # V5.4: off (video_review / video_max_attempts decide) | spot | full
     "prop_constraints": True,         # V5.4: put a prop's "never drawn as" rules into its anchor and keyframe prompts
+    "studio_report": True,            # tell Agent Eval Studio when a film is made / QA blocks / a run fails (silent if Studio is off)
+    "studio_url": "http://127.0.0.1:8790",
     "allow_silent_assemble": False,   # True: let a film go out with dialogue shots that have no voice (default: block)
     "render_height": 1080,       # final film short side: 720 or 1080
     "render_crf": 18,            # x264 quality for the final film (lower = better)

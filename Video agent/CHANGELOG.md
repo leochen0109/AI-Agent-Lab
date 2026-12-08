@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased (2026-12-08): V5.4 polish, from the real run of 《霸总误把女主当成小偷》
+- Reports to Agent Eval Studio: when a film is made, QA stops a run or a run fails, `app/studio_report.py` posts the project id
+  to Studio (`/api/local-creations/report`, 3 s timeout, fire and forget, silent if Studio is off). Studio reads the project from
+  disk, so hand-made projects reach its failure analysis and shot spot queue. Settings: `studio_report` (default on), `studio_url`.
 - Dialogue shots always get a voice or the film is blocked. `synth_voices` retries each TTS line 3 times, rejects an empty
   .wav and records a failed line on the shot (`status.audio == "failed"`). `assemble` retries the missing lines once more, then
   refuses ("对白镜头 S02 没有配音（配音 8/11）"). `allow_silent_assemble` (default off) lets a film go out anyway; dialogue is

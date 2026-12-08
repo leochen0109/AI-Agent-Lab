@@ -723,3 +723,15 @@ def test_new_ia_labeling_and_model_evaluation_pages(server, ui):
     ui.get_by_test_id("models-tab-probe").click()
     ui.get_by_test_id("omni-probe").wait_for()
     assert ui.get_by_test_id("omni-probe-row").count() == 2 and "Not probed" in ui.get_by_test_id("omni-probe").inner_text()
+
+
+def test_local_creations_card_and_sync_button(server, ui):
+    """2026-12-08: projects made in the Video Agent page can be pulled into Studio from the shot spot tab and from Executions."""
+    ui.goto(server + "/labeling/?tab=spot", wait_until="networkidle")
+    ui.wait_for_selector("[data-testid=local-creations]")
+    assert ui.get_by_test_id("local-sync").count() == 1
+    ui.get_by_test_id("local-sync").click()
+    ui.wait_for_selector("[data-testid=local-sync-msg]")
+    assert ui.get_by_test_id("local-sync-msg").inner_text().strip()
+    ui.goto(server + "/executions/", wait_until="networkidle")
+    assert ui.get_by_test_id("local-sync").count() == 1
