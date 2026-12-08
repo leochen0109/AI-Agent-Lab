@@ -2,9 +2,23 @@
 
 This folder stores clean, sanitized, gzip-compressed SQLite snapshots (`0` API keys / secrets verified) so you can sync verified benchmark runs across machines without re-running paid LLM evaluations or committing live WAL files under `data/`.
 
-## Update 2026-12-08 (tax-v2)
+## Update 2026-12-08 (tax-v2, merged into Task samples)
 
-`ldps_v53_realdata.db.gz` was rebuilt from the live database after the tax-v2 rollout (2.4 MB compressed, integrity check ok, 0 API keys or secrets found by a pattern scan). It now carries the 18 level-3 sub-class nodes (`tx2_*` in `taxonomy_nodes`) and the `requirement_tags` table with all 75 video requirements tagged (0 need review, 0 calibrated by a person yet), so a restore on another machine opens with the sub-class map, the case chain and the `/labeling/?tab=tax2` queues already filled. Tasks, Rubrics, dataset versions and the frozen Release v1 / Core-14 are unchanged (hash-checked before and after tagging). Hidden test samples stay masked and are never listed in a labeling queue. The old local-creation noise needs no purge here: the snapshot holds 0 local-context executions and 0 stale records (mock project folders stay hidden on disk by default).
+What is in `ldps_v53_realdata.db.gz` (2.4 MB compressed, integrity check ok, 0 API keys or secrets by a pattern scan on `sk-`, `Bearer`, `AKIA`, `DASHSCOPE_API_KEY`). A fresh rebuild from the live database after the UI merge produced the same content, so the file was not re-committed.
+
+- 18 level-3 sub-class nodes (`tx2_*` in `taxonomy_nodes`) and the `requirement_tags` table with all 75 video requirements tagged (0 need review, 0 calibrated by a person yet). Five non-video requirements are skipped on purpose.
+- Tasks, Rubrics, dataset versions and the frozen Release v1 / Core-14 are unchanged (hash-checked before and after tagging). Hidden test samples stay masked and never appear in a labeling queue or an export.
+- No local-creation noise to clean: 0 local-context executions and 0 stale records (mock project folders stay hidden on disk by default).
+
+Where to look after a restore (there is no separate tax-v2 tab any more):
+
+| Page | What it shows |
+| --- | --- |
+| `/taxonomy/` | tax-v1 coverage as grouped bars (empty sub-classes are the gaps), then the tax-v2 sub-class bars with a compact trait filter, the Chinese definition and boundary rules of the picked sub-class, real cases, and the requirement-to-Rubric case chain. |
+| `/labeling/?tab=task` | One label card per Task sample: sub-class (grouped dropdown, 18 options), up to two secondary tags, traits in four rows (subject / audio / constraint / clarity), then difficulty, keep and ambiguity. The AI pre-label is shown in plain words. A reason is required when you change any of it. |
+| `/labeling/` queue switch | Core-14 and Release v1 queues, a low-confidence (`needs_review`) first filter, skip (S) and keyboard shortcuts. The header shows the human agreement rate, which excludes auto-adopted `demo-seed` labels. |
+
+Quick check after restoring: `/api/taxonomy/v2` should list 18 leaves with 75 primary tags in total, and `/api/labeling/tax2/agreement` should report `human: 0` until someone labels.
 
 ## Included Snapshot
 
