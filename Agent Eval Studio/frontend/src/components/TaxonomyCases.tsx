@@ -8,6 +8,7 @@ import { api, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { currentLang, useT } from "@/lib/i18n";
 import { Card, Empty, ErrorBox, Loading, Origin } from "@/components/ui";
 import { BasisText, traitName } from "@/components/Tax2Fields";
+import { Chart, base } from "@/components/Chart";
 
 const zh = () => currentLang() === "zh";
 export const nodeName = (n: any) => (zh() && n?.name_zh ? n.name_zh : n?.name || "");
@@ -72,6 +73,48 @@ export function GroupBars({ groups, selected, onPick, testId, rowId }: { groups:
   );
 }
 
+
+export type SunNode = { id: string; name: string; value?: number; tip?: string; gap?: boolean; children?: SunNode[] };
+
+/** ECharts sunburst. Rings: 1 = solid colour, white text; later rings = tinted fill, normal ink. A sector narrower than minAngle
+    prints no text (the full Chinese name and the count stay in the hover tooltip and in the bars beside it), so labels never overlap. */
+export function Sunburst({ data, selected, onPick, testId, height = 440, minAngle = 16 }: { data: SunNode[]; selected?: string; onPick: (id: string) => void; testId?: string; height?: number; minAngle?: number }) {
+  const tr = useT();
+  const depth = (n: SunNode): number => 1 + Math.max(0, ...(n.children || []).map(depth));
+  const rings = Math.max(...data.map(depth));
+  const cut = rings === 3 ? [12, 34, 62, 95] : [14, 48, 95];
+  return (
+    <div data-testid={testId} style={{ minWidth: 0 }}>
+      <Chart height={height} onClick={(p) => p.data?.id && onPick(p.data.id)} option={(t) => {
+        const b = base(t);
+        const cols = [t.s1, t.s2, t.s3, t.s7];
+        const paint = (n: SunNode, lvl: number, color: string): any => {
+          const sel = n.id === selected;
+          const gap = n.gap;
+          return {
+            id: n.id, name: n.name, value: n.children ? undefined : Math.max(n.value || 0, 0.2), tip: n.tip,
+            itemStyle: { color, opacity: lvl === 1 ? 1 : gap ? 0.16 : lvl === 2 ? 0.62 : 0.48, borderColor: sel ? t.accent : t.panel, borderWidth: sel ? 3 : 2 },
+            label: lvl === 1 ? { color: "#fff" } : { color: t.ink },
+            children: n.children?.map((c) => paint(c, lvl + 1, color)),
+          };
+        };
+        const level = (i: number, rotate: string) => ({ r0: `${cut[i]}%`, r: `${cut[i + 1]}%`, label: { rotate, minAngle: i === rings - 1 ? minAngle + 8 : minAngle, width: Math.max(30, Math.round((cut[i + 1] - cut[i]) / 100 * height * 0.46) - 10), fontSize: 11.5, overflow: "truncate", fontWeight: i === 0 ? 600 : 400 } });
+        return {
+          tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => p.data?.tip || p.name },
+          series: [{
+            type: "sunburst", radius: ["0%", "96%"], center: ["50%", "50%"], sort: undefined, nodeClick: false, animationDuration: 400,
+            itemStyle: { borderRadius: 4 }, label: { fontFamily: "Inter Variable, system-ui, sans-serif" },
+            emphasis: { focus: "ancestor" },
+            levels: [{}, level(0, "radial"), level(1, "radial"), ...(rings === 3 ? [level(2, "radial")] : [])],
+            data: data.map((n, i) => paint(n, 1, cols[i % cols.length])),
+          }],
+        };
+      }} />
+      <div className="text-[11.5px] faint text-center mt-1">{tr("Hover a sector for its full name and count; narrow sectors show no text on purpose")}</div>
+    </div>
+  );
+}
+
 export function SubclassExplorer() {
   const tr = useT();
   const q = useQuery();
@@ -80,6 +123,7 @@ export function SubclassExplorer() {
   const status = q.get("tagstatus") || "";
   const rid = q.get("case") || "";
   const tree = useApi<any>("/taxonomy/v2");
+  const v1 = useApi<any[]>("/taxonomy");
   const cases = useApi<any>(q.ready ? `/taxonomy/cases?node=${encodeURIComponent(node)}&trait=${encodeURIComponent(trait)}&status=${encodeURIComponent(status)}` : null);
   if (tree.error) return <ErrorBox error={tree.error} />;
   if (!tree.data) return <Loading />;
@@ -90,13 +134,29 @@ export function SubclassExplorer() {
   const pick = (id: string) => setQuery({ node: node === id ? null : id, case: null });
   const groups: BarGroup[] = parents.map((p) => ({ key: p, title: tr(p), rows: t.leaves.filter((l: any) => l.parent === p).map((l: any) =>
     ({ id: l.id, label: nodeName(l), count: l.primary_count, count2: l.secondary_count, review: l.needs_review, title: l.definition })) }));
+  // three rings: tax-v1 class -> tax-v1 sub-class (the group) -> tax-v2 sub-class
+  const v1n = v1.data || [];
+  const tops = v1n.filter((n: any) => n.level === 1);
+  const sun2: SunNode[] = tops.map((top: any) => ({
+    id: `top:${top.id}`, name: tr(top.name),
+    children: v1n.filter((g: any) => g.parent_id === top.id && parents.includes(g.name)).map((g: any) => ({
+      id: `grp:${g.id}`, name: tr(g.name),
+      children: t.leaves.filter((l: any) => l.parent === g.name).map((l: any) => ({
+        id: l.id, name: nodeName(l), value: l.primary_count, gap: !l.primary_count,
+        tip: `${nodeName(l)}<br/><b>${l.primary_count}</b> ${tr("primary")}${l.secondary_count ? ` · ${l.secondary_count} ${tr("secondary")}` : ""}${l.needs_review ? ` · ${l.needs_review} ${tr("needs review")}` : ""}`,
+      })),
+    })).filter((g: any) => g.children.length),
+  })).filter((x: SunNode) => x.children?.length);
   return (
     <div className="mt-3" data-testid="subclass-explorer">
       <Card title={tr("Sub-classes (tax-v2)")} sub={tr("{n} requirements tagged · {r} need review · {h} confirmed by a person", { n: t.summary.total, r: t.summary.needs_review, h: t.summary.human })}
         attrs={{ "data-testid": "tx2-chart", "data-demo-target": "subclass-chart" }}
         right={<button className="btn btn-sm" data-testid="tx2-clear" onClick={() => setQuery({ node: null, trait: null, tagstatus: null, case: null })}>{tr("Clear filters")}</button>}>
         <div className="text-[12.5px] muted mb-3" data-testid="tx2-principle">{tr("Primary = what the film is for. Secondary = up to two more purposes that clearly apply. Traits = facts about the brief (subject, sound, constraints, clarity).")}</div>
-        <GroupBars groups={groups} selected={node} onPick={pick} testId="tx2-bars" rowId={(id) => `tx2-bar-${id.replace("tx2_", "")}`} />
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+          <Sunburst testId="tx2-sunburst" selected={node} onPick={pick} data={sun2} height={500} minAngle={16} />
+          <GroupBars groups={groups} selected={node} onPick={pick} testId="tx2-bars" rowId={(id) => `tx2-bar-${id.replace("tx2_", "")}`} />
+        </div>
         <div className="text-[11.5px] faint mt-2">{tr("Solid = primary tags, light = also tagged as secondary")}</div>
         <div className="mt-3 pt-3 border-t hair flex flex-wrap items-center gap-3" data-demo-target="subclass-filters" data-testid="tx2-filters">
           <label className="inline-flex items-center gap-2 text-[12.5px] whitespace-nowrap">{tr("Filter by trait")}

@@ -810,7 +810,9 @@ def test_task_sample_card_carries_tax2_tags_and_the_taxonomy_page_is_slim(server
     ui.get_by_test_id("label-save").click()
     ui.wait_for_selector("[data-testid=label-form] >> text=short reason")                   # a change needs a reason
     ui.get_by_test_id("label-reason").fill("it is a brand piece")
-    ui.get_by_test_id("label-save").click()
+    with ui.expect_response(lambda r: r.request.method == "PUT" and "/tag" in r.url):        # the save is two requests: wait for the last
+        ui.get_by_test_id("label-save").click()
+    ui.wait_for_selector("[data-testid=tax2-by]:has-text('e2e-leo')")                       # the list has reloaded with the saved tag
     ui.get_by_test_id("label-state-disputed").click()
     ui.get_by_test_id("label-item").first.click()
     ui.wait_for_selector("[data-testid=tax2-by]:has-text('e2e-leo')")
@@ -821,7 +823,10 @@ def test_task_sample_card_carries_tax2_tags_and_the_taxonomy_page_is_slim(server
     ui.goto(server + "/taxonomy/", wait_until="networkidle")
     ui.get_by_test_id("tx2-bars").wait_for()
     assert ui.locator("[data-testid^=tx2-bar-]").count() == 18 and ui.locator("[data-testid^=tx2-leaf-]").count() == 0
-    assert ui.get_by_test_id("tx2-chart").locator("svg").count() == 0 and ui.get_by_test_id("tx1-bars").is_visible()
+    assert ui.get_by_test_id("tx1-bars").is_visible()
+    for sid, n in (("tx1-sunburst", 8), ("tx2-sunburst", 18)):                                # the ECharts sunbursts stay, beside the bars
+        ui.get_by_test_id(sid).locator("svg path").first.wait_for()
+        assert ui.get_by_test_id(sid).locator("svg path").count() >= n
     ui.get_by_test_id("tx2-bar-brand_showcase").click()
     ui.wait_for_function("location.search.includes('node=tx2_brand_showcase')")
     ui.get_by_test_id(f"tx2-case-{rid}").wait_for()                                         # the corrected tag is now filed here

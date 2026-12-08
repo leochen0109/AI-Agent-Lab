@@ -7,7 +7,7 @@ import { api, useApi } from "@/lib/api";
 import { currentLang, useT } from "@/lib/i18n";
 
 const zhJoin = () => (currentLang() === "zh" ? "、" : ", ");
-import { GroupBars, SubclassExplorer } from "@/components/TaxonomyCases";
+import { GroupBars, SubclassExplorer, Sunburst } from "@/components/TaxonomyCases";
 
 export default function Taxonomy() {
   const tr = useT();
@@ -26,9 +26,14 @@ export default function Taxonomy() {
     <div className="fade-in">
       <SectionTabs items={TASK_TABS} />
       <PageHead title={tr("Taxonomy Explorer")} sub={<>{tr("Capability tree")}{" "}<span className="mono">{data[0]?.taxonomy_version}</span>{" "}{tr("and how well the task pool covers it. Empty leaves are gaps to fill.")}</>} />
-      <Card title={tr("Coverage")} sub={tr("Tasks per class and subclass (tax-v1) · click to inspect · empty subclasses are gaps to fill")} attrs={{ "data-testid": "tx1-coverage" }}>
-        <GroupBars testId="tx1-bars" selected={sel} onPick={(id) => setSel(sel === id ? undefined : id)} rowId={(id) => `tx1-bar-${id}`}
-          groups={parents.map((p) => ({ key: p.id, id: p.id, title: tr(p.name), rows: kids(p.id).map((k) => ({ id: k.id, label: tr(k.name), count: k.task_count, gap: k.task_count === 0 })) }))} />
+      <Card title={tr("Coverage")} sub={tr("Inner ring: category · outer ring: subcategory · pale sectors are empty subclasses (gaps) · click to inspect")} attrs={{ "data-testid": "tx1-coverage" }}>
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+          <Sunburst testId="tx1-sunburst" height={460} minAngle={20} selected={sel} onPick={(id) => setSel(sel === id ? undefined : id)}
+            data={parents.map((p) => ({ id: p.id, name: tr(p.name), children: kids(p.id).map((k) => ({ id: k.id, name: tr(k.name), value: k.task_count, gap: k.task_count === 0,
+              tip: `${tr(k.name)}<br/>${k.task_count ? `<b>${k.task_count}</b> ${tr("tasks")}` : tr("gap")}` })) }))} />
+          <GroupBars testId="tx1-bars" selected={sel} onPick={(id) => setSel(sel === id ? undefined : id)} rowId={(id) => `tx1-bar-${id}`}
+            groups={parents.map((p) => ({ key: p.id, id: p.id, title: tr(p.name), rows: kids(p.id).map((k) => ({ id: k.id, label: tr(k.name), count: k.task_count, gap: k.task_count === 0 })) }))} />
+        </div>
         {empty.length > 0 && <div className="text-[12.5px] mt-3" style={{ color: "var(--warn)" }}>{tr("Coverage gaps: {g}", { g: empty.map((e) => tr(e.name)).join(zhJoin()) })}</div>}
       </Card>
       {node && <div className="mt-3"><NodeEditor key={node.id} node={node} parents={parents} onSaved={(m) => { setToast(m); reload(); }} onOpen={() => router.push(`/tasks/?category=${encodeURIComponent(node.name)}`)} /></div>}
