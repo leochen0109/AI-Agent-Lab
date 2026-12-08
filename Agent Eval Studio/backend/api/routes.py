@@ -523,6 +523,49 @@ def lab_export(queue: str, format: str = "json"):
     return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="labels_{queue}.{"csv" if format == "csv" else "json"}"'})
 
 
+# ------------------------------------------------------------------ standard Rollout / task package export (2026-12-08)
+def _flag(v) -> bool:
+    return str(v).lower() in ("1", "true", "yes", "on")
+
+
+@api.get("/rollouts/export")
+def rollouts_export(dataset_version_id: str = "", run_id: str = "", subset: str = "", only_real: str = "", passed_only: str = "",
+                    source: str = "", task_ids: str = "", limit: int = 5000):
+    """One JSONL line per execution: task, trajectory, reward, metadata. Hidden test samples and secrets never leave."""
+    from fastapi.responses import Response
+    from ..services import rollout_export
+    ids = [x for x in task_ids.split(",") if x.strip()]
+    with session() as s:
+        try:
+            body, info = rollout_export.rollouts_jsonl(s, dataset_version_id=dataset_version_id, run_id=run_id, subset=subset,
+                                                       only_real=_flag(only_real), passed_only=_flag(passed_only), source=source,
+                                                       task_ids=ids, limit=max(1, min(limit, 20000)))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    return Response(body, media_type="application/x-ndjson; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="rollouts.jsonl"', "X-Rollout-Count": str(info["count"]),
+                             "X-Hidden-Excluded": str(info["hidden_excluded"]), "Access-Control-Expose-Headers": "X-Rollout-Count, X-Hidden-Excluded"})
+
+
+@api.get("/task-packages/export")
+def task_packages_export(task_ids: str = "", subset: str = "", dataset_version_id: str = "", limit: int = 500):
+    """A ZIP with one task_xxx folder per task (task.toml 1.4, instruction.md, environment/data, tools.json, tests/)."""
+    from fastapi.responses import Response
+    from ..services import rollout_export
+    ids = [x for x in task_ids.split(",") if x.strip()]
+    if not (ids or subset or dataset_version_id):
+        raise HTTPException(400, "pick tasks, a subset (core-14 / core-5) or a dataset version")
+    with session() as s:
+        try:
+            data, info = rollout_export.task_package_zip(s, task_ids=ids, subset=subset, dataset_version_id=dataset_version_id,
+                                                         limit=max(1, min(limit, 2000)))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="task_packages.zip"', "X-Task-Count": str(info["count"]),
+                             "X-Hidden-Excluded": str(info["hidden_excluded"]), "Access-Control-Expose-Headers": "X-Task-Count, X-Hidden-Excluded"})
+
+
 @api.post("/labels/apply")
 def lab_apply(body: dict = Body(...)):
     """Labeled tasks flow back as a new DRAFT dataset version (frozen versions are never changed)."""

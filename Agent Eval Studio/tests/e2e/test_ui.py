@@ -736,3 +736,21 @@ def test_local_creations_card_and_sync_button(server, ui):
     assert ui.get_by_test_id("local-include-mock").count() == 1          # mock / demo projects are opt-in
     ui.goto(server + "/executions/", wait_until="networkidle")
     assert ui.get_by_test_id("local-sync").count() == 1
+
+
+def test_rollout_export_buttons(server, ui):
+    """2026-12-08: Rollout JSONL and task packages download from Executions and Datasets; the message names what was left out."""
+    ui.goto(server + "/executions/", wait_until="networkidle")
+    ui.get_by_test_id("exec-rollout-export").wait_for()
+    with ui.expect_download() as dl:
+        ui.get_by_test_id("exec-rollout-export").click()
+    assert dl.value.suggested_filename == "rollouts.jsonl"
+    ui.get_by_test_id("exec-rollout-export-msg").wait_for()
+    vid = make_version("ui-rollout-export", make_tasks("Generate a 6-second 16:9 video of a ferry crossing a misty bay, rollout export."))
+    ui.goto(f"{server}/datasets/?v={vid}", wait_until="networkidle")
+    ui.get_by_test_id("ds-rollout-export").wait_for()
+    ui.get_by_test_id("taskpkg-export-subset").select_option("core-5")
+    with ui.expect_download() as dl2:
+        ui.get_by_test_id("taskpkg-export").click()
+    assert dl2.value.suggested_filename == "task_packages.zip"
+    ui.get_by_test_id("taskpkg-export-msg").wait_for()

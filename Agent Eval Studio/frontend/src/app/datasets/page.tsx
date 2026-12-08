@@ -8,6 +8,7 @@ import { api, setQuery, short, useApi, useQuery, when } from "@/lib/api";
 import { maskText, useT } from "@/lib/i18n";
 import { useShowLegacy } from "@/lib/focus";
 import { WorkflowWorkspace } from "@/components/WorkflowParts";
+import { RolloutExportButton, TaskPackageButton } from "@/components/RolloutExport";
 
 export default function Datasets() {
   const tr = useT();
@@ -125,6 +126,8 @@ function Version({ id, onChange }: { id: string; onChange: () => void }) {
       <Card title={<span className="flex items-center gap-2">{v.dataset.name} · v{v.version} <Status s={v.status} /></span>}
         sub={tr("{c} · split {s} · rubric {r} · {t}", { c: v.changelog, s: v.split_policy, r: v.rubric_version, t: when(v.created_at) }) + (v.frozen_by ? tr(" · frozen by {f}", { f: v.frozen_by }) : "")}
         right={<div className="flex flex-wrap gap-2 items-center justify-end">
+          <RolloutExportButton datasetVersionId={v.id} testId="ds-rollout-export" />
+          <TaskPackageButton datasetVersionId={v.id} />
           <button className="btn btn-sm" onClick={() => setAdding(!adding)}>{tr("New version from this one")}</button>
           {v.status === "draft" && <button className="btn btn-sm btn-primary" onClick={() => act(() => api(`/dataset-versions/${id}/publish`, { body: {} }), "Published. This version is now immutable.")}>{tr("Publish")}</button>}
           {v.status !== "draft" && (

@@ -7,6 +7,7 @@ import { ago, api, fileUrl, fx, secs, setQuery, short, usd, useApi, useQuery, wh
 import { maskText, useT } from "@/lib/i18n";
 import { WorkflowPanel } from "@/components/Workflow";
 import { LocalSyncButton } from "@/components/LocalCreation";
+import { RolloutExportButton } from "@/components/RolloutExport";
 
 export default function Executions() {
   const q = useQuery();
@@ -33,6 +34,7 @@ function List({ q }: { q: URLSearchParams }) {
       <PageHead title={tr("Executions")} sub={tr("Every agent run with its trajectory, artifacts and final verdict (human review overrides AI).")} />
       <div className="flex flex-wrap gap-2 mb-3">
         <LocalSyncButton />
+        <RolloutExportButton testId="exec-rollout-export" />
         <DomainSelect value={domain} testId="exec-domain" extra={{ agent: null, failure: null }} />
         <select className="select w-auto" value={q.get("agent") || ""} onChange={(e) => filter("agent", e.target.value)}>
           <option value="">{tr("All agents")}</option>{["V1", "V2", "V3", "REAL", "WF"].map((a) => <option key={a} value={a}>{a}</option>)}

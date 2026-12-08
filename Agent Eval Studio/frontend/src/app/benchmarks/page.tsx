@@ -9,6 +9,7 @@ import { maskText, useLang, useT } from "@/lib/i18n";
 import { agentName, useFocus } from "@/lib/focus";
 import { inScope, useScope } from "@/lib/scope";
 import { WorkflowWorkspace } from "@/components/WorkflowParts";
+import { RolloutExportButton } from "@/components/RolloutExport";
 
 export default function Benchmarks() {
   const q = useQuery();
@@ -461,6 +462,7 @@ function RunDetail({ id }: { id: string }) {
         <Status s={r.status} /><span className="tag mono">{tr("dataset v{v} ({s})", { v: r.dataset_version.version, s: tr(r.dataset_version.status) })}</span>
         <span className="tag mono">{r.rubric_version}</span><span className="tag mono">{judge(r.judge_version)}</span><span className="tag mono">{r.scoring_version}</span><span className="tag">{tr("splits: {s}", { s: r.splits.map((x: string) => tr(x)).join(", ") })}</span></span>}
         right={<>
+          <RolloutExportButton runId={r.id} testId="run-rollout-export" />
           <button className={`btn ${r.config?.pinned ? "btn-primary" : ""}`} data-testid="pin-milestone" onClick={pin}
             title={tr("Milestones are shown on the Overview trend when Milestones only is on")}>
             {r.config?.pinned ? `★ ${tr("Milestone")}` : `☆ ${tr("Pin as milestone")}`}</button>
