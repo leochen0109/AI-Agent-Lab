@@ -94,6 +94,12 @@ def probe(model: str) -> dict:
             body.pop("temperature", None)
             r = requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions", json=body, timeout=15,
                               headers={"Authorization": f"Bearer {config.dashscope_key()}", "Content-Type": "application/json"})
+        for wait in (1, 2, 4):                                                   # throttled: same model, back off, ask again
+            if r.status_code != 429:
+                break
+            time.sleep(wait)
+            r = requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions", json=body, timeout=15,
+                              headers={"Authorization": f"Bearer {config.dashscope_key()}", "Content-Type": "application/json"})
         ms = round((time.time() - t0) * 1000)
         return {"ok": r.status_code == 200, "status": r.status_code, "latency_ms": ms, "model": model,
                 "error": None if r.status_code == 200 else _redact(r.text[:200])}

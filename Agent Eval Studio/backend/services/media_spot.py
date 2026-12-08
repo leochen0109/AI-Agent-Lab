@@ -25,7 +25,7 @@ from ..core.db import session
 from ..core.ids import new_id, sha
 from ..evaluation import workflow_rules
 from ..models import ModelEval
-from . import omni_eval, subsets
+from . import llm, omni_eval, subsets
 
 MAX_TASKS = 3
 DEFAULT_TASKS = 3
@@ -117,10 +117,23 @@ def ask_omni(model: str, image: bytes, question: str, timeout: float = 90) -> di
                 {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
                 {"type": "text", "text": question + '\n只输出 JSON：{"answer": "yes" 或 "no", "reason": "一句话依据"}'}]}]}
     text = []
-    with requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions", json=body, stream=True, timeout=timeout,
-                       headers={"Authorization": f"Bearer {config.dashscope_key()}", "Content-Type": "application/json"}) as r:
-        if r.status_code >= 400:
-            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
+    for attempt in range(llm.RATE_RETRIES + 1):                 # 429: back off and ask again (same model)
+        text.clear()
+        with requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions", json=body, stream=True, timeout=timeout,
+                           headers={"Authorization": f"Bearer {config.dashscope_key()}", "Content-Type": "application/json"}) as r:
+            if r.status_code == 429 and attempt < llm.RATE_RETRIES:
+                llm._sleep(llm.retry_wait(type("E", (), {"retry_after": r.headers.get("Retry-After")})(), attempt))
+                continue
+            if r.status_code >= 400:
+                raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
+            _read_sse(r, text)
+            break
+    ans, reason = omni_eval.parse_answer("".join(text))
+    return {"answer": ans, "reason": reason}
+
+
+def _read_sse(r, text: list) -> None:
+    if True:
         for line in r.iter_lines(decode_unicode=True):
             if line and line.startswith("data:") and line[5:].strip() != "[DONE]":
                 try:
@@ -129,8 +142,6 @@ def ask_omni(model: str, image: bytes, question: str, timeout: float = 90) -> di
                             text.append(ch["delta"]["content"])
                 except ValueError:
                     continue
-    ans, reason = omni_eval.parse_answer("".join(text))
-    return {"answer": ans, "reason": reason}
 
 
 def fetch_image(project_id: str, rel: str) -> bytes:

@@ -61,3 +61,63 @@ def test_probe_drops_temperature_for_kimi_k3(monkeypatch):
     monkeypatch.setattr(models_catalog.requests, "post", fake_post)
     out = models_catalog.probe("kimi-k3.1-pro")
     assert out["ok"] and "temperature" not in calls[0]
+
+
+# ---- 429 backoff in the lowest layer (_post) ----
+def _fake_requests(monkeypatch, codes, headers=None):
+    seen = []
+
+    class R:
+        def __init__(self, c):
+            self.status_code = c; self.text = "Too many requests" if c == 429 else "ok"; self.headers = headers or {}
+        def json(self):
+            return {"choices": [{"message": {"content": "{\"a\": 1}"}}]}
+
+    def post(url, **kw):
+        seen.append(1); return R(codes[min(len(seen) - 1, len(codes) - 1)])
+    monkeypatch.setattr(llm.requests, "post", post)
+    monkeypatch.setattr(llm.config, "dashscope_key", lambda: "k")
+    waits = []
+    monkeypatch.setattr(llm, "_sleep", waits.append)
+    return seen, waits
+
+
+def test_post_backs_off_1_2_4_on_429_then_succeeds(monkeypatch):
+    seen, waits = _fake_requests(monkeypatch, [429, 429, 429, 200])
+    assert llm.chat_json("s", "u", model="kimi-k3.1-pro") == {"a": 1}
+    assert len(seen) == 4 and waits == [1.0, 2.0, 4.0]
+
+
+def test_post_gives_up_after_three_retries(monkeypatch):
+    import pytest
+    seen, waits = _fake_requests(monkeypatch, [429])
+    with pytest.raises(RuntimeError, match="429"):
+        llm.chat_json("s", "u", model="kimi-k3.1-pro")
+    assert len(seen) == 5 and len(waits) == 4
+
+
+def test_post_honours_retry_after(monkeypatch):
+    seen, waits = _fake_requests(monkeypatch, [429, 200], headers={"Retry-After": "5"})
+    llm.chat_json("s", "u", model="x")
+    assert waits == [5.0]
+
+
+def test_ask_omni_retries_a_429(monkeypatch):
+    from backend.services import media_spot
+    codes = [429, 200]
+    waits = []
+    monkeypatch.setattr(llm, "_sleep", waits.append)
+    monkeypatch.setattr(media_spot.config, "dashscope_key", lambda: "k")
+
+    class R:
+        def __init__(self, c):
+            self.status_code = c; self.text = "x"; self.headers = {}
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def iter_lines(self, decode_unicode=True):
+            yield 'data: {"choices":[{"delta":{"content":"{\\"answer\\": \\"yes\\", \\"reason\\": \\"r\\"}"}}]}'
+            yield "data: [DONE]"
+    seq = iter(codes)
+    monkeypatch.setattr(media_spot.requests, "post", lambda *a, **k: R(next(seq)))
+    assert media_spot.ask_omni("qwen3.5-omni-plus", b"x", "q")["answer"] == "yes"
+    assert waits == [1.0]

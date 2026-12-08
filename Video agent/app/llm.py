@@ -10,7 +10,10 @@ import base64
 import contextvars
 import json
 import mimetypes
+import os
 import re
+import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -88,7 +91,7 @@ def _client():
     key = settings.llm_key(s)
     if not key:
         raise LLMError("还没有配置大模型 API Key。请到「设置」里填写 DashScope API Key（或任意 OpenAI 兼容接口）。")
-    return OpenAI(base_url=settings.llm_base(s), api_key=key, timeout=180)
+    return OpenAI(base_url=settings.llm_base(s), api_key=key, timeout=180, max_retries=0)
 
 
 def _model_chain(primary: str, fallbacks: list[str]) -> list[str]:
@@ -113,7 +116,44 @@ def _thinking_only(e: Exception, kwargs: dict) -> bool:
     return (kwargs.get("extra_body") or {}).get("enable_thinking") is not True
 
 
-def _create(client, kwargs: dict):
+RATE_RETRIES = 4                 # 429 / "Too many requests": back off 1s -> 2s -> 4s -> 8s (or Retry-After) before giving up
+RATE_MAX_WAIT = 30.0
+_sleep = time.sleep              # tests replace this
+_gates: dict[str, threading.BoundedSemaphore] = {}
+_gates_lock = threading.Lock()
+
+
+def is_rate_limited(e: Exception) -> bool:
+    """HTTP 429 or a provider's throttling text (DashScope: 'InternalError.Algo ... Too many requests')."""
+    if getattr(e, "status_code", None) == 429 or type(e).__name__ == "RateLimitError":
+        return True
+    t = str(e).lower()
+    return "429" in t and ("too many requests" in t or "rate limit" in t or "throttl" in t) or "too many requests" in t \
+        or "requests rate limit" in t
+
+
+def retry_wait(e: Exception, attempt: int) -> float:
+    """Seconds to wait before retry number attempt+1: Retry-After when the server sent one, else 1s, 2s, 4s."""
+    try:
+        ra = float(((getattr(e, "response", None) and e.response.headers) or {}).get("retry-after"))
+    except (TypeError, ValueError, AttributeError):
+        ra = 0.0
+    return min(RATE_MAX_WAIT, ra if ra > 0 else float(2 ** attempt))
+
+
+def _gate(model: str | None) -> threading.BoundedSemaphore:
+    """Caps in-flight chat calls so parallel shot workers cannot trip the provider's rate limit at once.
+    Third-party models (kimi-k3*) get a tighter cap. LLM_MAX_CONCURRENCY overrides the default of 4."""
+    k3 = str(model or "").lower().startswith("kimi-k3")
+    key = "k3" if k3 else "all"
+    with _gates_lock:
+        if key not in _gates:
+            n = int(os.environ.get("LLM_MAX_CONCURRENCY", "4") or 4)
+            _gates[key] = threading.BoundedSemaphore(max(1, min(2, n) if k3 else n))
+        return _gates[key]
+
+
+def _create_once(client, kwargs: dict):
     """One completion call. On the thinking-only 400, retry ONCE on the exact same model with
     enable_thinking=True. This never changes the model, whatever allow_model_fallback says."""
     try:
@@ -123,6 +163,19 @@ def _create(client, kwargs: dict):
             raise
         kw = {**kwargs, "extra_body": {**(kwargs.get("extra_body") or {}), "enable_thinking": True}}
         return client.chat.completions.create(**kw)
+
+
+def _create(client, kwargs: dict):
+    """_create_once plus exponential backoff on rate limiting (same model every time)."""
+    for attempt in range(RATE_RETRIES + 1):
+        try:
+            return _create_once(client, kwargs)
+        except Exception as e:  # noqa: BLE001
+            if attempt >= RATE_RETRIES or not is_rate_limited(e):
+                raise
+            w = retry_wait(e, attempt)
+            print(f"[llm] {kwargs.get('model')} rate limited, retry {attempt + 1}/{RATE_RETRIES} in {w:.0f}s")
+            _sleep(w)
 
 
 def is_omni(model: str | None) -> bool:
@@ -171,6 +224,11 @@ def _collect_stream(stream) -> tuple[str, list[dict], dict]:
 
 def _run(client, kwargs: dict) -> tuple[str, list[dict], dict]:
     """One completion on the exact model in kwargs, streaming or not, normalised to (text, tool_calls, usage)."""
+    with _gate(kwargs.get("model")):
+        return _run_unlocked(client, kwargs)
+
+
+def _run_unlocked(client, kwargs: dict) -> tuple[str, list[dict], dict]:
     if kwargs.get("stream"):
         try:
             stream = _create(client, kwargs)
@@ -245,6 +303,10 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
             text, calls, usage = _run_t(client, kwargs)
         except Exception as e:  # noqa: BLE001
             last = e
+            if is_rate_limited(e):            # already backed off RATE_RETRIES times on this model
+                if len(chain) > 1:
+                    continue                  # fallback chain on: try the next model
+                raise LLMError(f"大模型被限流（{m}，429 Too many requests），已退避重试 {RATE_RETRIES} 次仍失败：{e}") from e
             if _is_model_error(e):
                 continue
             # some endpoints reject extra_body / response_format: retry once without them
