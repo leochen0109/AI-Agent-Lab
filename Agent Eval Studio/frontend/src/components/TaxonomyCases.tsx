@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { api, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { currentLang, useT } from "@/lib/i18n";
 import { Card, Empty, ErrorBox, Loading, Origin } from "@/components/ui";
-import { BasisText, traitName } from "@/components/Tax2Fields";
+import { BasisText, dimsFound, Tax2Editor, Tax2Value, traitName } from "@/components/Tax2Fields";
 import { Chart, base } from "@/components/Chart";
 
 const zh = () => currentLang() === "zh";
@@ -51,7 +51,7 @@ export function GroupBars({ groups, selected, onPick, testId, rowId }: { groups:
         <div key={g.key} className="mb-4" style={{ breakInside: "avoid" }}>
           <div className="text-[12.5px] font-medium mb-1.5 flex items-center gap-2">
             {g.id ? <button className="hover:underline text-left" onClick={() => onPick(g.id!)} style={selected === g.id ? { color: "var(--accent)" } : undefined}>{g.title}</button> : g.title}
-            <span className="faint num text-[11.5px]">{g.rows.reduce((a, r) => a + r.count, 0)}</span>
+            <span className="faint num text-[11.5px]">{g.rows.reduce((a, r) => a + r.count, 0)}{g.rows.some((r) => r.count2) ? <span title="+ secondary"> +{g.rows.reduce((a, r) => a + (r.count2 || 0), 0)}</span> : null}</span>
           </div>
           <div className="space-y-0.5">
             {g.rows.map((r) => (
@@ -82,7 +82,7 @@ export function Sunburst({ data, selected, onPick, testId, height = 440, minAngl
   const tr = useT();
   const depth = (n: SunNode): number => 1 + Math.max(0, ...(n.children || []).map(depth));
   const rings = Math.max(...data.map(depth));
-  const cut = rings === 3 ? [12, 34, 62, 95] : [14, 48, 95];
+  const cut = rings === 4 ? [7, 24, 42, 67, 97] : rings === 3 ? [12, 34, 62, 95] : [14, 48, 95];
   return (
     <div data-testid={testId} style={{ minWidth: 0 }}>
       <Chart height={height} onClick={(p) => p.data?.id && onPick(p.data.id)} option={(t) => {
@@ -98,14 +98,14 @@ export function Sunburst({ data, selected, onPick, testId, height = 440, minAngl
             children: n.children?.map((c) => paint(c, lvl + 1, color)),
           };
         };
-        const level = (i: number, rotate: string) => ({ r0: `${cut[i]}%`, r: `${cut[i + 1]}%`, label: { rotate, minAngle: i === rings - 1 ? minAngle + 8 : minAngle, width: Math.max(30, Math.round((cut[i + 1] - cut[i]) / 100 * height * 0.46) - 10), fontSize: 11.5, overflow: "truncate", fontWeight: i === 0 ? 600 : 400 } });
+        const level = (i: number, rotate: string) => ({ r0: `${cut[i]}%`, r: `${cut[i + 1]}%`, label: { rotate, minAngle: i === rings - 1 ? minAngle + 2 : minAngle, width: Math.max(30, Math.round((cut[i + 1] - cut[i]) / 100 * height * 0.46) - 10), fontSize: rings === 4 && i < 2 ? 10.5 : 11.5, overflow: "truncate", fontWeight: i === 0 ? 600 : 400 } });
         return {
           tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => p.data?.tip || p.name },
           series: [{
             type: "sunburst", radius: ["0%", "96%"], center: ["50%", "50%"], sort: undefined, nodeClick: false, animationDuration: 400,
             itemStyle: { borderRadius: 4 }, label: { fontFamily: "Inter Variable, system-ui, sans-serif" },
             emphasis: { focus: "ancestor" },
-            levels: [{}, level(0, "radial"), level(1, "radial"), ...(rings === 3 ? [level(2, "radial")] : [])],
+            levels: [{}, level(0, "radial"), level(1, "radial"), ...(rings >= 3 ? [level(2, "radial")] : []), ...(rings === 4 ? [level(3, "radial")] : [])],
             data: data.map((n, i) => paint(n, 1, cols[i % cols.length])),
           }],
         };
@@ -128,23 +128,34 @@ export function SubclassExplorer() {
   if (tree.error) return <ErrorBox error={tree.error} />;
   if (!tree.data) return <Loading />;
   const t = tree.data;
-  const parents: string[] = Array.from(new Set(t.leaves.map((l: any) => l.parent)));
-  const traitDims: string[] = ["subject", "audio", "constraint", "clarity"];
+  const dimsUi: any[] = [...t.dimensions].sort((x: any, y: any) => x.ui_order - y.ui_order);
+  const editGroups: string[] = Array.from(new Set(t.leaves.filter((l: any) => !l.dim).map((l: any) => l.parent)));
+  const traitDims: string[] = ["audio", "constraint", "clarity"];
+  const pickedDim = t.dimensions.find((d: any) => d.id === node);
   const picked = t.leaves.find((l: any) => l.id === node);
-  const pick = (id: string) => setQuery({ node: node === id ? null : id, case: null });
-  const groups: BarGroup[] = parents.map((p) => ({ key: p, title: tr(p), rows: t.leaves.filter((l: any) => l.parent === p).map((l: any) =>
-    ({ id: l.id, label: nodeName(l), count: l.primary_count, count2: l.secondary_count, review: l.needs_review, title: l.definition })) }));
-  // three rings: tax-v1 class -> tax-v1 sub-class (the group) -> tax-v2 sub-class
+  const pickedParent = picked?.dim ? t.dimensions.find((d: any) => d.code === picked.dim) : null;
+  // only sub-classes and dimensions filter the cases; the two outer rings of the sunburst are context
+  const pick = (id: string) => { if (id.startsWith("top:") || id.startsWith("grp:")) return; setQuery({ node: node === id ? null : id, case: null }); };
+  const barRow = (l: any) => ({ id: l.id, label: nodeName(l), count: l.primary_count, count2: l.secondary_count, review: l.needs_review, title: l.definition });
+  const groups: BarGroup[] = [
+    ...dimsUi.map((d: any) => ({ key: d.code, id: d.id, title: zh() ? d.name_zh : d.name, rows: t.leaves.filter((l: any) => l.dim === d.code).map(barRow) })),
+    ...editGroups.map((p) => ({ key: p, title: tr(p), rows: t.leaves.filter((l: any) => !l.dim && l.parent === p).map(barRow) })),
+  ];
+  // four rings: tax-v1 class -> tax-v1 sub-class (Text-to-Video) -> dimension -> tax-v2 sub-class; editing groups have one ring less.
+  // A sector's size is the number of requirements that mention the sub-class (primary + secondary), so a Person or Scene that mostly
+  // appears beside other dimensions is still visible.
   const v1n = v1.data || [];
   const tops = v1n.filter((n: any) => n.level === 1);
+  const tip = (l: any) => `${nodeName(l)}<br/><b>${l.primary_count}</b> ${tr("primary")} · <b>${l.secondary_count}</b> ${tr("secondary")}${l.needs_review ? ` · ${l.needs_review} ${tr("needs review")}` : ""}`;
+  const leafNode = (l: any): SunNode => ({ id: l.id, name: nodeName(l), value: l.primary_count + l.secondary_count, gap: !(l.primary_count + l.secondary_count), tip: tip(l) });
   const sun2: SunNode[] = tops.map((top: any) => ({
     id: `top:${top.id}`, name: tr(top.name),
-    children: v1n.filter((g: any) => g.parent_id === top.id && parents.includes(g.name)).map((g: any) => ({
+    children: v1n.filter((g: any) => g.parent_id === top.id && (g.name === "Text-to-Video" || editGroups.includes(g.name))).map((g: any) => ({
       id: `grp:${g.id}`, name: tr(g.name),
-      children: t.leaves.filter((l: any) => l.parent === g.name).map((l: any) => ({
-        id: l.id, name: nodeName(l), value: l.primary_count, gap: !l.primary_count,
-        tip: `${nodeName(l)}<br/><b>${l.primary_count}</b> ${tr("primary")}${l.secondary_count ? ` · ${l.secondary_count} ${tr("secondary")}` : ""}${l.needs_review ? ` · ${l.needs_review} ${tr("needs review")}` : ""}`,
-      })),
+      children: g.name === "Text-to-Video"
+        ? dimsUi.map((d: any) => ({ id: d.id, name: zh() ? d.name_zh : d.name, tip: `${zh() ? d.name_zh : d.name}<br/><b>${d.primary_count}</b> ${tr("primary")} · <b>${d.secondary_count}</b> ${tr("secondary")}`,
+            children: t.leaves.filter((l: any) => l.dim === d.code).map(leafNode) }))
+        : t.leaves.filter((l: any) => !l.dim && l.parent === g.name).map(leafNode),
     })).filter((g: any) => g.children.length),
   })).filter((x: SunNode) => x.children?.length);
   return (
@@ -152,12 +163,12 @@ export function SubclassExplorer() {
       <Card title={tr("Sub-classes (tax-v2)")} sub={tr("{n} requirements tagged · {r} need review · {h} confirmed by a person", { n: t.summary.total, r: t.summary.needs_review, h: t.summary.human })}
         attrs={{ "data-testid": "tx2-chart", "data-demo-target": "subclass-chart" }}
         right={<button className="btn btn-sm" data-testid="tx2-clear" onClick={() => setQuery({ node: null, trait: null, tagstatus: null, case: null })}>{tr("Clear filters")}</button>}>
-        <div className="text-[12.5px] muted mb-3" data-testid="tx2-principle">{tr("Primary = what the film is for. Secondary = up to two more purposes that clearly apply. Traits = facts about the brief (subject, sound, constraints, clarity).")}</div>
+        <div className="text-[12.5px] muted mb-3" data-testid="tx2-principle">{tr("Each brief is read along Person, Scene, Object and Plot (plus Mood & Imagery and Information as fallbacks). Every dimension that clearly shows gets one sub-class; the first in the order Information, Object, Plot, Mood & Imagery, Person, Scene is the primary, the rest are secondary. Traits are sound, constraints and clarity.")}</div>
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
-          <Sunburst testId="tx2-sunburst" selected={node} onPick={pick} data={sun2} height={500} minAngle={16} />
+          <Sunburst testId="tx2-sunburst" selected={node} onPick={pick} data={sun2} height={620} minAngle={14} />
           <GroupBars groups={groups} selected={node} onPick={pick} testId="tx2-bars" rowId={(id) => `tx2-bar-${id.replace("tx2_", "")}`} />
         </div>
-        <div className="text-[11.5px] faint mt-2">{tr("Solid = primary tags, light = also tagged as secondary")}</div>
+        <div className="text-[11.5px] faint mt-2">{tr("Bars: solid = primary tags, light = also tagged as secondary. Sector size = requirements that mention the sub-class (primary + secondary).")}</div>
         <div className="mt-3 pt-3 border-t hair flex flex-wrap items-center gap-3" data-demo-target="subclass-filters" data-testid="tx2-filters">
           <label className="inline-flex items-center gap-2 text-[12.5px] whitespace-nowrap">{tr("Filter by trait")}
             <select className="select w-auto" value={trait} data-testid="tx2-trait-filter" aria-label={tr("Filter by trait")} onChange={(e) => setQuery({ trait: e.target.value || null, case: null })}>
@@ -168,13 +179,26 @@ export function SubclassExplorer() {
           <label className="text-[12.5px] inline-flex items-center gap-1"><input type="checkbox" checked={status === "needs_review"} onChange={(e) => setQuery({ tagstatus: e.target.checked ? "needs_review" : null })} data-testid="tx2-only-review" />{tr("Only tags that need review")}</label>
         </div>
       </Card>
-      {picked && (
-        <Card className="mt-3" attrs={{ "data-demo-target": "subclass-spec" }} title={<span>{nodeName(picked)} <span className="tag mono">{picked.id}</span></span>} sub={zh() ? picked.name : picked.name_zh} >
-          <div className="text-[13px] mb-2" data-testid="tx2-definition">{zh() && picked.definition_zh ? picked.definition_zh : picked.definition}</div>
-          <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
-            <div><div className="text-[12px] faint mb-1">{tr("Boundary rules")}</div><ul className="list-disc pl-4 text-[12.5px] space-y-1" data-testid="tx2-boundary">{(zh() && picked.boundary_zh ? picked.boundary_zh : picked.boundary).map((b: string, i: number) => <li key={i}>{b}</li>)}</ul></div>
-            <div><div className="text-[12px] faint mb-1">{tr("Verbatim examples")}</div><ul className="list-disc pl-4 text-[12.5px] space-y-1">{picked.examples.map((b: string, i: number) => <li key={i}>{b}</li>)}</ul></div>
-          </div>
+      {(picked || pickedDim) && (
+        <Card className="mt-3" attrs={{ "data-demo-target": "subclass-spec" }}
+          title={<span>{pickedDim ? (zh() ? pickedDim.name_zh : pickedDim.name) : nodeName(picked)} <span className="tag mono">{(pickedDim || picked).id}</span>
+            {pickedParent && <span className="faint text-[12px] ml-2">{tr("Dimension")}: {zh() ? pickedParent.name_zh : pickedParent.name}</span>}</span>}
+          sub={pickedDim ? (zh() ? pickedDim.name : pickedDim.name_zh) : (zh() ? picked.name : picked.name_zh)}>
+          {pickedDim ? (
+            <div data-testid="tx2-dim-spec">
+              <div className="text-[13px] mb-2" data-testid="tx2-definition">{zh() ? pickedDim.definition_zh : pickedDim.definition}</div>
+              <div className="text-[12.5px] mb-1"><span className="faint">{tr("Check")}: </span>{zh() ? pickedDim.check_zh : pickedDim.check}</div>
+              <div className="text-[12.5px]"><span className="faint">{tr("Decision order")}: </span>#{pickedDim.order} · {tr("Sub-classes")}: {t.leaves.filter((l: any) => l.dim === pickedDim.code).map((l: any) => nodeName(l)).join(zh() ? "、" : ", ")}</div>
+            </div>
+          ) : (
+            <>
+              <div className="text-[13px] mb-2" data-testid="tx2-definition">{zh() && picked.definition_zh ? picked.definition_zh : picked.definition}</div>
+              <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
+                <div><div className="text-[12px] faint mb-1">{tr("Boundary rules")}</div><ul className="list-disc pl-4 text-[12.5px] space-y-1" data-testid="tx2-boundary">{(zh() && picked.boundary_zh ? picked.boundary_zh : picked.boundary).map((b: string, i: number) => <li key={i}>{b}</li>)}</ul></div>
+                <div><div className="text-[12px] faint mb-1">{tr("Verbatim examples")}</div><ul className="list-disc pl-4 text-[12.5px] space-y-1">{picked.examples.map((b: string, i: number) => <li key={i}>{b}</li>)}</ul></div>
+              </div>
+            </>
+          )}
         </Card>
       )}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 items-start mt-3">
@@ -198,7 +222,7 @@ export function SubclassExplorer() {
   );
 }
 
-const DIM_LABEL: Record<string, [string, string]> = { subject: ["主体", "Subject"], audio: ["音频", "Sound"], constraint: ["约束", "Constraints"], clarity: ["清晰度", "Clarity"] };
+const DIM_LABEL: Record<string, [string, string]> = { audio: ["音频", "Sound"], constraint: ["约束", "Constraints"], clarity: ["清晰度", "Clarity"] };
 const dimLabel = (d: string) => (DIM_LABEL[d] ? DIM_LABEL[d][zh() ? 0 : 1] : d);
 
 function Step({ n, title, testId, children }: { n: number; title: string; testId: string; children: React.ReactNode }) {
@@ -215,8 +239,7 @@ export function CaseChain({ rid }: { rid: string }) {
   const { data: c, error, reload } = useApi<any>(`/taxonomy/cases/${rid}`);
   const tree = useApi<any>("/taxonomy/v2");
   const [edit, setEdit] = useState(false);
-  const [primary, setPrimary] = useState("");
-  const [second, setSecond] = useState("");
+  const [val, setVal] = useState<Tax2Value | null>(null);
   const [who, setWho] = useState("");
   const [err, setErr] = useState<Error>();
   if (error) return <Card><ErrorBox error={error} /></Card>;
@@ -224,7 +247,7 @@ export function CaseChain({ rid }: { rid: string }) {
   const leaves: any[] = tree.data?.leaves || [];
   async function save() {
     setErr(undefined);
-    try { await api(`/taxonomy/cases/${rid}/tag`, { method: "PUT", body: { primary, secondary: second ? [second] : [], reviewer: who, note: "corrected in the case view" } }); setEdit(false); reload(); }
+    try { await api(`/taxonomy/cases/${rid}/tag`, { method: "PUT", body: { primary: val?.primary, secondary: val?.secondary || [], traits: val?.traits, reviewer: who, note: "corrected in the case view" } }); setEdit(false); reload(); }
     catch (e: any) { setErr(e); }
   }
   return (
@@ -235,16 +258,18 @@ export function CaseChain({ rid }: { rid: string }) {
       </Step>
       <Step n={2} title={tr("Sub-class tags (primary / secondary)")} testId="chain-tags">
         <TagChips tag={c.tag} testId="chain-tag-chips" />
+        {dimsFound(c.tag) && <div className="text-[12px] muted mt-1.5" data-testid="chain-tag-dims">{tr("Dimensions found: {d}.", { d: dimsFound(c.tag) })}</div>}
         <div className="flex flex-wrap gap-1 mt-2">{c.tag.traits.map((x: string) => <span key={x} className="tag">{traitName(x, tree.data?.traits)}</span>)}</div>
         <div className="text-[12px] faint mt-2" data-testid="chain-tag-basis">{c.tag.source === "human" ? `${tr("Confirmed by")} ${c.tag.reviewer}` : <BasisText ai={ruleBasis(c, leaves)} />}</div>
-        <button className="btn btn-sm mt-2" data-testid="chain-fix-tag" onClick={() => { setEdit(!edit); setPrimary(c.tag.primary.id); }}>{tr("Correct the tags")}</button>
-        {edit && (
-          <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="chain-fix-form">
-            <select className="select w-auto" value={primary} onChange={(e) => setPrimary(e.target.value)}>{leaves.map((l) => <option key={l.id} value={l.id}>{nodeName(l)}</option>)}</select>
-            <select className="select w-auto" value={second} onChange={(e) => setSecond(e.target.value)}><option value="">{tr("no secondary")}</option>{leaves.filter((l) => l.id !== primary).map((l) => <option key={l.id} value={l.id}>{nodeName(l)}</option>)}</select>
-            <input className="input w-32" placeholder={tr("Reviewer")} value={who} onChange={(e) => setWho(e.target.value)} />
-            <button className="btn btn-sm btn-primary" disabled={!who.trim()} onClick={save}>{tr("Save")}</button>
-            {err && <span className="text-[12px]" style={{ color: "var(--bad)" }}>{err.message}</span>}
+        <button className="btn btn-sm mt-2" data-testid="chain-fix-tag" onClick={() => { setEdit(!edit); setVal({ primary: c.tag.primary.id, secondary: c.tag.secondary.map((x: any) => x.id), traits: c.tag.traits }); }}>{tr("Correct the tags")}</button>
+        {edit && val && tree.data && (
+          <div className="mt-2 rounded-lg border hair p-3 space-y-2" data-testid="chain-fix-form">
+            <Tax2Editor value={val} onChange={setVal} leaves={leaves} traits={tree.data.traits} spec={tree.data} />
+            <div className="flex flex-wrap items-center gap-2">
+              <input className="input w-32" placeholder={tr("Reviewer")} value={who} onChange={(e) => setWho(e.target.value)} />
+              <button className="btn btn-sm btn-primary" disabled={!who.trim()} onClick={save}>{tr("Save")}</button>
+              {err && <span className="text-[12px]" style={{ color: "var(--bad)" }}>{err.message}</span>}
+            </div>
           </div>
         )}
       </Step>
@@ -291,8 +316,9 @@ export function CaseChain({ rid }: { rid: string }) {
 
 /** The rule's result of a case as the shape BasisText reads: primary, the two runner-ups by name, confidence, review flag. */
 function ruleBasis(c: any, leaves: any[]) {
-  const code = c.tag.primary.code;
-  const alts = Object.entries<number>(c.scores || {}).filter(([k]) => k !== code).sort((a, b) => b[1] - a[1]).slice(0, 2)
+  const used = new Set([c.tag.primary.code, ...c.tag.secondary.map((x: any) => x.code)]);
+  const ranked = Object.entries<number>(c.scores || {}).filter(([k]) => !used.has(k)).sort((a, b) => b[1] - a[1])
     .map(([k]) => leaves.find((l) => l.code === k)).filter(Boolean);
-  return { primary: c.tag.primary, alternatives: alts, confidence: c.tag.confidence, needs_review: c.tag.status === "needs_review" };
+  const alts = [...ranked.filter((l: any) => l.dim === c.tag.primary.dim), ...ranked.filter((l: any) => l.dim !== c.tag.primary.dim)].slice(0, 2);
+  return { primary: c.tag.primary, secondary: c.tag.secondary, alternatives: alts, confidence: c.tag.confidence, needs_review: c.tag.status === "needs_review" };
 }

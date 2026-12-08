@@ -223,7 +223,7 @@ function LabelForm({ item, fields, who, queueId, onSaved, onMove }: { item: any;
     const values = Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== ""));
     try {
       await api("/labels", { body: { target_type: item.target_type, target_id: item.target_id, stage: item.stage || "", values, labeler: who, reason, queue_id: queueId } });
-      if (tax && tv) await api(`/taxonomy/cases/${tax.requirement_id}/tag`, { method: "PUT", body: { primary: tv.primary, secondary: tv.secondary.slice(0, 2), traits: tv.traits, reviewer: who,
+      if (tax && tv) await api(`/taxonomy/cases/${tax.requirement_id}/tag`, { method: "PUT", body: { primary: tv.primary, secondary: tv.secondary.slice(0, 3), traits: tv.traits, reviewer: who,
         note: reason.trim() || (taxChanged ? "corrected in the task labeling card" : "confirmed the rule pre-label") } });
       onSaved();
     } catch (e: any) { setErr(e.message); }
@@ -255,7 +255,7 @@ function LabelForm({ item, fields, who, queueId, onSaved, onMove }: { item: any;
           <div className="rounded-lg border hair px-3 py-3" data-testid="tax2-section" data-demo-target="tax2-section">
             <div className="text-[12.5px] font-medium mb-2">{tr("Sub-class tags (tax-v2)")}
               {tax.human && <span className="faint text-[11.5px] ml-2" data-testid="tax2-by">{tr("Calibrated by")} {tax.current.reviewer}</span>}</div>
-            <Tax2Editor value={tv} onChange={setTv} leaves={tree.data.leaves} traits={tree.data.traits} ai={tax.ai} />
+            <Tax2Editor value={tv} onChange={setTv} leaves={tree.data.leaves} traits={tree.data.traits} spec={tree.data} ai={tax.ai} />
           </div>
         )}
         <div className="grid gap-x-4 gap-y-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>

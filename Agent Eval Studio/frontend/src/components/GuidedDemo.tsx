@@ -59,16 +59,16 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    nav: "/tasks/", route: "/taxonomy/", title: "Sub-classes: Real Briefs Sorted into tax-v2",
+    nav: "/tasks/", route: "/taxonomy/", title: "tax-v2 Tree: Person, Scene, Object, Plot",
     href: (e) => (e.taxonomy_node_id ? `/taxonomy/?node=${e.taxonomy_node_id}` : "/taxonomy/"),
     evidence: (e) => e.taxonomy_node_id,
     points: [
-      "tax-v1 stopped at two levels. tax-v2 adds a third: 18 sub-classes designed from the real corpus (11 for generation briefs, 7 for edits), each with a definition, verbatim examples and boundary rules.",
-      "The distribution chart groups the sub-classes by class and shows how many real briefs each holds; click a bar and the cases below follow.",
-      "One brief gets one primary sub-class (what the film is for), up to two secondary ones, and traits (subject, sound, constraints, clarity). A low-margin tag is flagged for review instead of guessed.",
+      "Under Text-to-Video, tax-v2 splits by what is on screen: Person, Scene, Object and Plot (plus Mood & Imagery and Information as fallbacks), then 19 sub-classes cut from the real briefs. Edits keep 7 sub-classes. Each one has a definition, verbatim examples and boundary rules.",
+      "The sunburst shows class, Text-to-Video, dimension and sub-class (sector size = briefs that mention it); the bars beside it count primary and secondary tags. Click a sector or a bar and the cases below follow.",
+      "A brief can hit several dimensions at once: one sub-class per dimension, the first present dimension in the order Information, Object, Plot, Mood & Imagery, Person, Scene is the primary, the rest are secondary (up to three). Traits are sound, constraints and clarity. A low-margin tag is flagged for review instead of guessed.",
     ],
     cues: [
-      { text: "Sub-class distribution: grouped bars, no overlap. Click a bar to filter the cases.", target: "subclass-chart" },
+      { text: "Sunburst and bars: Text-to-Video → dimension → sub-class. Click a sector or a bar to filter the cases.", target: "subclass-chart" },
       { text: "Filter by trait or by tags that need review.", target: "subclass-filters" },
       { text: "Definition, boundary rules and verbatim examples of the picked sub-class.", target: "subclass-spec" },
       { text: "Real cases in that sub-class: original text, primary and secondary tags.", target: "subclass-cases" },
@@ -79,14 +79,14 @@ export const DEMO_STEPS: DemoStep[] = [
     href: (e) => (e.taxonomy_task_id ? `/labeling/?tab=task&item=task:${e.taxonomy_task_id}` : "/labeling/?tab=task"),
     evidence: (e) => e.taxonomy_task_id,
     points: [
-      "The task-sample card labels a sample once: sub-class tags (primary, up to two secondary, traits) next to difficulty, keep and ambiguity.",
+      "The task-sample card labels a sample once: one row per dimension (one sub-class each, mark the primary) and the traits, next to difficulty, keep and ambiguity.",
       "The AI pre-label comes with its basis in plain words. Low-confidence tags can be listed first or on their own.",
-      "A person confirms or changes any of the 18 sub-classes and the traits; the save is recorded as calibrated, and agreement with the rule is counted on calibrated tags only. Nothing is saved in the demo.",
+      "A person confirms or changes the dimensions, sub-classes and traits, with the decision order and the multi-label rules open in the card; the save is recorded as calibrated, and agreement with the rule is counted on calibrated tags only. Nothing is saved in the demo.",
     ],
     cues: [
       { text: "Queue switch, state filter and the low-confidence toggle; skip with S.", target: "label-toolbar" },
       { text: "The AI pre-label for the sample, with its basis.", target: "label-ai" },
-      { text: "Sub-class tags, difficulty, keep and ambiguity in one card; save once (not in the demo).", target: "tax2-section" },
+      { text: "Dimension rows with sub-classes, traits, difficulty, keep and ambiguity in one card; save once (not in the demo).", target: "tax2-section" },
     ],
   },
   {

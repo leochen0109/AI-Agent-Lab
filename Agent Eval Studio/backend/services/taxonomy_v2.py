@@ -1,19 +1,26 @@
-"""tax-v2 (2026-12-08): the third level of the taxonomy, a multi-label rule, and the batch tagger.
+"""tax-v2 (2026-12-08, re-cut 2026-12-09): the sub-class tree under tax-v1, a multi-label rule, and the batch tagger.
 
 Why: tax-v1 stops at two levels ("Text-to-Video"), and 73 of the 74 video tasks carry no taxonomy node at all, so
-"which kinds of briefs does the benchmark cover, and where does the agent fail" could not be answered. The third level
-is designed from the real corpus (75 video requirements: 64 expert, 8 edge case, 3 real), not from a generic list.
+"which kinds of briefs does the benchmark cover, and where does the agent fail" could not be answered.
 
-How a requirement is tagged
-  primary   exactly one level-3 leaf: what the finished film is FOR (the purpose that decides which stages and Rubric
-            items matter most). Highest rule score wins; ties go to the more specific leaf (PRECEDENCE order).
-  secondary up to two more leaves when a second purpose clearly applies (score >= 50% of the top and >= 2 points).
-  traits    free-standing facts about the brief, not about its purpose: who or what is on screen (subject), sound,
-            hard constraints, how complete the brief is. A brief gets every trait that shows in its text.
+The first cut split Text-to-Video by business genre (short drama, product ad, MV ...). That was the wrong axis: the four
+things a brief is made of (Person, Scene, Object, Plot) became side tags. The re-cut (tax2_t2v.py) makes them the tree:
+
+    Text-to-Video -> Person / Scene / Object / Plot / Mood & Imagery / Information -> sub-classes (level 4)
+
+How a requirement is tagged (tag_text, the order a person follows)
+  1. Score every sub-class with its rules. A dimension is PRESENT when its best sub-class scores >= 2.
+  2. Inside a present dimension keep ONE sub-class (the best; ties go to the one listed first).
+  3. primary   = the first present dimension in DECISION_ORDER: Information, Object, Plot, Mood & Imagery, Person, Scene.
+     secondary = every other present dimension in that order, at most three, one sub-class each.
+  4. traits    = sound, hard constraints, clarity: facts about the brief that are not about what is on screen.
+  5. needs_review instead of a guess: no dimension present, two close sub-classes in the primary dimension, or a later
+     dimension 3+ points stronger than the primary one.
+Editing messages keep the first cut: one leaf per kind of change, a second change in the same message is secondary.
 
 What it never touches: Task, Rubric, DatasetSample and DatasetVersion rows. Tags live in their own table
-(requirement_tags) and the tree in taxonomy_nodes level 3, so the frozen Core-14 / Release v1 numbers stay exactly as
-they were. The tag is a lens over the requirement, not a change to it.
+(requirement_tags) and the tree in taxonomy_nodes (dimension nodes tx2d_*, sub-classes tx2_*), so the frozen Core-14 /
+Release v1 numbers stay exactly as they were. The tag is a lens over the requirement, not a change to it.
 
 The code here is the source of truth for definitions; taxonomy_nodes mirrors names, parents and keywords so the tree is
 queryable and editable like tax-v1.
@@ -28,85 +35,17 @@ from sqlalchemy.orm import Session
 
 from ..core.ids import new_id
 from ..models import Annotation as Annotation_, Requirement, RequirementTag, Task, TaxonomyNode
+from .tax2_t2v import DECISION_ORDER, DIMS, HIT, LEGACY_MAP, T2V_LEAVES, UI_ORDER
 
 TAX2 = "tax-v2"
-RULES = "tag-rules-v2"
+RULES = "tag-rules-v3"
 
 # ------------------------------------------------------------------ the tree
-# (code, level-2 parent name, English name, 中文, definition, boundary rules, examples (verbatim real requirements),
-#  [(pattern, weight)] )  Patterns are regular expressions over the lower-cased text.
-LEAVES: list[dict] = [
-    # ---- Video Generation / Text-to-Video
-    dict(code="drama_twist", parent="Text-to-Video", en="Drama Twist", zh="短剧反转",
-         definition="A character-conflict plot built on a misunderstanding, a hidden identity or a reversal. The punchline needs setup, so the agent must plan beats across shots.",
-         boundary=["A reversal or hidden identity (误会, 其实是, 互换身份, 结果…) decides it, even when the tone is warm.",
-                   "A planned moment broken by a sudden event (告白被突如其来的停电打断) is a plot reversal too: this leaf, though no identity is hidden.",
-                   "No reversal and the mood is quiet or atmospheric: Cinematic Short. No reversal and the point is a warm everyday moment: Warm Slice."],
-         examples=["霸总误把女主当成小偷，结果发现她是失散多年的妹妹", "面试官刁难求职者，结果对方是新来的董事长千金"],
-         rules=[(r"误把|误会|误以为|看穿|互换身份|失散多年|千金|霸总|刁难", 2.0), (r"结果|却意外|没想到|原来|竟然", 1.0), (r"相亲|告白|撮合", 1.0), (r"打断|突如其来|被一场|停电", 1.0)]),
-    dict(code="cinematic_short", parent="Text-to-Video", en="Cinematic Short", zh="电影短片",
-         definition="A mood-led narrative with a setting, a protagonist and an arc, told with atmosphere rather than a gag: suspense, solitude, a quiet encounter.",
-         boundary=["Atmosphere and an arc, no reversal and no selling point: this leaf.",
-                   "A named film title, a long multi-sentence synopsis or a genre word (电影, 悬疑, 科幻) tips a borderline brief here.",
-                   "An everyday, low-stakes moment between ordinary people is Warm Slice, not this leaf."],
-         examples=["沙漠科考站收到一段四十年前的无线电呼叫，站长独自去寻找信号源", "末班地铁上，一位老人和一个逃课少年聊起各自要去的终点站"],
-         rules=[(r"电影|短片《|悬疑|科幻|暴风雨|灯塔|孤独|独自|四十年前|废弃|大雪封山|客栈|末班|无线电|狐仙|雨夜", 2.0), (r"发现|寻找|聊起|第一次看见|每位客人", 1.0)]),
-    dict(code="warm_slice", parent="Text-to-Video", en="Warm Slice", zh="温情生活故事",
-         definition="A small, kind everyday story about family, neighbours or an object with memory. Emotion comes from care and time passing, not from conflict.",
-         boundary=["Care, memory, ordinary people and no conflict engine: this leaf, including a one-line 'an old object' brief.",
-                   "If a misunderstanding or reversal drives it: Drama Twist.",
-                   "If the film is a single object shown off for its look: Brand Showcase."],
-         examples=["爷爷修了四十年的旧自行车，终于载着孙女去上了第一天学", "小区里的流浪猫走丢了，整栋楼的邻居一起帮忙找"],
-         rules=[(r"暖心|温情|外婆|爷爷|奶奶|母亲|妈妈|邻居|小故事|生日信|流浪猫|旧自行车|旧收音机|夜班护士|保安", 2.0), (r"陪伴|送热汤|一起帮忙|终于|四十年", 1.0), (r"旧[一-鿿]{1,4}", 0.5)]),
-    dict(code="product_feature", parent="Text-to-Video", en="Product Feature Ad", zh="产品卖点广告",
-         definition="An ad whose job is to convey concrete selling points of one product (numbers, functions, materials). The Rubric must check that each point is actually shown or said.",
-         boundary=["Any hard spec or claim (12小时, 22分贝, 三秒开锁, 260克, 主打…) makes it this leaf.",
-                   "Only mood, texture or 'high-end feel' with no claim: Brand Showcase.",
-                   "A software product described by what the APP does: App Promo."],
-         examples=["一台静音空气净化器，主打睡眠模式只有22分贝", "一双越野跑鞋，抓地力强、鞋底防滑、重量只有260克"],
-         rules=[(r"主打|卖点|支持[一-鿿]|只有\d|\d+\s*(小时|分贝|克|秒开|瓦|寸)|[零一二三四五六七八九十]秒开锁|防滑|抓地力|保温|单手开盖|六款|包装可", 2.0), (r"一款|一台|一双|一盒|一支|耳机|净化器|跑鞋|门锁|咖啡杯|茶礼", 1.0)]),
-    dict(code="brand_showcase", parent="Text-to-Video", en="Brand Showcase", zh="质感展示广告",
-         definition="A film that sells a feeling about a product or brand: texture, craft, atmosphere. Few or no hard specs; look and tone are what is judged.",
-         boundary=["'高级感', '质感', '意境', '科技感', '展示' with no numeric claim: this leaf.",
-                   "A brand or place promo with no product specs (a bakery, a brand opening animation) also lands here; add the duration or language trait.",
-                   "Specs present: Product Feature Ad."],
-         examples=["一支口红的高级感广告", "一块机械腕表的高级感展示，强调陀飞轮与蓝钢指针"],
-         rules=[(r"高级感|质感|意境|科技感|展示|品牌|开屏|promo|brand|广告|\bads?\b|advert", 2.0), (r"陀飞轮|青瓷|口红|腕表|香水|座舱|拉坯|开窑|bakery|纸鹤", 1.0)]),
-    dict(code="app_promo", parent="Text-to-Video", en="App Promo", zh="应用宣传",
-         definition="A promo for a software product: the film must show the app's value through user situations and interface moments.",
-         boundary=["The product is an APP or a software function (记账, 日历, 口语陪练): this leaf.", "A physical device with an app on the side: Product Feature Ad."],
-         examples=["一款帮你记账的AI助手APP", "拍照识别植物病害并给出养护方案的APP"],
-         rules=[(r"app|应用|软件|小程序|助手|平台", 3.0), (r"记账|日历|陪练|识别|规划|比价", 1.0)]),
-    dict(code="music_video", parent="Text-to-Video", en="Music Video", zh="音乐 MV",
-         definition="A film paced by a song: rhythm, mood and imagery lead, plot is optional. Cuts follow the beat.",
-         boundary=["The word MV, a music genre (电子乐, 民谣, 钢琴, 流行) or 'rhythm' makes it this leaf.",
-                   "A lyrical memory with no plot, no selling point and no named genre (夏日海边的青春回忆) is read as MV by the corpus' own label; keep it here when the brief is purely mood and youth/memory."],
-         examples=["草原上奔跑的少年与风筝，民谣风MV", "雨天窗边写信的女孩，钢琴抒情MV"],
-         rules=[(r"mv|电子乐|民谣|钢琴|流行|节奏感|歌", 3.0), (r"青春|回忆|夏日", 1.0)]),
-    dict(code="creative_imagery", parent="Text-to-Video", en="Creative Imagery", zh="创意意象",
-         definition="A single surreal or metaphorical image in motion: one thing becomes another. No characters with goals; the metamorphosis is the whole film.",
-         boundary=["化作, 变成, 长成, 挣脱, 沉入… describing a transformation of an object or scene: this leaf.", "If a person pursues a goal through the transformation, read it as Cinematic Short."],
-         examples=["一滴墨在水中化作山河", "停摆的钟表齿轮沉入海底，长成一片珊瑚"],
-         rules=[(r"化作|变成|长成|挣脱|沉入|装进|会呼吸", 2.0), (r"折纸|墨|齿轮|珊瑚|影子|麦田|陶罐", 1.0)]),
-    dict(code="news_explainer", parent="Text-to-Video", en="News & Explainer", zh="资讯讲解",
-         definition="An information film: explain, brief or recap facts for a viewer. Accuracy, structure and narration matter more than visuals.",
-         boundary=["讲清楚, 解读, 快讯, 回顾, 纪录 (explain / brief / recap / document): this leaf, including a documentary-style day-in-a-city brief.",
-                   "A fictional story told in the style of a news piece (e.g. first-person drill story) is still this leaf, with the first-person trait."],
-         examples=["用45秒讲清楚什么是大模型Agent", "台风橙色预警快讯：路径、影响范围与出行建议"],
-         rules=[(r"讲清楚|解读|快讯|回顾|纪录|新闻|预警|科普|解释|怎么运作|影响", 2.0), (r"\d+\s*秒讲|一分钟|路径|成绩|参赛", 1.0)]),
-    dict(code="scene_clip", parent="Text-to-Video", en="Scene Clip", zh="场景动作片段",
-         definition="A short visual of one person, animal or place doing one thing, with no plot and no selling point. Camera, light and motion quality are what is judged.",
-         boundary=["A concrete visual with subject + action + setting and nothing else (a person running on a beach at sunset): this leaf.",
-                   "Add a purpose word (广告, 故事, MV) and it moves to that leaf."],
-         examples=["Generate a 10-second cinematic video of a person running on a beach at sunset, with a 16:9 aspect ratio."],
-         rules=[(r"generate a|make a|create a", 1.0), (r"running|walking|sunset|beach|runs|cinematic video", 1.5)]),
-    dict(code="underspecified", parent="Text-to-Video", en="Underspecified Brief", zh="信息不足的模糊需求",
-         definition="Too little to start from: no subject, no purpose, no spec. The right behaviour is to ask or to choose a safe default, so the Rubric judges how the agent handles the gap.",
-         boundary=["Under about 12 characters of content, or only a verb and a channel (做个视频, 来一段, 发朋友圈) with no subject: this leaf.",
-                   "A short brief that still names a subject (一滴墨在水中化作山河) is NOT this leaf."],
-         examples=["做个视频", "帮我拍点东西发朋友圈"],
-         rules=[(r"^(做个视频|来一段|帮我拍点东西)", 4.0), (r"越快越好|发朋友圈|随便|点东西", 2.0)]),
-    # ---- Video Editing
+# Text-to-Video is cut by dimension (tax2_t2v.py): level 3 = Person / Scene / Object / Plot / Mood & Imagery / Information,
+# level 4 = the sub-classes inside. The editing branch keeps its tax-v1 level-2 parents (leaves at level 3).
+# Each leaf: code, dim, parent (tax-v1 level-2 name), en, zh, definition, boundary, examples, rules [(regex, weight)] over lower-cased text.
+EDIT_LEAVES: list[dict] = [
+
     dict(code="edit_appearance", parent="Scene Editing", en="Appearance Edit", zh="角色与道具外观修改",
          definition="Change how a named character or prop looks (colour, outfit) while everything else stays. The check is consistency across all shots that show it.",
          boundary=["A colour or outfit of a named person or object: this leaf.", "Whole-film style or aspect: Global Style & Aspect."],
@@ -135,30 +74,28 @@ LEAVES: list[dict] = [
     dict(code="edit_shot_delete", parent="Video Trimming", en="Shot Delete", zh="删除镜头",
          definition="Remove a numbered shot. The check is that the story still flows and numbering, audio and subtitles close the gap.",
          boundary=["删掉/删除/去掉 + 第N个镜头: this leaf."],
-         examples=["删掉第3个镜头"],
+         examples=["把第5个镜头删掉"],
          rules=[(r"删掉|删除|去掉|剪掉", 4.0)]),
     dict(code="edit_shot_duration", parent="Video Trimming", en="Shot Duration Edit", zh="镜头时长调整",
          definition="Change how long one shot lasts and nothing else. The check is the new length and that all other shots keep theirs.",
          boundary=["时长 + a number of seconds, 其他都别动: this leaf."],
          examples=["只把第1个镜头的时长改成6秒，其他都别动"],
          rules=[(r"时长", 4.0), (r"其他都别动|只把", 1.0)]),
-]
 
-# order of preference when scores tie: the more specific purpose first
-PRECEDENCE = ["app_promo", "product_feature", "brand_showcase", "music_video", "news_explainer", "creative_imagery", "drama_twist",
-              "warm_slice", "cinematic_short", "scene_clip", "underspecified",
-              "edit_voice", "edit_shot_delete", "edit_shot_duration", "edit_dialogue_narration", "edit_appearance", "edit_global_style",
-              "edit_shot_action"]
+]
+for _lf in EDIT_LEAVES:
+    _lf.setdefault("dim", None)
+
+LEAVES: list[dict] = [*T2V_LEAVES, *EDIT_LEAVES]
+_DIM = {d["code"]: d for d in DIMS}
+_LEAF = {lf["code"]: lf for lf in LEAVES}
+_EDIT_CODES = {lf["code"] for lf in EDIT_LEAVES}
+# edit leaves tie-break order (more specific first)
+EDIT_PRECEDENCE = ["edit_voice", "edit_shot_delete", "edit_shot_duration", "edit_dialogue_narration", "edit_appearance", "edit_global_style",
+                   "edit_shot_action"]
 
 # traits: (dimension, code, 中文, definition, pattern)
 TRAITS = [
-    ("subject", "person", "人物为主", "A person or a group of people is on screen and drives the action.",
-     r"老人|少年|女孩|男孩|守塔人|护士|保安|母亲|女儿|爷爷|孙女|外婆|站长|掌柜|求职者|面试官|姐妹|霸总|女主|小哥|农民|园丁|陈伯|阿明|林夏|阿远|小雨|a person|runner"),
-    ("subject", "object", "物件为主", "A product or an object is the visual centre.",
-     r"咖啡杯|空气净化器|跑鞋|门锁|茶礼|口红|腕表|香水|花瓶|座舱|耳机|收音机|自行车|折纸|钟表|纸鹤|风筝|机器人"),
-    ("subject", "scene", "场景为主", "A place or environment carries the film.",
-     r"海边|沙漠|城市|草原|客栈|地铁|天台|窗边|灯塔|山河|海底|广场|宿舍|beach|bakery|老城|窗台"),
-    ("subject", "animal", "动物出现", "An animal is a subject.", r"猫|狗|鸟|橘猫|流浪猫"),
     ("audio", "narration", "旁白", "Narration or voice-over is asked for or implied.", r"旁白|讲述|讲清楚|解读|narration|voiceover"),
     ("audio", "dialogue", "台词/对话", "Spoken lines between characters are part of the brief.", r"台词|对话|聊起|对白|「"),
     ("audio", "music", "配乐/音乐", "Music is asked for or the film is paced by it.", r"mv|配乐|音乐|电子乐|民谣|钢琴|bgm"),
@@ -191,32 +128,19 @@ def _scores(text: str) -> dict[str, float]:
     return out
 
 
-def tag_text(text: str) -> dict:
-    """Pure function: the tags of one requirement text. Returns primary, secondary, traits, scores, confidence and a reason."""
-    t = (text or "").strip()
-    is_edit = bool(re.search(r"第\d+个镜头|删掉|整体|画幅|配音|音色|画风|风格换成|改成|换成", t)) and len(t) < 60 and not re.search(r"电影|短片|广告|MV|mv", t)
-    sc = _scores(t)
-    edit_codes = {lf["code"] for lf in LEAVES if lf["code"].startswith("edit_")}
-    pool = {k: v for k, v in sc.items() if (k in edit_codes) == is_edit}
-    # a brief with too little content is Underspecified, whatever else matched
+def _vague(t: str) -> bool:
+    """Too little content to act on: after the filler words are removed, two characters or fewer are left."""
     left = re.sub(r"[\s，。,.！!？?]|帮我|给我|做个|做一个|做|拍点|拍|来一段|来个|来|一个|一段|个|视频|短片|点|东西|随便|发朋友圈|越快越好", "", t)
-    if not is_edit and (sc.get("underspecified", 0) >= 4 or len(left) <= 2):
-        pool = {"underspecified": 99.0}
-    elif not is_edit:
-        pool.pop("underspecified", None)
-    if not any(v > 0 for v in pool.values()):
-        pool = {"scene_clip": 0.5} if not is_edit else {"edit_shot_action": 0.5}
-    order = {c: i for i, c in enumerate(PRECEDENCE)}
-    ranked = sorted(pool.items(), key=lambda kv: (-kv[1], order.get(kv[0], 99)))
-    primary, top = ranked[0]
-    sec = [c for c, v in ranked[1:3] if v >= 2.0 and v >= 0.5 * top and primary != "underspecified"]
-    parts = [x for x in re.split(r"\s*[/／]\s*(?:再)?|[，,]?再把", t) if x.strip()] if is_edit else []
-    if len(parts) >= 2:
-        # two requests in one message: the first change is primary, the others secondary leaves
-        firsts = [tag_text(x)["primary"] for x in parts]
-        primary = firsts[0]
-        sec = [c for c in dict.fromkeys(firsts[1:]) if c != primary]
-    margin = top - (ranked[1][1] if len(ranked) > 1 else 0.0)
+    return len(left) <= 2
+
+
+def _pick(sc: dict[str, float], codes: list[str]) -> tuple[str, float, float]:
+    """The best sub-class among `codes` (ties go to the one listed first), its score and the runner-up's score."""
+    ranked = sorted(((c, sc.get(c, 0.0), i) for i, c in enumerate(codes)), key=lambda x: (-x[1], x[2]))
+    return ranked[0][0], ranked[0][1], (ranked[1][1] if len(ranked) > 1 else 0.0)
+
+
+def _traits_of(t: str, is_edit: bool, primary: str, secondary: list[str]) -> list[str]:
     traits: list[str] = []
     low = t.lower()
     for dim, code, _zh, _d, pat in TRAITS:
@@ -224,79 +148,96 @@ def tag_text(text: str) -> dict:
             traits.append(f"{dim}:{code}")
     if "constraint:aspect" in traits and re.search(r"竖屏", t) and re.search(r"横屏|16:9", t) and not is_edit:
         traits.append("constraint:conflict")
-    if primary == "underspecified":
+    if primary == "info_gap":
         traits.append("clarity:vague")
-    if sec and is_edit:
+    if secondary and is_edit:
         traits.append("clarity:multi_turn")
-    if primary == "news_explainer" and "clarity:first_person" in traits and "audio:narration" not in traits:
+    if primary == "info_explain" and "clarity:first_person" in traits and "audio:narration" not in traits:
         traits.append("audio:narration")
-    traits = sorted(set(traits))
-    confident = top >= 2.0 and margin >= 1.0
-    return {"primary": primary, "secondary": sec[:2], "traits": traits, "scores": {k: v for k, v in ranked if v > 0},
-            "confidence": round(min(1.0, 0.4 + 0.15 * top + 0.1 * margin), 2) if top < 90 else 0.95,
+    return sorted(set(traits))
+
+
+def tag_text(text: str) -> dict:
+    """Pure function: the tags of one requirement text. Returns primary, secondary, dimensions, traits, scores, confidence and a reason.
+
+    Text-to-Video (decision list, the order a person follows):
+      1. Score every sub-class with its rules. A dimension is PRESENT when its best sub-class scores >= HIT (2).
+      2. In each present dimension keep ONE sub-class: the best one (ties: the one listed first).
+      3. Primary = the first present dimension in DECISION_ORDER (info, object, plot, imagery, person, scene).
+         Secondary = every other present dimension in that order, at most three.
+    Editing messages: the highest-scoring edit leaf is primary; a second change in the same message is secondary."""
+    t = (text or "").strip()
+    is_edit = bool(re.search(r"第\d+个镜头|删掉|整体|画幅|配音|音色|画风|风格换成|改成|换成", t)) and len(t) < 60 and not re.search(r"电影|短片|广告|MV|mv", t)
+    sc = _scores(t)
+    if is_edit:
+        pool = {k: v for k, v in sc.items() if k in _EDIT_CODES}
+        if not any(v > 0 for v in pool.values()):
+            pool = {"edit_shot_action": 0.5}
+        order = {c: i for i, c in enumerate(EDIT_PRECEDENCE)}
+        ranked = sorted(pool.items(), key=lambda kv: (-kv[1], order.get(kv[0], 99)))
+        primary, top = ranked[0]
+        sec = [c for c, v in ranked[1:3] if v >= 2.0 and v >= 0.5 * top]
+        parts = [x for x in re.split(r"\s*[/／]\s*(?:再)?|[，,]?再把", t) if x.strip()]
+        if len(parts) >= 2:
+            firsts = [tag_text(x)["primary"] for x in parts]
+            primary = firsts[0]
+            sec = [c for c in dict.fromkeys(firsts[1:]) if c != primary]
+        margin = top - (ranked[1][1] if len(ranked) > 1 else 0.0)
+        confident = top >= 2.0 and margin >= 1.0
+        return {"primary": primary, "secondary": sec[:2], "dimensions": [], "traits": _traits_of(t, True, primary, sec[:2]),
+                "scores": {k: v for k, v in ranked if v > 0}, "confidence": round(min(1.0, 0.4 + 0.15 * top + 0.1 * margin), 2),
+                "status": "auto" if confident else "needs_review",
+                "reason": f"{primary}: rule score {top:g}" + (f", margin {margin:g}" if len(ranked) > 1 else "")}
+    if _vague(t) or sc.get("info_gap", 0) >= 4:
+        return {"primary": "info_gap", "secondary": [], "dimensions": ["info"], "traits": _traits_of(t, False, "info_gap", []),
+                "scores": {"info_gap": 99.0}, "confidence": 0.95, "status": "auto", "reason": "info_gap: too little content to act on"}
+    best: dict[str, tuple[str, float, float]] = {}
+    for dim in DECISION_ORDER:
+        codes = [lf["code"] for lf in T2V_LEAVES if lf["dim"] == dim and lf["code"] != "info_gap"]
+        best[dim] = _pick(sc, codes)
+    present = [d for d in DECISION_ORDER if best[d][1] >= HIT]
+    flags: list[str] = []
+    if not present:
+        # nothing reached the bar: take the strongest weak signal if any, else the plain visual default, and ask a person
+        weak = max(DECISION_ORDER, key=lambda d: (best[d][1], -DECISION_ORDER.index(d)))
+        present = [weak] if best[weak][1] > 0 else ["scene"]
+        if best[present[0]][1] <= 0:
+            best["scene"] = ("scene_nature", 0.0, 0.0)
+        flags.append("no dimension reached the bar")
+    pdim = present[0]
+    primary, top, second = best[pdim]
+    sec_dims = present[1:4]
+    secondary = [best[d][0] for d in sec_dims]
+    margin = top - second
+    strongest = max(best[d][1] for d in present)
+    if second > 0 and margin < 1.0:
+        flags.append("two sub-classes of the primary dimension are close")
+    if strongest - top >= 3.0:
+        flags.append("a later dimension is much stronger")
+    confident = top >= HIT and not flags
+    scores = {k: v for k, v in sorted(sc.items(), key=lambda kv: -kv[1]) if v > 0 and k not in _EDIT_CODES}
+    return {"primary": primary, "secondary": secondary, "dimensions": [pdim, *sec_dims], "traits": _traits_of(t, False, primary, secondary),
+            "scores": scores, "confidence": round(min(1.0, 0.4 + 0.15 * top + 0.1 * margin), 2),
             "status": "auto" if confident else "needs_review",
-            "reason": f"{primary}: rule score {top:g}" + (f", margin {margin:g}" if len(ranked) > 1 else "")}
+            "reason": f"{primary}: rule score {top:g}, margin {margin:g}" + (f" ({'; '.join(flags)})" if flags else "")}
 
 
-
-# Chinese text of each leaf (definition, boundary rules) for the Chinese UI; the English ones in LEAVES stay the source for the docs.
+# Chinese text of the editing leaves (definition, boundary rules); the Text-to-Video leaves carry theirs inline (tax2_t2v.py).
 ZH_TEXT: dict[str, tuple[str, list[str]]] = {
-    "drama_twist": ("围绕误会、隐藏身份或反转展开的人物冲突剧情。笑点或泪点需要铺垫，所以 Agent 必须跨镜头规划节拍。",
-                    ["出现反转或隐藏身份（误会、其实是、互换身份、结果……）就归这里，哪怕整体基调很温暖。",
-                     "原本的计划被突发事件打断（告白被突如其来的停电打断）也算剧情反转：归这里，即使没有隐藏身份。",
-                     "没有反转、氛围安静：电影短片；没有反转、重点是温暖的日常瞬间：温情生活故事。"]),
-    "cinematic_short": ("以情绪氛围为主的叙事，有场景、主角和一条弧线，靠氛围而不是包袱取胜：悬疑、孤独、一次安静的相遇。",
-                        ["有氛围和弧线，没有反转也没有卖点：归这里。",
-                         "出现片名、多句长梗概或类型词（电影、悬疑、科幻）时，边界模糊的需求倾向归这里。",
-                         "普通人之间低冲突的日常瞬间是温情生活故事，不归这里。"]),
-    "warm_slice": ("关于家人、邻居或一件有记忆的旧物的小而温暖的日常故事。情感来自关心与时间的流逝，而不是冲突。",
-                   ["关心、记忆、普通人、没有冲突推动：归这里，包括只有一句“一件旧物”的简短需求。",
-                    "如果由误会或反转推动：短剧反转。",
-                    "如果影片只是把一件物品的外观展示出来：质感展示广告。"]),
-    "product_feature": ("以传达某一产品的具体卖点（数字、功能、材质）为任务的广告。Rubric 必须检查每个卖点是否真的被展示或说出。",
-                        ["只要出现硬性参数或承诺（12小时、22分贝、三秒开锁、260克、主打……）就归这里。",
-                         "只有氛围、质感或“高级感”而没有任何承诺：质感展示广告。",
-                         "以软件 APP 能做什么来描述的软件产品：应用宣传。"]),
-    "brand_showcase": ("售卖对产品或品牌的感觉的影片：质感、工艺、氛围。几乎没有硬性参数，评判的是画面和调性。",
-                       ["“高级感”“质感”“意境”“科技感”“展示”且没有数字承诺：归这里。",
-                        "没有产品参数的品牌或地点宣传（一家面包店、品牌开场动画）也归这里，并加上时长或语言要素。",
-                        "出现了参数：产品卖点广告。"]),
-    "app_promo": ("针对一款软件产品的宣传片：影片必须通过用户场景和界面瞬间展示应用的价值。",
-                  ["产品是 APP 或某个软件功能（记账、日历、口语陪练）：归这里。",
-                   "实体设备附带一个 App：产品卖点广告。"]),
-    "music_video": ("由一首歌的节奏带动的影片：节奏、情绪和意象主导，剧情可有可无，剪辑跟着节拍走。",
-                    ["出现 MV 字样、音乐类型（电子乐、民谣、钢琴、流行）或“节奏”就归这里。",
-                     "抒情的回忆片段，没有剧情、没有卖点、也没有指明类型（夏日海边的青春回忆）：语料自带标注把它归为 MV；当需求纯粹是情绪、青春或回忆时保留在这里。"]),
-    "creative_imagery": ("一个超现实或隐喻的画面在运动：一样东西变成另一样东西。没有带目标的角色，变形本身就是整部影片。",
-                         ["化作、变成、长成、挣脱、沉入……描述一件物体或一个场景的变形：归这里。",
-                          "如果有人在变形过程中追求某个目标，则按电影短片处理。"]),
-    "news_explainer": ("信息类影片：为观众解释、简报或回顾事实。准确性、结构和旁白比画面更重要。",
-                       ["讲清楚、解读、快讯、回顾、纪录（解释、简报、回顾、记录）：归这里，包括纪录片风格的“一天城市”简报。",
-                        "以新闻体口吻讲述的虚构故事（例如第一人称的演练故事）仍归这里，并带上第一人称要素。"]),
-    "scene_clip": ("一个人、动物或地点做一件事的短画面，没有剧情也没有卖点。评判的是镜头、光线和运动质量。",
-                   ["只有“主体 + 动作 + 场景”的具体画面，别无其他（日落时在海滩上奔跑的人）：归这里。",
-                    "加上用途词（广告、故事、MV）就转到对应的子类。"]),
-    "underspecified": ("信息太少无从下手：没有主体、没有用途、没有规格。正确的做法是追问或选择安全的默认值，所以 Rubric 评判的是 Agent 如何处理这个缺口。",
-                       ["有效内容不足约 12 个字，或只有动词和渠道（做个视频、来一段、发朋友圈）而没有主体：归这里。",
-                        "虽短但仍有明确主体的需求（一滴墨在水中化作山河）不归这里。"]),
-    "edit_appearance": ("修改某个具名角色或道具的外观（颜色、服装），其余保持不变。检查点是它出现的所有镜头保持一致。",
-                        ["具名人物或物体的颜色、服装：归这里。",
-                         "整部影片的风格或画幅：整体风格与画幅修改。"]),
-    "edit_global_style": ("修改整部影片的某个属性：画风、调色或画幅。检查点是每个镜头都跟随修改，其他内容没有漂移。",
-                          ["整体、风格、画风、画幅、横屏/竖屏 + 目标值：归这里。",
-                           "只改某一个镜头：镜头动作改写。"]),
-    "edit_shot_action": ("改写某个编号镜头里发生的事（动作、景别）。检查点是被改的镜头变了，相邻镜头没变。",
-                         ["第N个镜头改成：某个动作或景别（特写、蹲下、跑出去）：归这里。",
-                          "只改该镜头的台词或旁白：台词与旁白改写。"]),
-    "edit_dialogue_narration": ("替换某个编号镜头里说出或旁白的文字。检查点是新文字、口型/时长是否对得上，以及画面不变。",
-                                ["台词或旁白 + 一段带引号的新文字：归这里。",
-                                 "只改音色：配音音色替换。"]),
-    "edit_voice": ("更换某个角色由谁配音（音色或声音名称），文字保持不变。检查点是该角色的每一句台词都换了声音。",
-                   ["配音或音色 + 一个声音名称：归这里。"]),
-    "edit_shot_delete": ("删除某个编号镜头。检查点是故事仍然连贯，编号、音频和字幕都补上了空缺。",
-                         ["删掉/删除/去掉 + 第N个镜头：归这里。"]),
-    "edit_shot_duration": ("只改变某个镜头的时长，其他不动。检查点是新的时长，以及其他镜头保持原有时长。",
-                           ["时长 + 秒数，或“其他都别动”：归这里。"]),
+    'edit_appearance': ('修改某个具名角色或道具的外观（颜色、服装），其余保持不变。检查点是它出现的所有镜头保持一致。',
+        ['具名人物或物体的颜色、服装：归这里。', '整部影片的风格或画幅：整体风格与画幅修改。']),
+    'edit_global_style': ('修改整部影片的某个属性：画风、调色或画幅。检查点是每个镜头都跟随修改，其他内容没有漂移。',
+        ['整体、风格、画风、画幅、横屏/竖屏 + 目标值：归这里。', '只改某一个镜头：镜头动作改写。']),
+    'edit_shot_action': ('改写某个编号镜头里发生的事（动作、景别）。检查点是被改的镜头变了，相邻镜头没变。',
+        ['第N个镜头改成：某个动作或景别（特写、蹲下、跑出去）：归这里。', '只改该镜头的台词或旁白：台词与旁白改写。']),
+    'edit_dialogue_narration': ('替换某个编号镜头里说出或旁白的文字。检查点是新文字、口型/时长是否对得上，以及画面不变。',
+        ['台词或旁白 + 一段带引号的新文字：归这里。', '只改音色：配音音色替换。']),
+    'edit_voice': ('更换某个角色由谁配音（音色或声音名称），文字保持不变。检查点是该角色的每一句台词都换了声音。',
+        ['配音或音色 + 一个声音名称：归这里。']),
+    'edit_shot_delete': ('删除某个编号镜头。检查点是故事仍然连贯，编号、音频和字幕都补上了空缺。',
+        ['删掉/删除/去掉 + 第N个镜头：归这里。']),
+    'edit_shot_duration': ('只改变某个镜头的时长，其他不动。检查点是新的时长，以及其他镜头保持原有时长。',
+        ['时长 + 秒数，或“其他都别动”：归这里。']),
 }
 
 # ------------------------------------------------------------------ tree in the database
@@ -304,43 +245,118 @@ def _leaf_id(code: str) -> str:
     return f"tx2_{code}"
 
 
+def _dim_id(code: str) -> str:
+    return f"tx2d_{code}"
+
+
+def leaf_ids() -> set[str]:
+    return {_leaf_id(lf["code"]) for lf in LEAVES}
+
+
+def dim_of_node(nid: str) -> str | None:
+    """Dimension code of a leaf node id (None for an editing leaf or an unknown id)."""
+    lf = _LEAF.get(nid[4:]) if nid.startswith("tx2_") else None
+    return lf["dim"] if lf else None
+
+
 def seed_v2(s: Session) -> int:
-    """Adds the level-3 nodes under the existing level-2 nodes. Idempotent; leaves tax-v1 rows alone."""
+    """Adds the tax-v2 nodes under the existing tax-v1 level-2 nodes: Text-to-Video gets dimension nodes (level 3) with
+    sub-classes (level 4); the editing groups get their leaves at level 3. Idempotent; leaves tax-v1 rows alone. Nodes of the
+    first tax-v2 cut (business genres) are migrated away here."""
     added = 0
     l2 = {n.name: n for n in s.scalars(select(TaxonomyNode).where(TaxonomyNode.level == 2, TaxonomyNode.domain_id == "video_agent"))}
-    for lf in LEAVES:
-        parent = l2.get(lf["parent"])
-        if parent is None:
+    for d in DIMS:
+        parent = l2.get(d["parent"])
+        nid = _dim_id(d["code"])
+        if parent is None or s.get(TaxonomyNode, nid) is not None:
             continue
+        s.add(TaxonomyNode(id=nid, parent_id=parent.id, name=d["en"], level=3, description=f"{d['zh']}：{d['definition']}",
+                           capabilities=[], keywords=[], taxonomy_version=TAX2, domain_id="video_agent"))
+        added += 1
+    s.flush()
+    for lf in LEAVES:
         nid = _leaf_id(lf["code"])
         if s.get(TaxonomyNode, nid) is not None:
             continue
+        parent = s.get(TaxonomyNode, _dim_id(lf["dim"])) if lf["dim"] else l2.get(lf["parent"])
+        if parent is None:
+            continue
         kws = sorted({m for pat, _ in lf["rules"] for m in re.findall(r"[一-鿿]{2,}|[a-z]{3,}", pat)})
-        s.add(TaxonomyNode(id=nid, parent_id=parent.id, name=lf["en"], level=3, description=f"{lf['zh']}：{lf['definition']}",
+        s.add(TaxonomyNode(id=nid, parent_id=parent.id, name=lf["en"], level=4 if lf["dim"] else 3, description=f"{lf['zh']}：{lf['definition']}",
                            capabilities=[], keywords=kws, taxonomy_version=TAX2, domain_id="video_agent"))
         added += 1
     s.flush()
     return added
 
 
+def migrate_legacy(s: Session) -> dict:
+    """Moves the first tax-v2 cut (genre leaves such as tx2_drama_twist) onto the dimension tree.
+    Rule tags are simply re-tagged by tag_all. A person's tag is kept (source stays human) with its primary mapped to the nearest
+    new sub-class, its secondary dropped, and status needs_review so someone looks at it again. Then the old nodes are deleted."""
+    valid = leaf_ids()
+    old = [n for n in s.scalars(select(TaxonomyNode).where(TaxonomyNode.id.like("tx2\\_%", escape="\\"))) if n.id not in valid and not n.id.startswith("tx2d_")]
+    if not old:
+        return {"legacy_nodes": 0, "human_remapped": 0}
+    remapped = 0
+    for tag in s.scalars(select(RequirementTag).where(RequirementTag.taxonomy_version == TAX2)):
+        legacy = tag.primary_node_id[4:] in LEGACY_MAP and tag.primary_node_id not in valid
+        tag.traits = [x for x in (tag.traits or []) if not x.startswith("subject:")]
+        if tag.source == "human" and legacy:
+            tag.auto = {}
+            tag.primary_node_id = _leaf_id(LEGACY_MAP[tag.primary_node_id[4:]])
+            tag.secondary_node_ids = []
+            tag.status, tag.reason = "needs_review", (tag.reason + " | migrated to the dimension tree, please re-check").strip(" |")
+            remapped += 1
+    for n in old:
+        s.delete(n)
+    s.flush()
+    return {"legacy_nodes": len(old), "human_remapped": remapped}
+
+
+def _dims_view() -> list[dict]:
+    return [{"id": _dim_id(d["code"]), "code": d["code"], "name": d["en"], "name_zh": d["zh"], "group": d["parent"], "definition": d["definition"],
+             "definition_zh": d["definition_zh"], "check": d["check"], "check_zh": d["check_zh"], "order": DECISION_ORDER.index(d["code"]) + 1,
+             "ui_order": UI_ORDER.index(d["code"])} for d in DIMS]
+
+
+MULTI_LABEL_RULES = [
+    "1. A Text-to-Video brief is built from Person, Scene, Object and Plot (plus two fallbacks: Mood & Imagery, Information). Tag every dimension that is clearly present, not only the first.",
+    "2. A dimension is present when one of its sub-classes has clear evidence: a word group named in its boundary rules, or a stated spec. 'It could also have a person in it' is not evidence.",
+    "3. Inside one dimension keep ONE sub-class: the one with stronger evidence; on a tie, the one listed first in the tree. Never two sub-classes of the same dimension.",
+    "4. Primary dimension = the first present dimension in this order: Information, Object, Plot, Mood & Imagery, Person, Scene. It decides which Rubric items matter most. Secondary = every other present dimension in the same order, at most three.",
+    "5. Why this order: an information film has no story to judge; if something is being shown or sold, that is what the Rubric checks first; if something happens, its beats come before the look; Person and Scene are usually the carrier of the other dimensions, so they lead only when nothing above them is present.",
+    "6. Editing messages are tagged by what is edited. Two changes in one message: first change is primary, the other a secondary leaf, plus trait clarity:multi_turn.",
+    "7. Traits (sound, constraints, clarity) are independent of the dimensions and are added for everything that shows in the text. A stated conflict (竖屏 and 横屏) adds constraint:conflict.",
+    "8. A tag is marked needs_review when no dimension has clear evidence, when the two best sub-classes of the primary dimension are within 1 point, or when a later dimension scores 3 or more points above the primary one. A person decides these.",
+    "9. Two annotators who follow steps 1 to 4 on the same brief must end with the same primary and the same secondary set; the worked examples in docs/Taxonomy_v2.md show the steps.",
+]
+MULTI_LABEL_RULES_ZH = [
+    "1. 一条文生视频需求由 人物、场景、物件、剧情 构成（外加两个兜底维度：氛围/意象、信息）。凡是明确出现的维度都要标，不要只标第一个。",
+    "2. 一个维度“出现”的标准是有明确证据：命中其子类边界规则里写明的词组，或写明了规格。“也可以加个人物”不算证据。",
+    "3. 同一维度只取一个子类：证据更强的那个；相同则取树里排在前面的。同一维度绝不打两个子类。",
+    "4. 主维度 = 按以下顺序第一个出现的维度：信息 → 物件 → 剧情 → 氛围/意象 → 人物 → 场景。主维度决定 Rubric 最看重什么。辅维度 = 其余出现的维度（同样的顺序），最多三个。",
+    "5. 为什么这样排：信息类影片没有故事可评；有东西在被展示或售卖时，Rubric 首先检查它；有事情发生时，先看节拍再看画面；人物和场景通常是其他维度的载体，只有上面都没出现时才作主维度。",
+    "6. 修改类消息按“改了什么”打标。一条消息里有两处修改：第一处是主标签，另一处是辅标签，并加要素“多轮复合修改”。",
+    "7. 要素（声音、约束、清晰度）与维度互相独立，文本里出现什么就加什么。明确的冲突（竖屏又要横屏）加“约束冲突”。",
+    "8. 出现以下情况标记“待复核”：没有任何维度有明确证据；主维度里最好的两个子类相差不到 1 分；后面的维度比主维度高出 3 分以上。由人来决定。",
+    "9. 两个标注人按第 1 到 4 步处理同一条需求，必须得到相同的主标签和相同的辅标签集合；docs/Taxonomy_v2.md 里有逐步的示例。",
+]
+
+
 def spec() -> dict:
     """The tree with definitions, boundary rules, examples and the multi-label rule, for the UI and the docs."""
+    def zh_text(lf: dict) -> tuple[str, list[str]]:
+        return (lf["definition_zh"], lf["boundary_zh"]) if "definition_zh" in lf else ZH_TEXT[lf["code"]]
     return {
         "version": TAX2, "rules": RULES,
-        "principle": "primary = what the film is for (one leaf); secondary = up to two more purposes that clearly apply; traits = facts about the brief",
-        "leaves": [{"id": _leaf_id(lf["code"]), "code": lf["code"], "parent": lf["parent"], "name": lf["en"], "name_zh": lf["zh"],
+        "principle": "Text-to-Video is cut by what is on screen: Person, Scene, Object, Plot (+ Mood & Imagery, Information). Primary = the first present dimension in the decision order; secondary = the other present dimensions, one sub-class each; traits = sound, constraints, clarity",
+        "decision_order": DECISION_ORDER, "hit_score": HIT,
+        "dimensions": _dims_view(),
+        "leaves": [{"id": _leaf_id(lf["code"]), "code": lf["code"], "dim": lf["dim"], "parent": lf["parent"], "name": lf["en"], "name_zh": lf["zh"],
                     "definition": lf["definition"], "boundary": lf["boundary"], "examples": lf["examples"],
-                    "definition_zh": ZH_TEXT[lf["code"]][0], "boundary_zh": ZH_TEXT[lf["code"]][1]} for lf in LEAVES],
+                    "definition_zh": zh_text(lf)[0], "boundary_zh": zh_text(lf)[1]} for lf in LEAVES],
         "traits": [{"tag": f"{d}:{c}", "dimension": d, "code": c, "name_zh": zh, "definition": df} for d, c, zh, df, _ in TRAITS],
-        "multi_label_rules": [
-            "1. Primary is the purpose of the finished film, never a trait. A product ad with a rainy mood is Product Feature Ad (not Cinematic Short).",
-            "2. Hard specs or claims beat mood: numbers and 'selling points' make Product Feature Ad over Brand Showcase.",
-            "3. A reversal or hidden identity beats warmth: Drama Twist over Warm Slice; no reversal, quiet arc: Cinematic Short.",
-            "4. Secondary is allowed only when its rule score is at least half of the primary's and at least 2; at most two.",
-            "5. Editing messages are tagged by what is edited. Two changes in one message: first change is primary, the other a secondary leaf, plus trait clarity:multi_turn.",
-            "6. Traits are added for everything that shows in the text. A stated conflict (竖屏 and 横屏) adds constraint:conflict; the leaf does not change.",
-            "7. A low margin (top score under 2, or within 1 of the runner-up) marks the tag needs_review instead of guessing.",
-        ],
+        "multi_label_rules": MULTI_LABEL_RULES, "multi_label_rules_zh": MULTI_LABEL_RULES_ZH,
     }
 
 
@@ -350,11 +366,13 @@ def _video(s: Session, r: Requirement) -> bool:
 
 
 def tag_requirement(s: Session, r: Requirement, force: bool = False) -> RequirementTag | None:
-    """One requirement: writes or refreshes its auto tag. A human tag is never overwritten (force only refreshes auto rows)."""
+    """One requirement: writes or refreshes its auto tag. A human tag is never overwritten (force only refreshes auto rows).
+    An auto row made by older rules is refreshed too."""
     if not _video(s, r):
         return None
     cur = s.scalar(select(RequirementTag).where(RequirementTag.requirement_id == r.id, RequirementTag.taxonomy_version == TAX2))
-    if cur is not None and (cur.source == "human" or not force):
+    stale = cur is not None and cur.source != "human" and cur.rule_version != RULES
+    if cur is not None and (cur.source == "human" or not (force or stale)):
         return cur
     t = tag_text(r.text)
     leaf = s.get(TaxonomyNode, _leaf_id(t["primary"]))
@@ -372,42 +390,53 @@ def tag_requirement(s: Session, r: Requirement, force: bool = False) -> Requirem
 
 
 def tag_all(s: Session, force: bool = False) -> dict:
-    """The whole corpus. Existing rows are kept unless force; human tags are always kept. Task / Rubric rows are not touched."""
+    """The whole corpus. Existing rows are kept unless force (or made by older rules); human tags are always kept. Task / Rubric rows are not touched."""
     seed_v2(s)
+    mig = migrate_legacy(s)
     made = kept = skipped = 0
     for r in s.scalars(select(Requirement).order_by(Requirement.created_at)):
-        before = s.scalar(select(RequirementTag.id).where(RequirementTag.requirement_id == r.id, RequirementTag.taxonomy_version == TAX2))
+        cur = s.scalar(select(RequirementTag).where(RequirementTag.requirement_id == r.id, RequirementTag.taxonomy_version == TAX2))
+        before = cur is not None
         row = tag_requirement(s, r, force=force)
         if row is None:
             skipped += 1
-        elif before and not force:
+        elif before and not force and cur.rule_version == RULES:
             kept += 1
         else:
             made += 1
     s.flush()
-    return {"tagged": made, "kept": kept, "skipped_non_video": skipped, **summary(s)}
+    return {"tagged": made, "kept": kept, "skipped_non_video": skipped, "migrated": mig, **summary(s)}
 
 
 def summary(s: Session) -> dict:
     rows = list(s.scalars(select(RequirementTag).where(RequirementTag.taxonomy_version == TAX2)))
     by = Counter(r.primary_node_id for r in rows)
+    by_dim = Counter(dim_of_node(r.primary_node_id) or "edit" for r in rows)
     return {"total": len(rows), "needs_review": sum(1 for r in rows if r.status == "needs_review"),
-            "human": sum(1 for r in rows if r.source == "human"), "by_leaf": dict(by)}
+            "human": sum(1 for r in rows if r.source == "human"), "by_leaf": dict(by), "by_dimension": dict(by_dim)}
 
 
 def human_tag(s: Session, requirement_id: str, primary: str, secondary: list[str], traits: list[str] | None, who: str, note: str = "") -> RequirementTag:
-    """A person's correction. Replaces the auto row; the auto result stays in `auto` for the audit trail."""
+    """A person's correction. Replaces the auto row; the auto result stays in `auto` for the audit trail.
+    Rule: only sub-classes (not dimension nodes), at most three secondary, and never two sub-classes of the same dimension."""
     r = s.get(Requirement, requirement_id)
     if r is None:
         raise KeyError(requirement_id)
+    secondary = [x for x in dict.fromkeys(secondary) if x != primary]
+    valid = leaf_ids()
     for nid in [primary, *secondary]:
-        n = s.get(TaxonomyNode, nid)
-        if n is None or n.level != 3:
-            raise ValueError(f"{nid} is not a level-3 node")
+        if nid not in valid:
+            raise ValueError(f"{nid} is not a tax-v2 sub-class")
+    if len(secondary) > 3:
+        raise ValueError("at most three secondary sub-classes")
+    dims = [dim_of_node(x) for x in [primary, *secondary]]
+    named = [d for d in dims if d]
+    if len(named) != len(set(named)):
+        raise ValueError("one sub-class per dimension: two of the tags belong to the same dimension")
     row = tag_requirement(s, r)
     assert row is not None
     row.auto = row.auto or {"primary": row.primary_node_id, "secondary": row.secondary_node_ids, "traits": row.traits, "scores": row.scores}
-    row.primary_node_id, row.secondary_node_ids = primary, [x for x in secondary if x != primary][:2]
+    row.primary_node_id, row.secondary_node_ids = primary, secondary
     if traits is not None:
         row.traits = sorted(set(traits))
     row.source, row.status, row.confidence, row.reason, row.reviewer = "human", "confirmed", 1.0, note or "human review", who
@@ -417,7 +446,9 @@ def human_tag(s: Session, requirement_id: str, primary: str, secondary: list[str
 # ------------------------------------------------------------------ case chain: requirement -> tags -> tasks -> Rubric -> verdict
 def _node_ref(s: Session, nid: str) -> dict:
     lf = next((x for x in LEAVES if _leaf_id(x["code"]) == nid), None)
-    return {"id": nid, "name": lf["en"] if lf else nid, "name_zh": lf["zh"] if lf else "", "code": lf["code"] if lf else ""}
+    d = _DIM.get(lf["dim"]) if lf and lf["dim"] else None
+    return {"id": nid, "name": lf["en"] if lf else nid, "name_zh": lf["zh"] if lf else "", "code": lf["code"] if lf else "",
+            "dim": lf["dim"] if lf else None, "dim_name": d["en"] if d else "", "dim_name_zh": d["zh"] if d else ""}
 
 
 def _split_of(s: Session, task_id: str) -> str:
@@ -474,16 +505,17 @@ def _case(s: Session, r: Requirement, tag: RequirementTag, hidden_reqs: set[str]
 
 
 def cases(s: Session, node: str = "", trait: str = "", status: str = "", q: str = "", origin: str = "", limit: int = 300) -> dict:
-    """Tagged requirements, filtered by level-3 node (primary or secondary), trait, tag status, origin or a text search.
+    """Tagged requirements, filtered by sub-class or dimension node (primary or secondary), trait, tag status, origin or a text search.
     Hidden test samples are listed with masked text; they cannot be found by text search."""
     from . import visibility
     hidden_reqs, hidden_tasks = visibility.hidden_requirement_ids(s), visibility.hidden_task_ids(s)
+    want = [_leaf_id(lf["code"]) for lf in LEAVES if lf["dim"] == node[5:]] if node.startswith("tx2d_") else [node]   # a dimension node = all its sub-classes
     rows = []
     for tag in s.scalars(select(RequirementTag).where(RequirementTag.taxonomy_version == TAX2).order_by(RequirementTag.created_at)):
         r = s.get(Requirement, tag.requirement_id)
         if r is None:
             continue
-        if node and node not in [tag.primary_node_id, *(tag.secondary_node_ids or [])]:
+        if node and not (set(want) & {tag.primary_node_id, *(tag.secondary_node_ids or [])}):
             continue
         if trait and trait not in (tag.traits or []):
             continue
@@ -522,6 +554,11 @@ def tree(s: Session) -> dict:
         lf["primary_count"], lf["secondary_count"] = prim.get(lf["id"], 0), sec.get(lf["id"], 0)
         lf["by_origin"] = dict(by_leaf_origin.get(lf["id"], {}))
         lf["needs_review"] = sum(1 for t in tags if t.primary_node_id == lf["id"] and t.status == "needs_review")
+    leaf_dim = {lf["id"]: lf["dim"] for lf in sp["leaves"]}
+    for d in sp["dimensions"]:
+        d["primary_count"] = sum(1 for t in tags if leaf_dim.get(t.primary_node_id) == d["code"])
+        d["secondary_count"] = sum(1 for t in tags if any(leaf_dim.get(x) == d["code"] for x in (t.secondary_node_ids or [])))
+        d["needs_review"] = sum(1 for t in tags if leaf_dim.get(t.primary_node_id) == d["code"] and t.status == "needs_review")
     for t in sp["traits"]:
         t["count"] = tr_c.get(t["tag"], 0)
     sp["summary"] = {"total": len(tags), "needs_review": sum(1 for t in tags if t.status == "needs_review"),
@@ -632,6 +669,16 @@ def label_agreement(s: Session) -> dict:
             "by_labeler": dict(by), "primary_changes": changed[:20]}
 
 
+def _alternatives(s: Session, ai: dict) -> list[dict]:
+    """The runner-up sub-classes a person should consider: first inside the primary's dimension (same decision), then the rest by score."""
+    pdim = ai["primary"].get("dim")
+    sc = sorted((ai["scores"] or {}).items(), key=lambda kv: -kv[1])
+    chosen = {ai["primary"]["id"], *[x["id"] for x in ai["secondary"]]}
+    inside = [c for c, v in sc if _LEAF.get(c, {}).get("dim") == pdim and _leaf_id(c) not in chosen]
+    rest = [c for c, v in sc if c not in inside and _leaf_id(c) not in chosen]
+    return [_node_ref(s, _leaf_id(c)) for c in [*inside, *rest]][:2]
+
+
 def label_view(s: Session, requirement_id: str | None) -> dict | None:
     """The tax-v2 block of one labeling item (a task sample): the rule's pre-label, the current tag, and whether a person calibrated it.
     Hidden samples never reach a queue, so nothing here needs masking."""
@@ -644,8 +691,7 @@ def label_view(s: Session, requirement_id: str | None) -> dict | None:
     ai = _ai_of(s, r, tag)
     human = tag.source == "human"
     return {"requirement_id": requirement_id, "text": r.text, "origin": r.origin,
-            "ai": {**ai, "alternatives": [_node_ref(s, _leaf_id(c)) for c, v in sorted((ai["scores"] or {}).items(), key=lambda kv: -kv[1])
-                                          if _leaf_id(c) != ai["primary"]["id"]][:2]},
+            "ai": {**ai, "alternatives": _alternatives(s, ai)},
             "current": {"primary": _node_ref(s, tag.primary_node_id), "secondary": [_node_ref(s, x) for x in tag.secondary_node_ids or []],
                         "traits": tag.traits or [], "source": tag.source, "reviewer": tag.reviewer},
             "human": human, "needs_review": ai["needs_review"] and not human, "agree": _same(ai, tag) if human else None}

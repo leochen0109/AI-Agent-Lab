@@ -764,7 +764,7 @@ def test_taxonomy_v2_subclass_explorer_and_case_chain(server, ui):
     ui.goto(server + "/taxonomy/", wait_until="networkidle")
     ui.get_by_test_id("subclass-explorer").wait_for()
     assert ui.get_by_test_id("tx2-principle").is_visible()
-    ui.get_by_test_id("tx2-bar-product_feature").click()
+    ui.get_by_test_id("tx2-bar-obj_function").click()
     assert "主打" in ui.get_by_test_id("tx2-boundary").inner_text() or "selling" in ui.get_by_test_id("tx2-boundary").inner_text().lower() or "spec" in ui.get_by_test_id("tx2-boundary").inner_text().lower()
     ui.get_by_test_id(f"tx2-case-{rid}").click()
     chain = ui.get_by_test_id("case-chain")
@@ -772,7 +772,7 @@ def test_taxonomy_v2_subclass_explorer_and_case_chain(server, ui):
     for step in ("chain-text", "chain-tags", "chain-tasks", "chain-rubric"):
         assert ui.get_by_test_id(step).is_visible()
     assert "咖啡杯" in ui.get_by_test_id("chain-text").inner_text()
-    assert "Product Feature Ad" in ui.get_by_test_id("chain-tag-chips").inner_text()
+    assert "Function, Selling Point" in ui.get_by_test_id("chain-tag-chips").inner_text()
     ui.get_by_test_id("chain-criteria").wait_for()
     ui.get_by_test_id("tx2-bar-edit_voice").click()
     ui.get_by_test_id(f"tx2-case-{rid}").wait_for(state="detached")                 # filtered out by another sub-class
@@ -782,7 +782,7 @@ def test_taxonomy_v2_subclass_explorer_and_case_chain(server, ui):
 
 def test_task_sample_card_carries_tax2_tags_and_the_taxonomy_page_is_slim(server, ui):
     """2026-12-08: tax-v2 lives in the Task samples label card (one card: sub-class tags, difficulty, keep, ambiguity; no separate
-    tab), the AI basis is plain words, and /taxonomy shows grouped bars (no sunburst, no duplicate list)."""
+    tab), the AI basis is plain words, and /taxonomy shows grouped bars beside the sunburst (no duplicate list)."""
     tids = make_tasks("一款便携咖啡杯，主打保温12小时、单手开盖 e2e tax2 label")
     vid = make_version("e2e-tax2-merge", tids)
     with session() as s:
@@ -796,7 +796,7 @@ def test_task_sample_card_carries_tax2_tags_and_the_taxonomy_page_is_slim(server
     ui.get_by_test_id("tax2-section").wait_for()
     assert ui.get_by_test_id("label-lowconf").is_visible() and ui.get_by_test_id("label-skip").is_visible()
     assert ui.locator("[data-testid^=label-category-]").count() == 0                        # category is the sub-class now
-    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text()
+    assert "Function, Selling Point" in ui.get_by_test_id("tax2-ai").inner_text()
     basis = ui.get_by_test_id("tax2-ai-reason").inner_text()
     assert "Matched the rules" in basis and "rule score" not in basis and "margin" not in basis
     assert ui.get_by_test_id("tax2-traits").locator("button").count() >= 10 and ui.get_by_test_id("label-difficulty-easy").is_visible()
@@ -804,31 +804,33 @@ def test_task_sample_card_carries_tax2_tags_and_the_taxonomy_page_is_slim(server
     ui.get_by_test_id("label-save").click()
     ui.wait_for_selector("[data-testid=label-form] >> text=Enter your name")
     ui.get_by_test_id("labeler-name").fill("e2e-leo")
-    ui.get_by_test_id("tax2-primary").select_option("tx2_brand_showcase")                   # change the primary
-    ui.get_by_test_id("tax2-secondary-1").select_option("tx2_warm_slice")
+    ui.get_by_test_id("tax2-rules").wait_for()                                               # the decision order and multi-label rules are on the card
+    ui.get_by_test_id("tax2-dim-object").select_option("tx2_obj_look")                       # change the Object sub-class
+    ui.get_by_test_id("tax2-dim-plot").select_option("tx2_plot_warm")                        # add a second dimension
+    ui.get_by_test_id("tax2-primary-object").check()
     ui.get_by_test_id("tax2-trait-pick-audio:music").click()
     ui.get_by_test_id("label-save").click()
     ui.wait_for_selector("[data-testid=label-form] >> text=short reason")                   # a change needs a reason
-    ui.get_by_test_id("label-reason").fill("it is a brand piece")
+    ui.get_by_test_id("label-reason").fill("it is a look piece")
     with ui.expect_response(lambda r: r.request.method == "PUT" and "/tag" in r.url):        # the save is two requests: wait for the last
         ui.get_by_test_id("label-save").click()
     ui.wait_for_selector("[data-testid=tax2-by]:has-text('e2e-leo')")                       # the list has reloaded with the saved tag
     ui.get_by_test_id("label-state-disputed").click()
     ui.get_by_test_id("label-item").first.click()
     ui.wait_for_selector("[data-testid=tax2-by]:has-text('e2e-leo')")
-    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text()                # the AI pre-label stays visible
+    assert "Function, Selling Point" in ui.get_by_test_id("tax2-ai").inner_text()                # the AI pre-label stays visible
     ui.get_by_test_id("tax2-agreement").wait_for()
     assert "Sub-class agreement" in ui.get_by_test_id("tax2-agreement").inner_text()
-    # the taxonomy page: grouped bars, no duplicate 18-row list, bars filter the cases
+    # the taxonomy page: grouped bars, no duplicate 26-row list, bars filter the cases
     ui.goto(server + "/taxonomy/", wait_until="networkidle")
     ui.get_by_test_id("tx2-bars").wait_for()
-    assert ui.locator("[data-testid^=tx2-bar-]").count() == 18 and ui.locator("[data-testid^=tx2-leaf-]").count() == 0
+    assert ui.locator("[data-testid^=tx2-bar-]").count() == 26 and ui.locator("[data-testid^=tx2-leaf-]").count() == 0
     assert ui.get_by_test_id("tx1-bars").is_visible()
-    for sid, n in (("tx1-sunburst", 8), ("tx2-sunburst", 18)):                                # the ECharts sunbursts stay, beside the bars
+    for sid, n in (("tx1-sunburst", 8), ("tx2-sunburst", 26)):                                # the ECharts sunbursts stay, beside the bars
         ui.get_by_test_id(sid).locator("svg path").first.wait_for()
         assert ui.get_by_test_id(sid).locator("svg path").count() >= n
-    ui.get_by_test_id("tx2-bar-brand_showcase").click()
-    ui.wait_for_function("location.search.includes('node=tx2_brand_showcase')")
+    ui.get_by_test_id("tx2-bar-obj_look").click()
+    ui.wait_for_function("location.search.includes('node=tx2_obj_look')")
     ui.get_by_test_id(f"tx2-case-{rid}").wait_for()                                         # the corrected tag is now filed here
     ui.get_by_test_id("tx2-bar-edit_voice").click()
     ui.get_by_test_id(f"tx2-case-{rid}").wait_for(state="detached")

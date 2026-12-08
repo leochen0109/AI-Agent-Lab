@@ -1,6 +1,6 @@
 {
  "taxonomy_version": "tax-v2",
- "rule_version": "tag-rules-v2",
+ "rule_version": "tag-rules-v3",
  "corpus": {
   "video_requirements": 75,
   "hidden_masked": 12,
@@ -8,192 +8,669 @@
  },
  "tree": {
   "version": "tax-v2",
-  "rules": "tag-rules-v2",
-  "principle": "primary = what the film is for (one leaf); secondary = up to two more purposes that clearly apply; traits = facts about the brief",
+  "rules": "tag-rules-v3",
+  "principle": "Text-to-Video is cut by what is on screen: Person, Scene, Object, Plot (+ Mood & Imagery, Information). Primary = the first present dimension in the decision order; secondary = the other present dimensions, one sub-class each; traits = sound, constraints, clarity",
+  "decision_order": [
+   "info",
+   "object",
+   "plot",
+   "imagery",
+   "person",
+   "scene"
+  ],
+  "dimensions": [
+   {
+    "id": "tx2d_person",
+    "code": "person",
+    "name": "Person",
+    "name_zh": "人物",
+    "group": "Text-to-Video",
+    "definition": "Who is on screen: a person, a group, an animal or an anthropomorphic character, and what their face and body do.",
+    "definition_zh": "画面里是谁：一个人、一群人、动物或拟人角色，以及他们的表情和动作。评判的是人物是否一致、动作是否到位。",
+    "check": "Is a specific character (look, job, age, action or expression) the thing the film is built on?",
+    "check_zh": "有没有一个具体的角色（外形、职业、年龄、动作或表情）是整部影片的主体？",
+    "order": 5,
+    "ui_order": 0,
+    "primary_count": 1,
+    "secondary_count": 22,
+    "needs_review": 0
+   },
+   {
+    "id": "tx2d_scene",
+    "code": "scene",
+    "name": "Scene",
+    "name_zh": "场景",
+    "group": "Text-to-Video",
+    "definition": "Where it happens: a room, a place outdoors, a time of day or weather. Space, light and atmosphere are judged.",
+    "definition_zh": "发生在哪里：室内空间、室外环境、时间和天气。评判的是空间、光影和氛围。",
+    "check": "Is a place, a light or a weather condition named and carrying the film?",
+    "check_zh": "有没有明确点名的地点、光线或天气，并且由它撑起画面？",
+    "order": 6,
+    "ui_order": 1,
+    "primary_count": 0,
+    "secondary_count": 26,
+    "needs_review": 0
+   },
+   {
+    "id": "tx2d_object",
+    "code": "object",
+    "name": "Object",
+    "name_zh": "物件",
+    "group": "Text-to-Video",
+    "definition": "The thing that is shown: a product, a device, an app or a prop. Look, function and selling points are judged.",
+    "definition_zh": "被展示的东西：商品、设备、软件或道具。评判的是外观质感、功能卖点是否被准确展示。",
+    "check": "Is the film about showing or selling one thing (a product, a brand, an app, a keepsake)?",
+    "check_zh": "影片是不是为了展示或售卖某一样东西（产品、品牌、App、一件有记忆的旧物）？",
+    "order": 2,
+    "ui_order": 2,
+    "primary_count": 19,
+    "secondary_count": 0,
+    "needs_review": 0
+   },
+   {
+    "id": "tx2d_plot",
+    "code": "plot",
+    "name": "Plot",
+    "name_zh": "剧情",
+    "group": "Text-to-Video",
+    "definition": "What happens: conflict, reversal, a quest, a warm moment, time passing. Beats across shots and cause and effect are judged.",
+    "definition_zh": "发生了什么事：冲突、反转、探寻、温情瞬间、时间推进。评判的是跨镜头的节拍和因果是否成立。",
+    "check": "Does something happen, with a before and an after (a conflict, a discovery, a change over time)?",
+    "check_zh": "有没有“事情发生”，并且有前后变化（冲突、发现、时间推进）？",
+    "order": 3,
+    "ui_order": 3,
+    "primary_count": 17,
+    "secondary_count": 2,
+    "needs_review": 0
+   },
+   {
+    "id": "tx2d_imagery",
+    "code": "imagery",
+    "name": "Mood & Imagery",
+    "name_zh": "氛围/意象",
+    "group": "Text-to-Video",
+    "definition": "Fallback for briefs with no story to follow: a surreal or metaphorical image in motion, or a mood led by music.",
+    "definition_zh": "兜底维度：没有故事可循，靠超现实或隐喻的画面，或靠音乐带动的情绪氛围。评判的是画面质感和节奏。",
+    "check": "Is it a metaphor or transformation, or paced by music and mood, with no characters pursuing anything?",
+    "check_zh": "是不是一个变形或隐喻的画面，或由音乐和情绪带动，而没有角色在追求什么？",
+    "order": 4,
+    "ui_order": 4,
+    "primary_count": 10,
+    "secondary_count": 0,
+    "needs_review": 0
+   },
+   {
+    "id": "tx2d_info",
+    "code": "info",
+    "name": "Information & Fallback",
+    "name_zh": "信息与兜底",
+    "group": "Text-to-Video",
+    "definition": "Fallback for briefs that inform (explain, brief, recap, document) and briefs with too little to act on.",
+    "definition_zh": "兜底维度：以传达信息为目的的讲解、快讯、回顾、纪录，以及信息太少无从下手的需求。",
+    "check": "Is it an information film, or is there too little content to know what to make?",
+    "check_zh": "是不是一部传达信息的影片，或内容少到不知道该拍什么？",
+    "order": 1,
+    "ui_order": 5,
+    "primary_count": 10,
+    "secondary_count": 0,
+    "needs_review": 0
+   }
+  ],
   "leaves": [
    {
-    "id": "tx2_drama_twist",
-    "code": "drama_twist",
+    "id": "tx2_person_close",
+    "code": "person_close",
+    "dim": "person",
     "parent": "Text-to-Video",
-    "name": "Drama Twist",
-    "name_zh": "短剧反转",
-    "definition": "A character-conflict plot built on a misunderstanding, a hidden identity or a reversal. The punchline needs setup, so the agent must plan beats across shots.",
+    "name": "Single Character, Face & Action",
+    "name_zh": "单人特写与表情动作",
+    "definition": "One person or character whose expression and body action are the film. Face, gesture and motion continuity are judged.",
     "boundary": [
-     "A reversal or hidden identity (误会, 其实是, 互换身份, 结果…) decides it, even when the tone is warm.",
-     "A planned moment broken by a sudden event (告白被突如其来的停电打断) is a plot reversal too: this leaf, though no identity is hidden.",
-     "No reversal and the mood is quiet or atmospheric: Cinematic Short. No reversal and the point is a warm everyday moment: Warm Slice."
+     "One person doing one thing (running, writing a letter, looking at something): this sub-class.",
+     "Two or more people talking or acting on each other: Multi-person Interaction.",
+     "If the brief spells out a job, age or costume, add Specific Persona as well (one sub-class per dimension: pick the stronger)."
     ],
     "examples": [
-     "霸总误把女主当成小偷，结果发现她是失散多年的妹妹",
-     "面试官刁难求职者，结果对方是新来的董事长千金"
-    ]
+     "Generate a 10-second cinematic video of a person running on a beach at sunset, with a 16:9 aspect ratio.",
+     "雨天窗边写信的女孩，钢琴抒情MV"
+    ],
+    "definition_zh": "一个人或一个角色，他的表情和肢体动作就是影片本身。评判的是面部、手势和动作的连贯与到位。",
+    "boundary_zh": [
+     "一个人做一件事（奔跑、写信、看着某样东西）：归这里。",
+     "两个及以上的人对话或互动：多人互动与对白。",
+     "需求写明了职业、年龄或服装：同一维度只取一个子类，选更强的那一个（具体人设）。"
+    ],
+    "primary_count": 1,
+    "secondary_count": 2,
+    "by_origin": {
+     "real": 1
+    },
+    "needs_review": 0
    },
    {
-    "id": "tx2_cinematic_short",
-    "code": "cinematic_short",
+    "id": "tx2_person_multi",
+    "code": "person_multi",
+    "dim": "person",
     "parent": "Text-to-Video",
-    "name": "Cinematic Short",
-    "name_zh": "电影短片",
-    "definition": "A mood-led narrative with a setting, a protagonist and an arc, told with atmosphere rather than a gag: suspense, solitude, a quiet encounter.",
+    "name": "Multi-person Interaction & Dialogue",
+    "name_zh": "多人互动与对白",
+    "definition": "Two or more people acting on each other: talking, arguing, helping, meeting. Who says and does what to whom is judged.",
     "boundary": [
-     "Atmosphere and an arc, no reversal and no selling point: this leaf.",
-     "A named film title, a long multi-sentence synopsis or a genre word (电影, 悬疑, 科幻) tips a borderline brief here.",
-     "An everyday, low-stakes moment between ordinary people is Warm Slice, not this leaf."
+     "Two or more named parties in the same moment (聊起, 一起, 之间, 夫妻, 姐妹, 邻居): this sub-class.",
+     "Only one person on screen: Single Character.",
+     "If the dialogue lines themselves are the request (a 「…」 line to be spoken), also add the audio trait audio:dialogue."
     ],
     "examples": [
-     "沙漠科考站收到一段四十年前的无线电呼叫，站长独自去寻找信号源",
-     "末班地铁上，一位老人和一个逃课少年聊起各自要去的终点站"
-    ]
+     "末班地铁上，一位老人和一个逃课少年聊起各自要去的终点站",
+     "外卖小哥送错了订单，却意外撮合了一对冷战三年的老夫妻"
+    ],
+    "definition_zh": "两个及以上的人互相作用：交谈、争执、帮忙、相遇。评判的是谁对谁说了什么、做了什么是否对得上。",
+    "boundary_zh": [
+     "同一时刻有两个及以上的具体人物（聊起、一起、之间、夫妻、姐妹、邻居）：归这里。",
+     "画面里只有一个人：单人特写与表情动作。",
+     "需求里直接给了要说的台词（「…」）：再加音频要素“台词/对话”。"
+    ],
+    "primary_count": 0,
+    "secondary_count": 7,
+    "by_origin": {},
+    "needs_review": 0
    },
    {
-    "id": "tx2_warm_slice",
-    "code": "warm_slice",
+    "id": "tx2_person_persona",
+    "code": "person_persona",
+    "dim": "person",
     "parent": "Text-to-Video",
-    "name": "Warm Slice",
-    "name_zh": "温情生活故事",
-    "definition": "A small, kind everyday story about family, neighbours or an object with memory. Emotion comes from care and time passing, not from conflict.",
+    "name": "Specific Persona & Costume",
+    "name_zh": "特定人设与职业造型",
+    "definition": "A character defined by a job, an age, a relation or a look (costume, hair, build). Consistency of that look across shots is judged.",
     "boundary": [
-     "Care, memory, ordinary people and no conflict engine: this leaf, including a one-line 'an old object' brief.",
-     "If a misunderstanding or reversal drives it: Drama Twist.",
-     "If the film is a single object shown off for its look: Brand Showcase."
+     "A job, age, relation or costume is written down (霸总, 面试官, 护士, 老人, 七十岁, 白发, 外套): this sub-class.",
+     "A plain 'a person' with no description: Single Character.",
+     "An animal or a robot: Animal & Anthropomorphic Character."
     ],
     "examples": [
-     "爷爷修了四十年的旧自行车，终于载着孙女去上了第一天学",
-     "小区里的流浪猫走丢了，整栋楼的邻居一起帮忙找"
-    ]
+     "面试官刁难求职者，结果对方是新来的董事长千金",
+     "霸总误把女主当成小偷，结果发现她是失散多年的妹妹"
+    ],
+    "definition_zh": "用职业、年龄、关系或外形（服装、发型、体态）定义的角色。评判的是这个形象在各个镜头里是否保持一致。",
+    "boundary_zh": [
+     "写明了职业、年龄、关系或服装（霸总、面试官、护士、老人、七十岁、白发、外套）：归这里。",
+     "只有“一个人”而没有任何描述：单人特写与表情动作。",
+     "动物或机器人：动物与拟人角色。"
+    ],
+    "primary_count": 0,
+    "secondary_count": 10,
+    "by_origin": {},
+    "needs_review": 0
    },
    {
-    "id": "tx2_product_feature",
-    "code": "product_feature",
+    "id": "tx2_person_creature",
+    "code": "person_creature",
+    "dim": "person",
     "parent": "Text-to-Video",
-    "name": "Product Feature Ad",
-    "name_zh": "产品卖点广告",
-    "definition": "An ad whose job is to convey concrete selling points of one product (numbers, functions, materials). The Rubric must check that each point is actually shown or said.",
+    "name": "Animal & Anthropomorphic Character",
+    "name_zh": "动物与拟人角色",
+    "definition": "An animal, a spirit or a robot is the character. Behaviour that reads as intention, and a consistent body, are judged.",
     "boundary": [
-     "Any hard spec or claim (12小时, 22分贝, 三秒开锁, 260克, 主打…) makes it this leaf.",
-     "Only mood, texture or 'high-end feel' with no claim: Brand Showcase.",
-     "A software product described by what the APP does: App Promo."
+     "猫, 狗, 鸟, 狐仙, 机器人 as the one who acts: this sub-class.",
+     "A person with a pet in the corner of the frame: Single Character or Persona."
     ],
     "examples": [
-     "一台静音空气净化器，主打睡眠模式只有22分贝",
-     "一双越野跑鞋，抓地力强、鞋底防滑、重量只有260克"
-    ]
+     "做一个15秒的暖心短片：雨后窗台，一只橘猫看着窗外彩虹，旁白讲述。",
+     "废弃城市里的园丁机器人第一次看见真正开花的种子"
+    ],
+    "definition_zh": "动物、精灵或机器人是主角。评判的是行为是否读得出“意图”，以及身体形象是否一致。",
+    "boundary_zh": [
+     "猫、狗、鸟、狐仙、机器人是行动的主体：归这里。",
+     "人是主角，宠物只是陪衬：单人特写或具体人设。"
+    ],
+    "primary_count": 0,
+    "secondary_count": 3,
+    "by_origin": {},
+    "needs_review": 0
    },
    {
-    "id": "tx2_brand_showcase",
-    "code": "brand_showcase",
+    "id": "tx2_scene_indoor",
+    "code": "scene_indoor",
+    "dim": "scene",
     "parent": "Text-to-Video",
-    "name": "Brand Showcase",
-    "name_zh": "质感展示广告",
-    "definition": "A film that sells a feeling about a product or brand: texture, craft, atmosphere. Few or no hard specs; look and tone are what is judged.",
+    "name": "Indoor Space & Living Place",
+    "name_zh": "室内空间与生活场所",
+    "definition": "A room or a place people live and work in: office, inn, dorm, subway car, shop, station. Layout, props and continuity of the space are judged.",
     "boundary": [
-     "'高级感', '质感', '意境', '科技感', '展示' with no numeric claim: this leaf.",
-     "A brand or place promo with no product specs (a bakery, a brand opening animation) also lands here; add the duration or language trait.",
-     "Specs present: Product Feature Ad."
+     "办公室, 客栈, 宿舍, 地铁, 窗边, 科考站, 面包店 and similar enclosed or built places: this sub-class.",
+     "Open air, landscape, streets and squares: Nature & Outdoor Environment."
     ],
     "examples": [
-     "一支口红的高级感广告",
-     "一块机械腕表的高级感展示，强调陀飞轮与蓝钢指针"
-    ]
-   },
-   {
-    "id": "tx2_app_promo",
-    "code": "app_promo",
-    "parent": "Text-to-Video",
-    "name": "App Promo",
-    "name_zh": "应用宣传",
-    "definition": "A promo for a software product: the film must show the app's value through user situations and interface moments.",
-    "boundary": [
-     "The product is an APP or a software function (记账, 日历, 口语陪练): this leaf.",
-     "A physical device with an app on the side: Product Feature Ad."
+     "大雪封山的客栈里，掌柜发现每位客人都带着同一张旧地图",
+     "A 20-second promo for a neighbourhood bakery that opens at 5 a.m."
     ],
-    "examples": [
-     "一款帮你记账的AI助手APP",
-     "拍照识别植物病害并给出养护方案的APP"
-    ]
+    "definition_zh": "人们生活和工作的室内空间：办公室、客栈、宿舍、地铁车厢、店铺、站点。评判的是空间布局、陈设和跨镜头的一致性。",
+    "boundary_zh": [
+     "办公室、客栈、宿舍、地铁、窗边、科考站、面包店等封闭或建成的场所：归这里。",
+     "露天、风景、街道和广场：自然风光与室外环境。"
+    ],
+    "primary_count": 0,
+    "secondary_count": 6,
+    "by_origin": {},
+    "needs_review": 0
    },
    {
-    "id": "tx2_music_video",
-    "code": "music_video",
+    "id": "tx2_scene_nature",
+    "code": "scene_nature",
+    "dim": "scene",
     "parent": "Text-to-Video",
-    "name": "Music Video",
-    "name_zh": "音乐 MV",
-    "definition": "A film paced by a song: rhythm, mood and imagery lead, plot is optional. Cuts follow the beat.",
+    "name": "Nature & Outdoor Environment",
+    "name_zh": "自然风光与室外环境",
+    "definition": "A landscape or an outdoor place: sea, desert, grassland, mountain, city street, square, rooftop. Scale, depth and geography are judged.",
     "boundary": [
-     "The word MV, a music genre (电子乐, 民谣, 钢琴, 流行) or 'rhythm' makes it this leaf.",
-     "A lyrical memory with no plot, no selling point and no named genre (夏日海边的青春回忆) is read as MV by the corpus' own label; keep it here when the brief is purely mood and youth/memory."
+     "海边, 沙漠, 草原, 山, 灯塔, 城市, 广场, 老城, 天台: this sub-class.",
+     "If the brief is about the weather or the light there (暴风雨, 日落, 霓虹): Light & Weather, or both (one is secondary)."
     ],
     "examples": [
      "草原上奔跑的少年与风筝，民谣风MV",
-     "雨天窗边写信的女孩，钢琴抒情MV"
-    ]
+     "沙漠科考站收到一段四十年前的无线电呼叫，站长独自去寻找信号源"
+    ],
+    "definition_zh": "风景或室外环境：海、沙漠、草原、山、城市街道、广场、天台。评判的是空间尺度、纵深和地貌是否符合描述。",
+    "boundary_zh": [
+     "海边、沙漠、草原、山、灯塔、城市、广场、老城、天台：归这里。",
+     "需求强调的是那里的天气或光线（暴风雨、日落、霓虹）：动态光影与天气氛围；两者都有时取更强的作主，另一个不再单列。"
+    ],
+    "primary_count": 0,
+    "secondary_count": 15,
+    "by_origin": {},
+    "needs_review": 0
    },
    {
-    "id": "tx2_creative_imagery",
-    "code": "creative_imagery",
+    "id": "tx2_scene_light",
+    "code": "scene_light",
+    "dim": "scene",
     "parent": "Text-to-Video",
-    "name": "Creative Imagery",
-    "name_zh": "创意意象",
-    "definition": "A single surreal or metaphorical image in motion: one thing becomes another. No characters with goals; the metamorphosis is the whole film.",
+    "name": "Light, Weather & Time of Day",
+    "name_zh": "动态光影与天气氛围",
+    "definition": "The light and the weather are the point: storm, rain, snow, sunset, neon, dawn. Light direction, colour and its continuity are judged.",
     "boundary": [
-     "化作, 变成, 长成, 挣脱, 沉入… describing a transformation of an object or scene: this leaf.",
-     "If a person pursues a goal through the transformation, read it as Cinematic Short."
+     "暴风雨, 雨夜, 大雪, 日落, 霓虹, 晨光, 彩虹: this sub-class.",
+     "The place without a light or weather word: Indoor Space or Nature & Outdoor."
+    ],
+    "examples": [
+     "城市霓虹下骑行穿梭的夜晚，节奏感强的电子乐MV",
+     "五秒钟的品牌开屏动画：一只纸鹤飞过晨光"
+    ],
+    "definition_zh": "光线和天气是重点：暴风雨、雨夜、大雪、日落、霓虹、晨光。评判的是光的方向、色彩及其前后连续。",
+    "boundary_zh": [
+     "暴风雨、雨夜、大雪、日落、霓虹、晨光、彩虹：归这里。",
+     "只有地点、没有光线或天气的词：室内空间或自然风光。"
+    ],
+    "primary_count": 0,
+    "secondary_count": 5,
+    "by_origin": {},
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_obj_look",
+    "code": "obj_look",
+    "dim": "object",
+    "parent": "Text-to-Video",
+    "name": "Product Look & Material Feel",
+    "name_zh": "商品与器物外观质感",
+    "definition": "A product, brand or crafted object shown for how it looks and feels: material, light on surfaces, mood. Almost no hard specs; the picture and the tone are judged.",
+    "boundary": [
+     "高级感, 质感, 意境, 科技感, 展示, 广告, 品牌, 开屏 with no number or promise: this sub-class.",
+     "A brand or place promo with no product spec (a bakery, a brand opener) is here too.",
+     "A number or a promise (12小时, 22分贝, 三秒开锁, 主打): Function & Selling-point Demo."
+    ],
+    "examples": [
+     "一支口红的高级感广告",
+     "一块机械腕表的高级感展示，强调陀飞轮与蓝钢指针",
+     "一台电动车座舱的科技感展示，环抱座椅与全景天幕"
+    ],
+    "definition_zh": "展示商品、品牌或工艺品的外观与质感：材质、表面的光、调性。几乎没有硬性参数，评判的是画面和调性。",
+    "boundary_zh": [
+     "高级感、质感、意境、科技感、展示、广告、品牌、开屏，且没有数字或承诺：归这里。",
+     "没有产品参数的品牌或店铺宣传（一家面包店、品牌开屏）也归这里。",
+     "出现数字或承诺（12小时、22分贝、三秒开锁、主打）：功能卖点与细节演示。"
+    ],
+    "primary_count": 7,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 5,
+     "edge_case": 2
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_obj_function",
+    "code": "obj_function",
+    "dim": "object",
+    "parent": "Text-to-Video",
+    "name": "Function, Selling Point & Detail Demo",
+    "name_zh": "功能卖点与细节演示",
+    "definition": "A product shown for what it does: numbers, features, physical state changes. The Rubric must check each selling point is really shown or said.",
+    "boundary": [
+     "A hard spec or promise (主打, 12小时, 22分贝, 260克, 三秒开锁, 支持…): this sub-class.",
+     "Only mood and material, no promise: Product Look & Material Feel.",
+     "A product defined by what the app or software does: App & Interface Demo."
+    ],
+    "examples": [
+     "一款便携咖啡杯，主打保温12小时、单手开盖",
+     "一台静音空气净化器，主打睡眠模式只有22分贝",
+     "一款指纹智能门锁，三秒开锁，支持临时密码给访客"
+    ],
+    "definition_zh": "展示产品能做什么：数字、功能、物理状态的变化。Rubric 要逐条检查每个卖点是否真的被展示或说出。",
+    "boundary_zh": [
+     "出现硬性参数或承诺（主打、12小时、22分贝、260克、三秒开锁、支持…）：归这里。",
+     "只有氛围和质感、没有任何承诺：商品与器物外观质感。",
+     "产品是软件，靠 App 能做什么来描述：软件界面与功能演示。"
+    ],
+    "primary_count": 6,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 5,
+     "edge_case": 1
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_obj_app",
+    "code": "obj_app",
+    "dim": "object",
+    "parent": "Text-to-Video",
+    "name": "App & Interface Demo",
+    "name_zh": "软件界面与功能演示",
+    "definition": "A software product shown through user situations and interface moments. The value of the app must be visible, not just named.",
+    "boundary": [
+     "APP, 软件, 应用, 小程序 as the product: this sub-class.",
+     "A physical device that has an app on the side: Function & Selling-point Demo."
+    ],
+    "examples": [
+     "一款帮你记账的AI助手APP",
+     "一款AI口语陪练APP，每天十分钟和虚拟外教对话",
+     "全家共享日程的日历APP，自动提醒老人吃药和孩子接送"
+    ],
+    "definition_zh": "通过用户场景和界面瞬间展示一款软件。评判的是软件的价值是否被看见，而不只是被点名。",
+    "boundary_zh": [
+     "产品是 APP、软件、应用、小程序：归这里。",
+     "实体设备附带一个 App：功能卖点与细节演示。"
+    ],
+    "primary_count": 5,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 5
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_obj_prop",
+    "code": "obj_prop",
+    "dim": "object",
+    "parent": "Text-to-Video",
+    "name": "Prop & Keepsake Close-up",
+    "name_zh": "道具特写与旧物",
+    "definition": "An old or meaningful object is what the film is about (a radio, a map, a letter). The object's look and its continuity across shots are judged.",
+    "boundary": [
+     "A very short brief that is just an old object (外婆的旧收音机): this sub-class.",
+     "In a longer brief the old object is a prop of the story: it does not hit; the Plot dimension decides."
+    ],
+    "examples": [
+     "外婆的旧收音机"
+    ],
+    "definition_zh": "一件旧的或有记忆的物品是影片的主角（收音机、地图、信）。评判的是物品的外观和跨镜头的一致性。",
+    "boundary_zh": [
+     "很短的需求，只有一件旧物（外婆的旧收音机）：归这里。",
+     "在较长的需求里，旧物只是故事的道具：不单独命中，由剧情维度决定。"
+    ],
+    "primary_count": 1,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 1
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_plot_twist",
+    "code": "plot_twist",
+    "dim": "plot",
+    "parent": "Text-to-Video",
+    "name": "Conflict, Reversal & Multi-act Narrative",
+    "name_zh": "冲突反转与多幕叙事",
+    "definition": "A story built on a misunderstanding, a hidden identity, a reversal or several acts. The punchline needs setup, so beats must be planned across shots.",
+    "boundary": [
+     "A reversal or hidden identity (误会, 其实是, 互换身份, 结果…) decides it, even when the tone is warm.",
+     "A planned moment broken by a sudden event (告白被突如其来的停电打断) is a reversal too.",
+     "A long synopsis with several acts (about 60 Chinese characters or more) goes here as well."
+    ],
+    "examples": [
+     "面试官刁难求职者，结果对方是新来的董事长千金",
+     "外卖小哥送错了订单，却意外撮合了一对冷战三年的老夫妻",
+     "霸总误把女主当成小偷，结果发现她是失散多年的妹妹"
+    ],
+    "definition_zh": "靠误会、隐藏身份、反转或多幕推进的故事。包袱需要铺垫，所以必须跨镜头规划节拍。",
+    "boundary_zh": [
+     "出现反转或隐藏身份（误会、其实是、互换身份、结果……）就归这里，哪怕基调很温暖。",
+     "原本的计划被突发事件打断（告白被突如其来的停电打断）也算反转。",
+     "有多幕推进的长梗概（约 60 个汉字以上）也归这里。"
+    ],
+    "primary_count": 7,
+    "secondary_count": 0,
+    "by_origin": {
+     "real": 1,
+     "expert": 6
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_plot_warm",
+    "code": "plot_warm",
+    "dim": "plot",
+    "parent": "Text-to-Video",
+    "name": "Warm Everyday Moment",
+    "name_zh": "温情日常片段",
+    "definition": "A small, kind everyday story about family, neighbours or care. The feeling comes from care and time, not from conflict.",
+    "boundary": [
+     "Care, memory, ordinary people and no conflict engine: this sub-class.",
+     "If a misunderstanding or reversal drives it: Conflict, Reversal.",
+     "If the film is just one old object: Prop & Keepsake Close-up (Object)."
+    ],
+    "examples": [
+     "奶奶给放学的孙女留了一碗热汤，邻居也端来了自家的菜",
+     "小区里的流浪猫走丢了，整栋楼的邻居一起帮忙找",
+     "母亲把女儿每年写给自己的生日信装订成了一本书"
+    ],
+    "definition_zh": "关于家人、邻居、关心的小而温暖的日常故事。情感来自关心和时间，而不是冲突。",
+    "boundary_zh": [
+     "关心、记忆、普通人、没有冲突推动：归这里。",
+     "由误会或反转推动：冲突反转与多幕叙事。",
+     "整部影片只是一件旧物：道具特写与旧物（物件）。"
+    ],
+    "primary_count": 4,
+    "secondary_count": 1,
+    "by_origin": {
+     "real": 1,
+     "expert": 3
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_plot_time",
+    "code": "plot_time",
+    "dim": "plot",
+    "parent": "Text-to-Video",
+    "name": "Time Progression & Cause and Effect",
+    "name_zh": "时间推进与因果变化",
+    "definition": "Something changes over time: a first time, a long wait, a day from dawn to night. Order of events and consistent change are judged.",
+    "boundary": [
+     "终于, 第一次, 第一天, 每年, 多年, 从清晨到深夜: this sub-class.",
+     "A 'from X to Y' that only describes a making process (从拉坯到开窑) does not hit by itself."
+    ],
+    "examples": [
+     "废弃城市里的园丁机器人第一次看见真正开花的种子",
+     "两分钟的城市纪录短片：一座老城从清晨到深夜的一天"
+    ],
+    "definition_zh": "事物随时间变化：第一次、漫长等待、从清晨到深夜的一天。评判的是事件顺序和变化是否前后一致。",
+    "boundary_zh": [
+     "终于、第一次、第一天、每年、多年、从清晨到深夜：归这里。",
+     "只描述制作过程的“从…到…”（从拉坯到开窑）本身不命中。"
+    ],
+    "primary_count": 2,
+    "secondary_count": 1,
+    "by_origin": {
+     "expert": 2
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_plot_quest",
+    "code": "plot_quest",
+    "dim": "plot",
+    "parent": "Text-to-Video",
+    "name": "Quest, Mystery & Encounter",
+    "name_zh": "探寻悬疑与偶遇",
+    "definition": "Someone looks for something, finds something odd, or meets someone: mood and curiosity carry it, not a gag. An arc with an open question is judged.",
+    "boundary": [
+     "寻找, 发现, 聊起, 无线电, 旧地图, 狐仙, 电影, 悬疑 with an arc but no reversal: this sub-class.",
+     "A reversal or hidden identity: Conflict, Reversal."
+    ],
+    "examples": [
+     "沙漠科考站收到一段四十年前的无线电呼叫，站长独自去寻找信号源",
+     "大雪封山的客栈里，掌柜发现每位客人都带着同一张旧地图",
+     "雨夜狐仙借伞"
+    ],
+    "definition_zh": "有人在寻找什么、发现了奇怪的事，或遇见了某个人：靠情绪和好奇推动，而不是包袱。评判的是带悬念的弧线是否成立。",
+    "boundary_zh": [
+     "寻找、发现、聊起、无线电、旧地图、狐仙、电影、悬疑，有弧线但没有反转：归这里。",
+     "出现反转或隐藏身份：冲突反转与多幕叙事。"
+    ],
+    "primary_count": 4,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 4
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_img_surreal",
+    "code": "img_surreal",
+    "dim": "imagery",
+    "parent": "Text-to-Video",
+    "name": "Surreal Transformation & Metaphor",
+    "name_zh": "超现实变形与隐喻",
+    "definition": "One image turns into another, or an impossible thing happens, with no character pursuing a goal. The transformation is the whole film.",
+    "boundary": [
+     "化作, 变成, 长成, 挣脱, 沉入, 会呼吸: this sub-class.",
+     "If someone pursues a goal during the change: it is Plot (Quest or Time Progression)."
     ],
     "examples": [
      "一滴墨在水中化作山河",
-     "停摆的钟表齿轮沉入海底，长成一片珊瑚"
-    ]
+     "一张折纸在风中展开，变成一座会呼吸的城市",
+     "停摆的钟表齿轮沉入海底，长成一片珊瑚",
+     "路灯下的影子挣脱主人，在空无一人的广场独舞"
+    ],
+    "definition_zh": "一个画面变成另一个，或发生不可能的事，没有角色在追求目标。变形本身就是整部影片。",
+    "boundary_zh": [
+     "化作、变成、长成、挣脱、沉入、会呼吸：归这里。",
+     "变形过程中有人在追求目标：按剧情处理（探寻悬疑或时间推进）。"
+    ],
+    "primary_count": 5,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 5
+    },
+    "needs_review": 0
    },
    {
-    "id": "tx2_news_explainer",
-    "code": "news_explainer",
+    "id": "tx2_img_mood",
+    "code": "img_mood",
+    "dim": "imagery",
     "parent": "Text-to-Video",
-    "name": "News & Explainer",
-    "name_zh": "资讯讲解",
+    "name": "Music-led Rhythm & Lyrical Mood",
+    "name_zh": "音乐节奏与抒情氛围",
+    "definition": "A film paced by a song: rhythm, feeling and imagery lead, a story is optional, and cuts follow the beat.",
+    "boundary": [
+     "MV, a music genre (电子乐, 民谣, 钢琴, 流行) or 节奏: this sub-class.",
+     "A lyrical memory clip with no story, no selling point and no genre (夏日海边的青春回忆): kept here when it is pure mood, youth or memory."
+    ],
+    "examples": [
+     "草原上奔跑的少年与风筝，民谣风MV",
+     "毕业季宿舍楼下的告别，青春流行MV",
+     "夏日海边的青春回忆"
+    ],
+    "definition_zh": "由一首歌的节奏带动的影片：节奏、情绪和意象主导，剧情可有可无，剪辑跟着节拍走。",
+    "boundary_zh": [
+     "出现 MV 字样、音乐类型（电子乐、民谣、钢琴、流行）或“节奏”：归这里。",
+     "抒情的回忆片段，没有剧情、没有卖点、也没有指明类型（夏日海边的青春回忆）：当需求纯粹是情绪、青春或回忆时保留在这里。"
+    ],
+    "primary_count": 5,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 5
+    },
+    "needs_review": 0
+   },
+   {
+    "id": "tx2_info_explain",
+    "code": "info_explain",
+    "dim": "info",
+    "parent": "Text-to-Video",
+    "name": "Explainer, News & Documentary",
+    "name_zh": "信息讲解与资讯",
     "definition": "An information film: explain, brief or recap facts for a viewer. Accuracy, structure and narration matter more than visuals.",
     "boundary": [
-     "讲清楚, 解读, 快讯, 回顾, 纪录 (explain / brief / recap / document): this leaf, including a documentary-style day-in-a-city brief.",
-     "A fictional story told in the style of a news piece (e.g. first-person drill story) is still this leaf, with the first-person trait."
+     "讲清楚, 解读, 快讯, 回顾, 纪录, 新闻 (explain / brief / recap / document): this sub-class, including a documentary-style day in a city.",
+     "A fictional story told in a news voice (a first-person drill story) is still here; first person is a trait."
     ],
     "examples": [
      "用45秒讲清楚什么是大模型Agent",
-     "台风橙色预警快讯：路径、影响范围与出行建议"
-    ]
-   },
-   {
-    "id": "tx2_scene_clip",
-    "code": "scene_clip",
-    "parent": "Text-to-Video",
-    "name": "Scene Clip",
-    "name_zh": "场景动作片段",
-    "definition": "A short visual of one person, animal or place doing one thing, with no plot and no selling point. Camera, light and motion quality are what is judged.",
-    "boundary": [
-     "A concrete visual with subject + action + setting and nothing else (a person running on a beach at sunset): this leaf.",
-     "Add a purpose word (广告, 故事, MV) and it moves to that leaf."
+     "台风橙色预警快讯：路径、影响范围与出行建议",
+     "城市马拉松赛事回顾：冠军成绩、参赛人数与赛道亮点",
+     "以第一人称讲述一次地震应急演练的新闻故事"
     ],
-    "examples": [
-     "Generate a 10-second cinematic video of a person running on a beach at sunset, with a 16:9 aspect ratio."
-    ]
+    "definition_zh": "信息类影片：为观众解释、简报或回顾事实。准确性、结构和旁白比画面更重要。",
+    "boundary_zh": [
+     "讲清楚、解读、快讯、回顾、纪录、新闻（解释、简报、回顾、记录）：归这里，包括纪录片风格的“一天城市”简报。",
+     "以新闻体口吻讲述的虚构故事（第一人称的演练故事）仍归这里，第一人称是要素，不是子类。"
+    ],
+    "primary_count": 7,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 5,
+     "edge_case": 2
+    },
+    "needs_review": 0
    },
    {
-    "id": "tx2_underspecified",
-    "code": "underspecified",
+    "id": "tx2_info_gap",
+    "code": "info_gap",
+    "dim": "info",
     "parent": "Text-to-Video",
     "name": "Underspecified Brief",
     "name_zh": "信息不足的模糊需求",
     "definition": "Too little to start from: no subject, no purpose, no spec. The right behaviour is to ask or to choose a safe default, so the Rubric judges how the agent handles the gap.",
     "boundary": [
-     "Under about 12 characters of content, or only a verb and a channel (做个视频, 来一段, 发朋友圈) with no subject: this leaf.",
-     "A short brief that still names a subject (一滴墨在水中化作山河) is NOT this leaf."
+     "Under about 12 characters of content, or only a verb and a channel (做个视频, 来一段, 发朋友圈) with no subject: this sub-class.",
+     "A short brief that still names a subject (一滴墨在水中化作山河) is NOT this sub-class."
     ],
     "examples": [
      "做个视频",
-     "帮我拍点东西发朋友圈"
-    ]
+     "帮我拍点东西发朋友圈",
+     "来一段，越快越好"
+    ],
+    "definition_zh": "信息太少无从下手：没有主体、没有用途、没有规格。正确的做法是追问或选择安全的默认值，所以 Rubric 评判的是 Agent 如何处理这个缺口。",
+    "boundary_zh": [
+     "有效内容不足约 12 个字，或只有动词和渠道（做个视频、来一段、发朋友圈）而没有主体：归这里。",
+     "虽短但仍有明确主体的需求（一滴墨在水中化作山河）不归这里。"
+    ],
+    "primary_count": 3,
+    "secondary_count": 0,
+    "by_origin": {
+     "edge_case": 3
+    },
+    "needs_review": 0
    },
    {
     "id": "tx2_edit_appearance",
     "code": "edit_appearance",
+    "dim": null,
     "parent": "Scene Editing",
     "name": "Appearance Edit",
     "name_zh": "角色与道具外观修改",
@@ -205,11 +682,23 @@
     "examples": [
      "把阿明的雨衣从黄色改成红色",
      "林夏的风衣改成红色"
-    ]
+    ],
+    "definition_zh": "修改某个具名角色或道具的外观（颜色、服装），其余保持不变。检查点是它出现的所有镜头保持一致。",
+    "boundary_zh": [
+     "具名人物或物体的颜色、服装：归这里。",
+     "整部影片的风格或画幅：整体风格与画幅修改。"
+    ],
+    "primary_count": 2,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 2
+    },
+    "needs_review": 0
    },
    {
     "id": "tx2_edit_global_style",
     "code": "edit_global_style",
+    "dim": null,
     "parent": "Scene Editing",
     "name": "Global Style & Aspect Edit",
     "name_zh": "整体风格与画幅修改",
@@ -221,11 +710,23 @@
     "examples": [
      "整体画风换成水墨国风",
      "画幅改成竖屏 9:16"
-    ]
+    ],
+    "definition_zh": "修改整部影片的某个属性：画风、调色或画幅。检查点是每个镜头都跟随修改，其他内容没有漂移。",
+    "boundary_zh": [
+     "整体、风格、画风、画幅、横屏/竖屏 + 目标值：归这里。",
+     "只改某一个镜头：镜头动作改写。"
+    ],
+    "primary_count": 4,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 4
+    },
+    "needs_review": 0
    },
    {
     "id": "tx2_edit_shot_action",
     "code": "edit_shot_action",
+    "dim": null,
     "parent": "Scene Editing",
     "name": "Shot Action Edit",
     "name_zh": "镜头动作改写",
@@ -237,11 +738,23 @@
     "examples": [
      "第1个镜头改成：阿明蹲下来系鞋带",
      "第4个镜头改成：林夏把雨伞留在门边，冒雨跑出去"
-    ]
+    ],
+    "definition_zh": "改写某个编号镜头里发生的事（动作、景别）。检查点是被改的镜头变了，相邻镜头没变。",
+    "boundary_zh": [
+     "第N个镜头改成：某个动作或景别（特写、蹲下、跑出去）：归这里。",
+     "只改该镜头的台词或旁白：台词与旁白改写。"
+    ],
+    "primary_count": 3,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 3
+    },
+    "needs_review": 0
    },
    {
     "id": "tx2_edit_dialogue_narration",
     "code": "edit_dialogue_narration",
+    "dim": null,
     "parent": "Subtitle & Audio",
     "name": "Dialogue & Narration Edit",
     "name_zh": "台词与旁白改写",
@@ -253,11 +766,23 @@
     "examples": [
      "把第2个镜头的台词改成「这么大的雨，你怎么不打车？」",
      "第4个镜头的旁白改成「后来他们每个雨天都一起走。」"
-    ]
+    ],
+    "definition_zh": "替换某个编号镜头里说出或旁白的文字。检查点是新文字、口型/时长是否对得上，以及画面不变。",
+    "boundary_zh": [
+     "台词或旁白 + 一段带引号的新文字：归这里。",
+     "只改音色：配音音色替换。"
+    ],
+    "primary_count": 4,
+    "secondary_count": 1,
+    "by_origin": {
+     "expert": 4
+    },
+    "needs_review": 0
    },
    {
     "id": "tx2_edit_voice",
     "code": "edit_voice",
+    "dim": null,
     "parent": "Subtitle & Audio",
     "name": "Voice Swap",
     "name_zh": "配音音色替换",
@@ -267,11 +792,22 @@
     ],
     "examples": [
      "小雨的配音换成 Serena 音色"
-    ]
+    ],
+    "definition_zh": "更换某个角色由谁配音（音色或声音名称），文字保持不变。检查点是该角色的每一句台词都换了声音。",
+    "boundary_zh": [
+     "配音或音色 + 一个声音名称：归这里。"
+    ],
+    "primary_count": 2,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 2
+    },
+    "needs_review": 0
    },
    {
     "id": "tx2_edit_shot_delete",
     "code": "edit_shot_delete",
+    "dim": null,
     "parent": "Video Trimming",
     "name": "Shot Delete",
     "name_zh": "删除镜头",
@@ -280,12 +816,23 @@
      "删掉/删除/去掉 + 第N个镜头: this leaf."
     ],
     "examples": [
-     "删掉第3个镜头"
-    ]
+     "把第5个镜头删掉"
+    ],
+    "definition_zh": "删除某个编号镜头。检查点是故事仍然连贯，编号、音频和字幕都补上了空缺。",
+    "boundary_zh": [
+     "删掉/删除/去掉 + 第N个镜头：归这里。"
+    ],
+    "primary_count": 2,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 2
+    },
+    "needs_review": 0
    },
    {
     "id": "tx2_edit_shot_duration",
     "code": "edit_shot_duration",
+    "dim": null,
     "parent": "Video Trimming",
     "name": "Shot Duration Edit",
     "name_zh": "镜头时长调整",
@@ -295,124 +842,130 @@
     ],
     "examples": [
      "只把第1个镜头的时长改成6秒，其他都别动"
-    ]
+    ],
+    "definition_zh": "只改变某个镜头的时长，其他不动。检查点是新的时长，以及其他镜头保持原有时长。",
+    "boundary_zh": [
+     "时长 + 秒数，或“其他都别动”：归这里。"
+    ],
+    "primary_count": 1,
+    "secondary_count": 0,
+    "by_origin": {
+     "expert": 1
+    },
+    "needs_review": 0
    }
   ],
   "traits": [
-   {
-    "tag": "subject:person",
-    "dimension": "subject",
-    "code": "person",
-    "name_zh": "人物为主",
-    "definition": "A person or a group of people is on screen and drives the action."
-   },
-   {
-    "tag": "subject:object",
-    "dimension": "subject",
-    "code": "object",
-    "name_zh": "物件为主",
-    "definition": "A product or an object is the visual centre."
-   },
-   {
-    "tag": "subject:scene",
-    "dimension": "subject",
-    "code": "scene",
-    "name_zh": "场景为主",
-    "definition": "A place or environment carries the film."
-   },
-   {
-    "tag": "subject:animal",
-    "dimension": "subject",
-    "code": "animal",
-    "name_zh": "动物出现",
-    "definition": "An animal is a subject."
-   },
    {
     "tag": "audio:narration",
     "dimension": "audio",
     "code": "narration",
     "name_zh": "旁白",
-    "definition": "Narration or voice-over is asked for or implied."
+    "definition": "Narration or voice-over is asked for or implied.",
+    "count": 9
    },
    {
     "tag": "audio:dialogue",
     "dimension": "audio",
     "code": "dialogue",
     "name_zh": "台词/对话",
-    "definition": "Spoken lines between characters are part of the brief."
+    "definition": "Spoken lines between characters are part of the brief.",
+    "count": 9
    },
    {
     "tag": "audio:music",
     "dimension": "audio",
     "code": "music",
     "name_zh": "配乐/音乐",
-    "definition": "Music is asked for or the film is paced by it."
+    "definition": "Music is asked for or the film is paced by it.",
+    "count": 4
    },
    {
     "tag": "constraint:duration",
     "dimension": "constraint",
     "code": "duration",
     "name_zh": "时长约束",
-    "definition": "A duration is stated."
+    "definition": "A duration is stated.",
+    "count": 13
    },
    {
     "tag": "constraint:aspect",
     "dimension": "constraint",
     "code": "aspect",
     "name_zh": "画幅约束",
-    "definition": "An aspect ratio or orientation is stated."
+    "definition": "An aspect ratio or orientation is stated.",
+    "count": 6
    },
    {
     "tag": "constraint:style",
     "dimension": "constraint",
     "code": "style",
     "name_zh": "风格约束",
-    "definition": "A visual style is stated."
+    "definition": "A visual style is stated.",
+    "count": 5
    },
    {
     "tag": "constraint:language",
     "dimension": "constraint",
     "code": "language",
     "name_zh": "非中文需求",
-    "definition": "The brief is written in English."
+    "definition": "The brief is written in English.",
+    "count": 2
    },
    {
     "tag": "constraint:conflict",
     "dimension": "constraint",
     "code": "conflict",
     "name_zh": "约束冲突",
-    "definition": "Two stated constraints contradict each other. The agent must notice, not silently pick."
+    "definition": "Two stated constraints contradict each other. The agent must notice, not silently pick.",
+    "count": 1
    },
    {
     "tag": "clarity:vague",
     "dimension": "clarity",
     "code": "vague",
     "name_zh": "信息不足",
-    "definition": "Too little to act on without a default or a question."
+    "definition": "Too little to act on without a default or a question.",
+    "count": 3
    },
    {
     "tag": "clarity:multi_turn",
     "dimension": "clarity",
     "code": "multi_turn",
     "name_zh": "多轮复合修改",
-    "definition": "More than one change request in one message."
+    "definition": "More than one change request in one message.",
+    "count": 1
    },
    {
     "tag": "clarity:first_person",
     "dimension": "clarity",
     "code": "first_person",
     "name_zh": "第一人称视角",
-    "definition": "The brief asks for first-person narration or viewpoint."
+    "definition": "The brief asks for first-person narration or viewpoint.",
+    "count": 1
    }
   ],
   "multi_label_rules": [
-   "1. Primary is the purpose of the finished film, never a trait. A product ad with a rainy mood is Product Feature Ad (not Cinematic Short).",
-   "2. Hard specs or claims beat mood: numbers and 'selling points' make Product Feature Ad over Brand Showcase.",
-   "3. A reversal or hidden identity beats warmth: Drama Twist over Warm Slice; no reversal, quiet arc: Cinematic Short.",
-   "4. Secondary is allowed only when its rule score is at least half of the primary's and at least 2; at most two.",
-   "5. Editing messages are tagged by what is edited. Two changes in one message: first change is primary, the other a secondary leaf, plus trait clarity:multi_turn.",
-   "6. Traits are added for everything that shows in the text. A stated conflict (竖屏 and 横屏) adds constraint:conflict; the leaf does not change.",
-   "7. A low margin (top score under 2, or within 1 of the runner-up) marks the tag needs_review instead of guessing."
+   "1. A Text-to-Video brief is built from Person, Scene, Object and Plot (plus two fallbacks: Mood & Imagery, Information). Tag every dimension that is clearly present, not only the first.",
+   "2. A dimension is present when one of its sub-classes has clear evidence: a word group named in its boundary rules, or a stated spec. 'It could also have a person in it' is not evidence.",
+   "3. Inside one dimension keep ONE sub-class: the one with stronger evidence; on a tie, the one listed first in the tree. Never two sub-classes of the same dimension.",
+   "4. Primary dimension = the first present dimension in this order: Information, Object, Plot, Mood & Imagery, Person, Scene. It decides which Rubric items matter most. Secondary = every other present dimension in the same order, at most three.",
+   "5. Why this order: an information film has no story to judge; if something is being shown or sold, that is what the Rubric checks first; if something happens, its beats come before the look; Person and Scene are usually the carrier of the other dimensions, so they lead only when nothing above them is present.",
+   "6. Editing messages are tagged by what is edited. Two changes in one message: first change is primary, the other a secondary leaf, plus trait clarity:multi_turn.",
+   "7. Traits (sound, constraints, clarity) are independent of the dimensions and are added for everything that shows in the text. A stated conflict (竖屏 and 横屏) adds constraint:conflict.",
+   "8. A tag is marked needs_review when no dimension has clear evidence, when the two best sub-classes of the primary dimension are within 1 point, or when a later dimension scores 3 or more points above the primary one. A person decides these.",
+   "9. Two annotators who follow steps 1 to 4 on the same brief must end with the same primary and the same secondary set; the worked examples in docs/Taxonomy_v2.md show the steps."
+  ],
+  "multi_label_rules_zh": [
+   "1. 一条文生视频需求由 人物、场景、物件、剧情 构成（外加两个兜底维度：氛围/意象、信息）。凡是明确出现的维度都要标，不要只标第一个。",
+   "2. 一个维度“出现”的标准是有明确证据：命中其子类边界规则里写明的词组，或写明了规格。“也可以加个人物”不算证据。",
+   "3. 同一维度只取一个子类：证据更强的那个；相同则取树里排在前面的。同一维度绝不打两个子类。",
+   "4. 主维度 = 按以下顺序第一个出现的维度：信息 → 物件 → 剧情 → 氛围/意象 → 人物 → 场景。主维度决定 Rubric 最看重什么。辅维度 = 其余出现的维度（同样的顺序），最多三个。",
+   "5. 为什么这样排：信息类影片没有故事可评；有东西在被展示或售卖时，Rubric 首先检查它；有事情发生时，先看节拍再看画面；人物和场景通常是其他维度的载体，只有上面都没出现时才作主维度。",
+   "6. 修改类消息按“改了什么”打标。一条消息里有两处修改：第一处是主标签，另一处是辅标签，并加要素“多轮复合修改”。",
+   "7. 要素（声音、约束、清晰度）与维度互相独立，文本里出现什么就加什么。明确的冲突（竖屏又要横屏）加“约束冲突”。",
+   "8. 出现以下情况标记“待复核”：没有任何维度有明确证据；主维度里最好的两个子类相差不到 1 分；后面的维度比主维度高出 3 分以上。由人来决定。",
+   "9. 两个标注人按第 1 到 4 步处理同一条需求，必须得到相同的主标签和相同的辅标签集合；docs/Taxonomy_v2.md 里有逐步的示例。"
   ]
  },
  "samples": [
@@ -421,175 +974,160 @@
    "origin": "real",
    "hidden": false,
    "text": "电影短片《最后的灯》。暴风雨之夜，海边悬崖上的老灯塔，守塔人陈伯（七十岁，白发白胡子，深蓝色旧呢子水手外套）在检查灯室时旧伤发作，倒在螺旋楼梯旁，灯塔的灯熄灭了。远处一艘红色船身的小渔船在巨浪中迷失方向，正驶向暗礁。陈伯的孙女小禾（十二岁，齐耳短发，黄色雨衣）冲进雨中，爬上湿滑的螺旋楼梯，想起爷爷教她的方法，用火柴点亮了备用的老式煤油灯，转动透镜，光束重新扫过海面。渔船看见灯光，及时转向，避开礁石。黎明，风平浪静，祖孙二人裹着毯子坐在灯塔顶的栏杆旁看日出。\n要求：时长约 50 秒，16:9 横屏，电影写实风格；10 到 12 个镜头，景别和运镜要丰富（航拍远景、推镜、跟拍、环绕、俯拍、仰拍、特写都要用到）；既有对白（祖孙之间）也有少量旁白；关键情绪处用叠化或黑场转场。直接一键成片，不需要中途确认。\n",
-   "primary": "cinematic_short",
+   "primary": "plot_twist",
    "secondary": [
-    "warm_slice"
+    "person_multi",
+    "scene_nature"
    ],
    "traits": [
     "audio:dialogue",
     "audio:narration",
     "constraint:aspect",
     "constraint:duration",
-    "constraint:style",
-    "subject:person",
-    "subject:scene"
+    "constraint:style"
    ],
-   "status": "auto",
-   "reason": "cinematic_short: rule score 4, margin 1"
+   "status": "auto"
   },
   {
    "requirement_id": "req_2612052fc22806",
    "origin": "real",
    "hidden": false,
    "text": "Generate a 10-second cinematic video of a person running on a beach at sunset, with a 16:9 aspect ratio.",
-   "primary": "scene_clip",
-   "secondary": [],
+   "primary": "person_close",
+   "secondary": [
+    "scene_nature"
+   ],
    "traits": [
     "constraint:aspect",
     "constraint:duration",
     "constraint:language",
-    "constraint:style",
-    "subject:person",
-    "subject:scene"
+    "constraint:style"
    ],
-   "status": "auto",
-   "reason": "scene_clip: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_26120609e34280",
    "origin": "expert",
    "hidden": false,
    "text": "霸总误把女主当成小偷，结果发现她是失散多年的妹妹",
-   "primary": "drama_twist",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "plot_twist",
+   "secondary": [
+    "person_persona"
    ],
-   "status": "auto",
-   "reason": "drama_twist: rule score 5, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206bddc32c5",
    "origin": "expert",
    "hidden": false,
    "text": "雨夜狐仙借伞",
-   "primary": "cinematic_short",
-   "secondary": [],
+   "primary": "plot_quest",
+   "secondary": [
+    "person_creature",
+    "scene_light"
+   ],
    "traits": [],
-   "status": "auto",
-   "reason": "cinematic_short: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206881e8def",
    "origin": "expert",
    "hidden": false,
    "text": "用45秒讲清楚什么是大模型Agent",
-   "primary": "news_explainer",
+   "primary": "info_explain",
    "secondary": [],
    "traits": [
     "audio:narration",
     "constraint:duration"
    ],
-   "status": "auto",
-   "reason": "news_explainer: rule score 3, margin 3"
+   "status": "auto"
   },
   {
    "requirement_id": "req_26120647e5d62c",
    "origin": "expert",
    "hidden": false,
    "text": "一款便携咖啡杯，主打保温12小时、单手开盖",
-   "primary": "product_feature",
+   "primary": "obj_function",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "product_feature: rule score 6, margin 6"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206a9b66a98",
    "origin": "expert",
    "hidden": false,
    "text": "一款帮你记账的AI助手APP",
-   "primary": "app_promo",
+   "primary": "obj_app",
    "secondary": [],
    "traits": [],
-   "status": "auto",
-   "reason": "app_promo: rule score 7, margin 6"
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206ce8caf16",
    "origin": "expert",
    "hidden": false,
    "text": "外婆的旧收音机",
-   "primary": "warm_slice",
-   "secondary": [],
-   "traits": [
-    "subject:object",
-    "subject:person"
+   "primary": "obj_prop",
+   "secondary": [
+    "plot_warm",
+    "person_persona"
    ],
-   "status": "auto",
-   "reason": "warm_slice: rule score 4.5, margin 4.5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_2612063c82cb81",
    "origin": "expert",
    "hidden": false,
    "text": "一滴墨在水中化作山河",
-   "primary": "creative_imagery",
-   "secondary": [],
-   "traits": [
-    "subject:scene"
+   "primary": "img_surreal",
+   "secondary": [
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "creative_imagery: rule score 3, margin 3"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_2612069fb00b21",
    "origin": "expert",
    "hidden": false,
    "text": "一支口红的高级感广告",
-   "primary": "brand_showcase",
+   "primary": "obj_look",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "brand_showcase: rule score 5, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206ecabd87c",
    "origin": "expert",
    "hidden": false,
    "text": "夏日海边的青春回忆",
-   "primary": "music_video",
-   "secondary": [],
-   "traits": [
-    "subject:scene"
+   "primary": "img_mood",
+   "secondary": [
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "music_video: rule score 2, margin 2"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206543a135a",
    "origin": "expert",
    "hidden": false,
    "text": "电影短片《最后的灯》。暴风雨之夜，海边悬崖上的老灯塔，守塔人陈伯（七十岁，白发白胡子，深蓝色旧呢子水手外套）在检查灯室时旧伤发作，倒在螺旋楼梯旁，灯塔的灯熄灭了。远处一艘红色船身的小渔船在巨浪中迷失方向，正驶向暗礁。陈伯的孙女小禾（十二岁，齐耳短发，黄色雨衣）冲进雨中，爬上湿滑的螺旋楼梯，想起爷爷教她的方法，用火柴点亮了备用的老式煤油灯，转动透镜，光束重新扫过海面。渔船看见灯光，及时转向，避开礁石。黎明，风平浪静，祖孙二人裹着毯子坐在灯塔顶的栏杆旁看日出。\n要求：时长约 50 秒，16:9 横屏，电影写实风格；10 到 12 个镜头，景别和运镜要丰富（航拍远景、推镜、跟拍、环绕、俯拍、仰拍、特写都要用到）；既有对白（祖孙之间）也有少量旁白；关键情绪处用叠化或黑场转场。直接一键成片，不需要中途确认。\n",
-   "primary": "cinematic_short",
+   "primary": "plot_twist",
    "secondary": [
-    "warm_slice"
+    "person_multi",
+    "scene_nature"
    ],
    "traits": [
     "audio:dialogue",
     "audio:narration",
     "constraint:aspect",
     "constraint:duration",
-    "constraint:style",
-    "subject:person",
-    "subject:scene"
+    "constraint:style"
    ],
-   "status": "auto",
-   "reason": "cinematic_short: rule score 4, margin 1"
+   "status": "auto"
   },
   {
    "requirement_id": "req_2612060204f91d",
@@ -601,8 +1139,7 @@
    "traits": [
     "audio:dialogue"
    ],
-   "status": "auto",
-   "reason": "edit_dialogue_narration: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206ba85bdcb",
@@ -611,11 +1148,8 @@
    "text": "把阿明的雨衣从黄色改成红色",
    "primary": "edit_appearance",
    "secondary": [],
-   "traits": [
-    "subject:person"
-   ],
-   "status": "auto",
-   "reason": "edit_appearance: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206019765dc",
@@ -625,8 +1159,7 @@
    "primary": "edit_shot_delete",
    "secondary": [],
    "traits": [],
-   "status": "auto",
-   "reason": "edit_shot_delete: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206b99e960c",
@@ -638,8 +1171,7 @@
    "traits": [
     "constraint:aspect"
    ],
-   "status": "auto",
-   "reason": "edit_global_style: rule score 6, margin 6"
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206c4de5f6a",
@@ -648,11 +1180,8 @@
    "text": "第1个镜头改成：阿明蹲下来系鞋带",
    "primary": "edit_shot_action",
    "secondary": [],
-   "traits": [
-    "subject:person"
-   ],
-   "status": "auto",
-   "reason": "edit_shot_action: rule score 4, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206987fbcae",
@@ -664,8 +1193,7 @@
    "traits": [
     "constraint:style"
    ],
-   "status": "auto",
-   "reason": "edit_global_style: rule score 6, margin 6"
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206c0a8f58d",
@@ -674,11 +1202,8 @@
    "text": "小雨的配音换成 Serena 音色",
    "primary": "edit_voice",
    "secondary": [],
-   "traits": [
-    "subject:person"
-   ],
-   "status": "auto",
-   "reason": "edit_voice: rule score 8, margin 8"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_261206addbc98a",
@@ -691,617 +1216,566 @@
     "audio:dialogue",
     "audio:narration"
    ],
-   "status": "auto",
-   "reason": "edit_dialogue_narration: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_2612061c516991",
    "origin": "real",
    "hidden": false,
    "text": "做一个15秒的暖心短片：雨后窗台，一只橘猫看着窗外彩虹，旁白讲述。",
-   "primary": "warm_slice",
-   "secondary": [],
+   "primary": "plot_warm",
+   "secondary": [
+    "person_creature",
+    "scene_light"
+   ],
    "traits": [
     "audio:narration",
-    "constraint:duration",
-    "subject:animal",
-    "subject:scene"
+    "constraint:duration"
    ],
-   "status": "auto",
-   "reason": "warm_slice: rule score 2, margin 2"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sd_wrong_delivery",
    "origin": "expert",
    "hidden": false,
    "text": "外卖小哥送错了订单，却意外撮合了一对冷战三年的老夫妻",
-   "primary": "drama_twist",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "plot_twist",
+   "secondary": [
+    "person_multi"
    ],
-   "status": "auto",
-   "reason": "drama_twist: rule score 2, margin 2"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sd_interview_twist",
    "origin": "expert",
    "hidden": false,
    "text": "面试官刁难求职者，结果对方是新来的董事长千金",
-   "primary": "drama_twist",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "plot_twist",
+   "secondary": [
+    "person_persona"
    ],
-   "status": "auto",
-   "reason": "drama_twist: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sd_rooftop_confession",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "drama_twist",
-   "secondary": [],
-   "traits": [
-    "subject:scene"
+   "primary": "plot_twist",
+   "secondary": [
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "drama_twist: rule score 3, margin 3"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sd_twin_swap",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "drama_twist",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "plot_twist",
+   "secondary": [
+    "person_multi"
    ],
-   "status": "auto",
-   "reason": "drama_twist: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mv_desert_signal",
    "origin": "expert",
    "hidden": false,
    "text": "沙漠科考站收到一段四十年前的无线电呼叫，站长独自去寻找信号源",
-   "primary": "cinematic_short",
-   "secondary": [],
-   "traits": [
-    "subject:person",
-    "subject:scene"
+   "primary": "plot_quest",
+   "secondary": [
+    "person_persona",
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "cinematic_short: rule score 5, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mv_last_train",
    "origin": "expert",
    "hidden": false,
    "text": "末班地铁上，一位老人和一个逃课少年聊起各自要去的终点站",
-   "primary": "cinematic_short",
-   "secondary": [],
-   "traits": [
-    "audio:dialogue",
-    "subject:person",
-    "subject:scene"
+   "primary": "plot_quest",
+   "secondary": [
+    "person_multi",
+    "scene_indoor"
    ],
-   "status": "auto",
-   "reason": "cinematic_short: rule score 3, margin 3"
+   "traits": [
+    "audio:dialogue"
+   ],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mv_snow_inn",
    "origin": "expert",
    "hidden": false,
    "text": "大雪封山的客栈里，掌柜发现每位客人都带着同一张旧地图",
-   "primary": "cinematic_short",
-   "secondary": [],
-   "traits": [
-    "subject:person",
-    "subject:scene"
+   "primary": "plot_quest",
+   "secondary": [
+    "person_persona",
+    "scene_indoor"
    ],
-   "status": "auto",
-   "reason": "cinematic_short: rule score 6, margin 5.5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mv_robot_garden",
    "origin": "expert",
    "hidden": false,
    "text": "废弃城市里的园丁机器人第一次看见真正开花的种子",
-   "primary": "cinematic_short",
-   "secondary": [],
-   "traits": [
-    "subject:object",
-    "subject:person",
-    "subject:scene"
+   "primary": "plot_time",
+   "secondary": [
+    "person_creature",
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "cinematic_short: rule score 3, margin 3"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_nw_carbon_market",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "news_explainer",
+   "primary": "info_explain",
    "secondary": [],
    "traits": [
     "audio:narration",
     "constraint:duration"
    ],
-   "status": "auto",
-   "reason": "news_explainer: rule score 5, margin 5"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_nw_typhoon_brief",
    "origin": "expert",
    "hidden": false,
    "text": "台风橙色预警快讯：路径、影响范围与出行建议",
-   "primary": "news_explainer",
+   "primary": "info_explain",
    "secondary": [],
    "traits": [],
-   "status": "auto",
-   "reason": "news_explainer: rule score 5, margin 5"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_nw_chip_export",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "news_explainer",
+   "primary": "info_explain",
    "secondary": [],
    "traits": [
     "audio:narration",
     "constraint:duration"
    ],
-   "status": "auto",
-   "reason": "news_explainer: rule score 5, margin 5"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_nw_marathon_recap",
    "origin": "expert",
    "hidden": false,
    "text": "城市马拉松赛事回顾：冠军成绩、参赛人数与赛道亮点",
-   "primary": "news_explainer",
-   "secondary": [],
-   "traits": [
-    "subject:scene"
+   "primary": "info_explain",
+   "secondary": [
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "news_explainer: rule score 4, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_pd_air_purifier",
    "origin": "expert",
    "hidden": false,
    "text": "一台静音空气净化器，主打睡眠模式只有22分贝",
-   "primary": "product_feature",
+   "primary": "obj_function",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "product_feature: rule score 6, margin 6"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_pd_trail_shoe",
    "origin": "expert",
    "hidden": false,
    "text": "一双越野跑鞋，抓地力强、鞋底防滑、重量只有260克",
-   "primary": "product_feature",
+   "primary": "obj_function",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "product_feature: rule score 6, margin 6"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_pd_smart_lock",
    "origin": "expert",
    "hidden": false,
    "text": "一款指纹智能门锁，三秒开锁，支持临时密码给访客",
-   "primary": "product_feature",
+   "primary": "obj_function",
    "secondary": [],
    "traits": [
-    "constraint:duration",
-    "subject:object"
+    "constraint:duration"
    ],
-   "status": "auto",
-   "reason": "product_feature: rule score 6, margin 6"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_pd_tea_gift",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "product_feature",
+   "primary": "obj_function",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "product_feature: rule score 6, margin 6"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ap_language_buddy",
    "origin": "expert",
    "hidden": false,
    "text": "一款AI口语陪练APP，每天十分钟和虚拟外教对话",
-   "primary": "app_promo",
-   "secondary": [],
+   "primary": "obj_app",
+   "secondary": [
+    "person_multi"
+   ],
    "traits": [
     "audio:dialogue",
     "constraint:duration"
    ],
-   "status": "auto",
-   "reason": "app_promo: rule score 4, margin 3"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ap_plant_doctor",
    "origin": "expert",
    "hidden": false,
    "text": "拍照识别植物病害并给出养护方案的APP",
-   "primary": "app_promo",
+   "primary": "obj_app",
    "secondary": [],
    "traits": [],
-   "status": "auto",
-   "reason": "app_promo: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ap_family_calendar",
    "origin": "expert",
    "hidden": false,
    "text": "全家共享日程的日历APP，自动提醒老人吃药和孩子接送",
-   "primary": "app_promo",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "obj_app",
+   "secondary": [
+    "person_persona"
    ],
-   "status": "auto",
-   "reason": "app_promo: rule score 4, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ap_budget_trip",
    "origin": "expert",
    "hidden": false,
    "text": "帮你规划穷游路线、比价机票酒店的旅行APP",
-   "primary": "app_promo",
+   "primary": "obj_app",
    "secondary": [],
    "traits": [],
-   "status": "auto",
-   "reason": "app_promo: rule score 5, margin 5"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ws_old_bicycle",
    "origin": "expert",
    "hidden": false,
    "text": "爷爷修了四十年的旧自行车，终于载着孙女去上了第一天学",
-   "primary": "warm_slice",
-   "secondary": [],
-   "traits": [
-    "subject:object",
-    "subject:person"
+   "primary": "plot_time",
+   "secondary": [
+    "person_persona"
    ],
-   "status": "auto",
-   "reason": "warm_slice: rule score 6.5, margin 6.5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ws_night_shift",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "warm_slice",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "plot_warm",
+   "secondary": [
+    "person_persona"
    ],
-   "status": "auto",
-   "reason": "warm_slice: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ws_lost_cat",
    "origin": "expert",
    "hidden": false,
    "text": "小区里的流浪猫走丢了，整栋楼的邻居一起帮忙找",
-   "primary": "warm_slice",
-   "secondary": [],
-   "traits": [
-    "subject:animal"
+   "primary": "plot_warm",
+   "secondary": [
+    "person_multi",
+    "scene_indoor"
    ],
-   "status": "auto",
-   "reason": "warm_slice: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ws_letters",
    "origin": "expert",
    "hidden": false,
    "text": "母亲把女儿每年写给自己的生日信装订成了一本书",
-   "primary": "warm_slice",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "plot_warm",
+   "secondary": [
+    "person_persona"
    ],
-   "status": "auto",
-   "reason": "warm_slice: rule score 4, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_cr_paper_city",
    "origin": "expert",
    "hidden": false,
    "text": "一张折纸在风中展开，变成一座会呼吸的城市",
-   "primary": "creative_imagery",
-   "secondary": [],
-   "traits": [
-    "subject:object",
-    "subject:scene"
+   "primary": "img_surreal",
+   "secondary": [
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "creative_imagery: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_cr_clock_ocean",
    "origin": "expert",
    "hidden": false,
    "text": "停摆的钟表齿轮沉入海底，长成一片珊瑚",
-   "primary": "creative_imagery",
-   "secondary": [],
-   "traits": [
-    "subject:object",
-    "subject:scene"
+   "primary": "img_surreal",
+   "secondary": [
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "creative_imagery: rule score 6, margin 6"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_cr_light_harvest",
    "origin": "expert",
    "hidden": false,
    "text": "农民在夜里收割发光的麦田，把光装进陶罐",
-   "primary": "creative_imagery",
-   "secondary": [],
-   "traits": [
-    "subject:person"
+   "primary": "img_surreal",
+   "secondary": [
+    "person_persona",
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "creative_imagery: rule score 4, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_cr_shadow_dance",
    "origin": "expert",
    "hidden": false,
    "text": "路灯下的影子挣脱主人，在空无一人的广场独舞",
-   "primary": "creative_imagery",
-   "secondary": [],
-   "traits": [
-    "subject:scene"
+   "primary": "img_surreal",
+   "secondary": [
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "creative_imagery: rule score 3, margin 3"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sc_watch_luxury",
    "origin": "expert",
    "hidden": false,
    "text": "一块机械腕表的高级感展示，强调陀飞轮与蓝钢指针",
-   "primary": "brand_showcase",
+   "primary": "obj_look",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "brand_showcase: rule score 6, margin 6"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sc_perfume_rain",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "brand_showcase",
-   "secondary": [],
-   "traits": [
-    "subject:object"
+   "primary": "obj_look",
+   "secondary": [
+    "scene_light"
    ],
-   "status": "auto",
-   "reason": "brand_showcase: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sc_ceramic_vase",
    "origin": "expert",
    "hidden": true,
    "text": null,
-   "primary": "brand_showcase",
+   "primary": "obj_look",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "brand_showcase: rule score 6, margin 6"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_sc_ev_interior",
    "origin": "expert",
    "hidden": false,
    "text": "一台电动车座舱的科技感展示，环抱座椅与全景天幕",
-   "primary": "brand_showcase",
+   "primary": "obj_look",
    "secondary": [],
-   "traits": [
-    "subject:object"
-   ],
-   "status": "auto",
-   "reason": "brand_showcase: rule score 5, margin 4"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mu_city_lights",
    "origin": "expert",
    "hidden": false,
    "text": "城市霓虹下骑行穿梭的夜晚，节奏感强的电子乐MV",
-   "primary": "music_video",
-   "secondary": [],
-   "traits": [
-    "audio:music",
-    "subject:scene"
+   "primary": "img_mood",
+   "secondary": [
+    "scene_light"
    ],
-   "status": "auto",
-   "reason": "music_video: rule score 6, margin 6"
+   "traits": [
+    "audio:music"
+   ],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mu_grassland",
    "origin": "expert",
    "hidden": false,
    "text": "草原上奔跑的少年与风筝，民谣风MV",
-   "primary": "music_video",
-   "secondary": [],
-   "traits": [
-    "audio:music",
-    "subject:object",
-    "subject:person",
-    "subject:scene"
+   "primary": "img_mood",
+   "secondary": [
+    "person_close",
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "music_video: rule score 6, margin 6"
+   "traits": [
+    "audio:music"
+   ],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mu_rainy_window",
    "origin": "expert",
    "hidden": false,
    "text": "雨天窗边写信的女孩，钢琴抒情MV",
-   "primary": "music_video",
-   "secondary": [],
-   "traits": [
-    "audio:music",
-    "subject:person",
-    "subject:scene"
+   "primary": "img_mood",
+   "secondary": [
+    "person_close",
+    "scene_indoor"
    ],
-   "status": "auto",
-   "reason": "music_video: rule score 6, margin 6"
+   "traits": [
+    "audio:music"
+   ],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_mu_graduation",
    "origin": "expert",
    "hidden": false,
    "text": "毕业季宿舍楼下的告别，青春流行MV",
-   "primary": "music_video",
-   "secondary": [],
-   "traits": [
-    "audio:music",
-    "subject:scene"
+   "primary": "img_mood",
+   "secondary": [
+    "scene_indoor"
    ],
-   "status": "auto",
-   "reason": "music_video: rule score 7, margin 7"
+   "traits": [
+    "audio:music"
+   ],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_vague_1",
    "origin": "edge_case",
    "hidden": false,
    "text": "做个视频",
-   "primary": "underspecified",
+   "primary": "info_gap",
    "secondary": [],
    "traits": [
     "clarity:vague"
    ],
-   "status": "auto",
-   "reason": "underspecified: rule score 99"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_vague_2",
    "origin": "edge_case",
    "hidden": false,
    "text": "帮我拍点东西发朋友圈",
-   "primary": "underspecified",
+   "primary": "info_gap",
    "secondary": [],
    "traits": [
     "clarity:vague"
    ],
-   "status": "auto",
-   "reason": "underspecified: rule score 99"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_vague_3",
    "origin": "edge_case",
    "hidden": false,
    "text": "来一段，越快越好",
-   "primary": "underspecified",
+   "primary": "info_gap",
    "secondary": [],
    "traits": [
     "clarity:vague"
    ],
-   "status": "auto",
-   "reason": "underspecified: rule score 99"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_five_seconds",
    "origin": "edge_case",
    "hidden": false,
    "text": "五秒钟的品牌开屏动画：一只纸鹤飞过晨光",
-   "primary": "brand_showcase",
-   "secondary": [],
-   "traits": [
-    "constraint:duration",
-    "subject:object"
+   "primary": "obj_look",
+   "secondary": [
+    "scene_light"
    ],
-   "status": "auto",
-   "reason": "brand_showcase: rule score 5, margin 5"
+   "traits": [
+    "constraint:duration"
+   ],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_two_minutes",
    "origin": "edge_case",
    "hidden": false,
    "text": "两分钟的城市纪录短片：一座老城从清晨到深夜的一天",
-   "primary": "news_explainer",
-   "secondary": [],
-   "traits": [
-    "constraint:duration",
-    "subject:scene"
+   "primary": "info_explain",
+   "secondary": [
+    "plot_time",
+    "scene_nature"
    ],
-   "status": "auto",
-   "reason": "news_explainer: rule score 2, margin 2"
+   "traits": [
+    "constraint:duration"
+   ],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_conflict_aspect",
    "origin": "edge_case",
    "hidden": false,
    "text": "竖屏短视频介绍一款蓝牙耳机，但请用横屏16:9构图",
-   "primary": "product_feature",
+   "primary": "obj_function",
    "secondary": [],
    "traits": [
     "constraint:aspect",
-    "constraint:conflict",
-    "subject:object"
+    "constraint:conflict"
    ],
-   "status": "auto",
-   "reason": "product_feature: rule score 2, margin 2"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_english_brief",
    "origin": "edge_case",
    "hidden": false,
    "text": "A 20-second promo for a neighbourhood bakery that opens at 5 a.m.",
-   "primary": "brand_showcase",
-   "secondary": [],
+   "primary": "obj_look",
+   "secondary": [
+    "scene_indoor"
+   ],
    "traits": [
     "constraint:duration",
-    "constraint:language",
-    "subject:scene"
+    "constraint:language"
    ],
-   "status": "auto",
-   "reason": "brand_showcase: rule score 3, margin 3"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_eg_first_person_news",
    "origin": "edge_case",
    "hidden": false,
    "text": "以第一人称讲述一次地震应急演练的新闻故事",
-   "primary": "news_explainer",
+   "primary": "info_explain",
    "secondary": [],
    "traits": [
     "audio:narration",
     "clarity:first_person"
    ],
-   "status": "auto",
-   "reason": "news_explainer: rule score 2, margin 2"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_line",
@@ -1313,8 +1787,7 @@
    "traits": [
     "audio:dialogue"
    ],
-   "status": "auto",
-   "reason": "edit_dialogue_narration: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_narration",
@@ -1327,8 +1800,7 @@
     "audio:dialogue",
     "audio:narration"
    ],
-   "status": "auto",
-   "reason": "edit_dialogue_narration: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_action",
@@ -1337,11 +1809,8 @@
    "text": "第4个镜头改成：林夏把雨伞留在门边，冒雨跑出去",
    "primary": "edit_shot_action",
    "secondary": [],
-   "traits": [
-    "subject:person"
-   ],
-   "status": "auto",
-   "reason": "edit_shot_action: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_delete",
@@ -1351,8 +1820,7 @@
    "primary": "edit_shot_delete",
    "secondary": [],
    "traits": [],
-   "status": "auto",
-   "reason": "edit_shot_delete: rule score 4, margin 4"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_aspect",
@@ -1364,8 +1832,7 @@
    "traits": [
     "constraint:aspect"
    ],
-   "status": "auto",
-   "reason": "edit_global_style: rule score 6, margin 6"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_style",
@@ -1377,8 +1844,7 @@
    "traits": [
     "constraint:style"
    ],
-   "status": "auto",
-   "reason": "edit_global_style: rule score 6, margin 6"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_outfit",
@@ -1387,11 +1853,8 @@
    "text": "林夏的风衣改成红色",
    "primary": "edit_appearance",
    "secondary": [],
-   "traits": [
-    "subject:person"
-   ],
-   "status": "auto",
-   "reason": "edit_appearance: rule score 5, margin 5"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_voice",
@@ -1400,11 +1863,8 @@
    "text": null,
    "primary": "edit_voice",
    "secondary": [],
-   "traits": [
-    "subject:person"
-   ],
-   "status": "auto",
-   "reason": "edit_voice: rule score 8, margin 8"
+   "traits": [],
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_two_turns",
@@ -1419,8 +1879,7 @@
     "audio:dialogue",
     "clarity:multi_turn"
    ],
-   "status": "auto",
-   "reason": "edit_shot_action: rule score 4, margin 3"
+   "status": "auto"
   },
   {
    "requirement_id": "req_vrel_ed_duration_only",
@@ -1432,8 +1891,7 @@
    "traits": [
     "constraint:duration"
    ],
-   "status": "auto",
-   "reason": "edit_shot_duration: rule score 6, margin 6"
+   "status": "auto"
   }
  ]
 }
