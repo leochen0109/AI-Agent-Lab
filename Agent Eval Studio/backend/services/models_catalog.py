@@ -80,6 +80,8 @@ def probe(model: str) -> dict:
                 "error": "offline mode: no call made" if config.OFFLINE else "no DashScope key: no call made"}
     body = {"model": model, "max_tokens": 1, "temperature": 0, "enable_thinking": False,
             "messages": [{"role": "user", "content": "ping"}]}
+    if str(model).lower().startswith("kimi-k3"):
+        body.pop("temperature", None)
     t0 = time.time()
     try:
         r = requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions", json=body, timeout=15,
@@ -87,6 +89,10 @@ def probe(model: str) -> dict:
         if r.status_code == 400 and "enable_thinking" in r.text:          # thinking-only: same model, thinking on
             r = requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions",
                               json={**body, "enable_thinking": True}, timeout=15,
+                              headers={"Authorization": f"Bearer {config.dashscope_key()}", "Content-Type": "application/json"})
+        if r.status_code == 400 and "temperature" in r.text.lower() and "temperature" in body:   # not supported: same model, without it
+            body.pop("temperature", None)
+            r = requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions", json=body, timeout=15,
                               headers={"Authorization": f"Bearer {config.dashscope_key()}", "Content-Type": "application/json"})
         ms = round((time.time() - t0) * 1000)
         return {"ok": r.status_code == 200, "status": r.status_code, "latency_ms": ms, "model": model,

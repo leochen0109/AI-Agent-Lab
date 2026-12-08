@@ -3,7 +3,7 @@
    spec v5.0 S5-1 / v5.1 UI51-5, extended 2026-12-07: every step lands on a concrete real record (ids from the read-only
    GET /api/demo/evidence), each step has numbered on-screen cues that ring and scroll to their element
    (data-demo-target="<name>"), and key takeaways. It only navigates and reads: no write, no model call, offline, $0. */
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -311,46 +311,13 @@ function DemoDrawer({ step, setStep, cue, setCue, onClose }: {
   };
   const cur = DEMO_STEPS[step];
   const loc = navOf(cur.nav);
-  // The panel must never sit on the thing it points at: it can be minimised to a pill, docked (the page makes room),
-  // and while floating it hops to the other side when the highlighted element would be under it.
-  const [mode, setModeRaw] = useState<"float" | "dock" | "min">("float");
-  const [side, setSide] = useState<"right" | "left">("right");
-  const box = useRef<HTMLElement | null>(null);
+  // A fixed card at the bottom-right: it never moves with the highlighted element. It can be folded into a small pill
+  // in the same corner (and reopened from there).
+  const [mini, setMiniRaw] = useState(false);
   useEffect(() => {
-    try { const m = localStorage.getItem("ldps-demo-mode"); if (m === "dock" || m === "min" || m === "float") setModeRaw(m); } catch {}
+    try { setMiniRaw(localStorage.getItem("ldps-demo-mini") === "1"); } catch {}
   }, []);
-  const setMode = (m: "float" | "dock" | "min") => { setModeRaw(m); try { localStorage.setItem("ldps-demo-mode", m); } catch {} };
-  useEffect(() => {
-    if (mode !== "dock") return;
-    const w = window.innerWidth;
-    if (w < 1000) return;               // too narrow to give up a column: stay floating
-    if (side !== "right") return;       // the left edge is the sidebar: docking is a right-hand panel only
-    document.body.style.paddingRight = "436px";
-    return () => { document.body.style.paddingRight = ""; };
-  }, [mode, side]);
-  useEffect(() => {
-    if (mode === "dock") return;
-    // Pages render after navigation and the ring scrolls smoothly, so look a few times: first hop to the other side,
-    // then (if it still covers the ring) dock so the page itself makes room, on a narrow screen fold to the pill.
-    let tries = 0, hopped = false, n = 0;
-    const id = window.setInterval(() => {
-      n += 1;
-      const t = document.querySelector<HTMLElement>(`[data-demo-target="${cur.cues[cue]?.target}"]`);
-      const b = box.current;
-      if (t && b) {
-        const a = t.getBoundingClientRect(), d = b.getBoundingClientRect();
-        const over = a.right > d.left && a.left < d.right && a.bottom > d.top && a.top < d.bottom;
-        if (over && tries < 3) {
-          tries += 1;
-          if (!hopped) { hopped = true; setSide((x) => (x === "right" ? "left" : "right")); }
-          else if (window.innerWidth >= 1000) { setSide("right"); setModeRaw("dock"); }
-          else setModeRaw("min");
-        }
-      }
-      if (n >= 8) window.clearInterval(id);
-    }, 450);
-    return () => window.clearInterval(id);
-  }, [mode, step, cue, cur]);
+  const setMini = (m: boolean) => { setMiniRaw(m); try { localStorage.setItem("ldps-demo-mini", m ? "1" : "0"); } catch {} };
   // the step bar follows the sidebar sections, in order; the appendix sits after the last section
   const groups: { key: string; label: string; steps: number[] }[] = [];
   DEMO_STEPS.forEach((s, i) => {
@@ -372,31 +339,23 @@ function DemoDrawer({ step, setStep, cue, setCue, onClose }: {
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose, cue, cur, setCue]);
-  const pos = side === "right" ? "right-4" : "left-4";
-  if (mode === "min") return (
-    <button data-testid="demo-drawer" aria-label={tr("Guided Demo")} onClick={() => setMode("float")}
-      className={`fixed ${pos} bottom-4 z-50 card shadow-xl px-3 h-9 text-[12.5px] flex items-center gap-2`} style={{ background: "var(--panel)" }}>
+  if (mini) return (
+    <button data-testid="demo-drawer" data-mode="min" aria-label={tr("Guided Demo")} onClick={() => setMini(false)}
+      className="fixed right-4 bottom-4 z-50 card shadow-xl px-3 h-9 text-[12.5px] flex items-center gap-2" style={{ background: "var(--panel)" }}>
       <span className="font-semibold">▶ {tr("Guided Demo")}</span>
       <span className="faint num">{step + 1}/{DEMO_STEPS.length}</span>
       <span data-testid="demo-expand" className="faint">▴</span>
     </button>
   );
-  const docked = mode === "dock" && side === "right" && typeof window !== "undefined" && window.innerWidth >= 1000;
   return (
-    <aside ref={box} role="dialog" aria-label={tr("Guided Demo")} data-testid="demo-drawer" data-mode={docked ? "dock" : "float"}
-      className={docked
-        ? `fixed right-0 border-l top-0 bottom-0 z-40 w-[420px] flex flex-col hair`
-        : `fixed ${pos} bottom-4 z-50 w-[380px] max-w-[calc(100vw-2rem)] max-h-[min(70vh,calc(100vh-2rem))] card shadow-xl fade-in flex flex-col`}
+    <aside role="dialog" aria-label={tr("Guided Demo")} data-testid="demo-drawer" data-mode="card"
+      className="fixed right-4 bottom-4 z-50 w-[380px] max-w-[calc(100vw-2rem)] max-h-[min(70vh,calc(100vh-2rem))] card shadow-xl fade-in flex flex-col"
       style={{ background: "var(--panel)" }}>
       <div className="flex items-center gap-2 px-4 h-11 border-b hair shrink-0">
         <span className="text-[13.5px] font-semibold">{tr("Guided Demo")}</span>
         <span className="pill text-[11px]" style={{ color: "var(--good)", background: "var(--good-soft)" }}>{tr("offline · $0")}</span>
         <span className="faint text-[12px] num ml-auto">{tr("Step {i} of {n}", { i: step + 1, n: DEMO_STEPS.length })}</span>
-        <button className="btn btn-sm btn-ghost" onClick={() => setSide(side === "right" ? "left" : "right")} aria-label={tr("Move to the other side")}
-          title={tr("Move to the other side")} data-testid="demo-side">⇄</button>
-        <button className="btn btn-sm btn-ghost" onClick={() => setMode(docked ? "float" : "dock")} aria-label={tr("Dock as a side panel")}
-          title={tr("Dock as a side panel (the page makes room)")} data-testid="demo-dock">{docked ? "▭" : "◧"}</button>
-        <button className="btn btn-sm btn-ghost" onClick={() => setMode("min")} aria-label={tr("Minimise")} title={tr("Minimise")} data-testid="demo-min">–</button>
+        <button className="btn btn-sm" onClick={() => setMini(true)} aria-label={tr("Minimise")} title={tr("Minimise to a small pill")} data-testid="demo-min">– {tr("Minimise")}</button>
         <button className="btn btn-sm btn-ghost" onClick={onClose} aria-label={tr("Close")} data-testid="demo-close">✕</button>
       </div>
       <div className="flex gap-2 px-4 pt-3 shrink-0" data-testid="demo-steps">

@@ -385,31 +385,30 @@ def test_single_guided_demo_button_and_spotlight(server, ui):
     assert ui.locator(".demo-focus").count() == 0
 
 
-def test_guided_demo_never_covers_its_target_and_can_dock_or_minimise(server, ui):
-    """2026-12-08: the floating panel used to sit on the element it highlights. It now hops to the other side when it would
-    cover the ring, docks as a side panel that makes room, and shrinks to a pill."""
-    def overlap():
-        return ui.evaluate("""() => { const t = document.querySelector('.demo-focus'), d = document.querySelector('[data-testid=demo-drawer]');
-            if (!t || !d) return false; const a = t.getBoundingClientRect(), b = d.getBoundingClientRect();
-            return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom; }""")
+def test_guided_demo_is_a_fixed_corner_card_that_can_minimise_to_a_pill(server, ui):
+    """2026-12-08 (simplified): the card is docked bottom-right and never moves between steps; Minimise folds it into a
+    pill in the same corner and a click reopens it. No dock / hop logic, the page is never resized."""
     ui.set_viewport_size({"width": 1400, "height": 900})
     ui.goto(server + "/", wait_until="networkidle")
     ui.get_by_test_id("demo-open-sidebar").click()
+    def box():
+        return ui.evaluate("(() => { const r = document.querySelector('[data-testid=demo-drawer]').getBoundingClientRect(); return [r.right, r.bottom]; })()")
+    ui.wait_for_selector("[data-testid=demo-drawer]")
+    ui.wait_for_timeout(600)
+    first = box()
+    assert abs(first[0] - 1384) <= 6 and abs(first[1] - 884) <= 6          # right-4 / bottom-4
     for step in (1, 10, 14):
         ui.get_by_test_id(f"demo-step-{step}").click()
-        ui.wait_for_selector(".demo-focus")
-        ui.wait_for_timeout(1600)            # smooth scroll + the hop to the other side
-        assert not overlap(), f"step {step}: the panel covers the highlighted element"
-    if ui.get_by_test_id("demo-drawer").get_attribute("data-mode") != "dock":      # a wide ring may already have docked it
-        ui.get_by_test_id("demo-dock").click()
-    assert ui.get_by_test_id("demo-drawer").get_attribute("data-mode") == "dock"
-    ui.wait_for_timeout(300)
-    assert not overlap()
-    assert ui.evaluate("document.body.style.paddingRight") == "436px"
-    ui.get_by_test_id("demo-min").click()
-    assert ui.get_by_test_id("demo-drawer").inner_text().strip().startswith("▶")
+        ui.wait_for_timeout(700)
+        assert box() == first, f"step {step}: the card moved"
     assert ui.evaluate("document.body.style.paddingRight") == ""
-    ui.get_by_test_id("demo-drawer").click()
+    for gone in ("demo-dock", "demo-side"):
+        assert ui.get_by_test_id(gone).count() == 0
+    ui.get_by_test_id("demo-min").click()
+    pill = ui.get_by_test_id("demo-drawer")
+    assert pill.inner_text().strip().startswith("▶") and pill.get_attribute("data-mode") == "min"
+    assert ui.get_by_test_id("demo-title").count() == 0
+    pill.click()
     assert ui.get_by_test_id("demo-title").count() == 1
     ui.get_by_test_id("demo-close").click()
 

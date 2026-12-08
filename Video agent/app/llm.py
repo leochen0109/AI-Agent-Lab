@@ -187,6 +187,29 @@ def _run(client, kwargs: dict) -> tuple[str, list[dict], dict]:
     return msg.content or "", calls, ({"prompt_tokens": u.prompt_tokens, "completion_tokens": u.completion_tokens} if u else {})
 
 
+def omit_temperature(model: str | None) -> bool:
+    """kimi-k3* rejects the `temperature` parameter outright (HTTP 400), so it is never sent for them."""
+    return str(model or "").lower().startswith("kimi-k3")
+
+
+def temperature_unsupported(err: Exception) -> bool:
+    """True when an API error says the temperature parameter is not supported by this model."""
+    t = str(err).lower()
+    return "temperature" in t and ("not supported" in t or "unsupported" in t or "invalid_parameter" in t
+                                   or "does not support" in t) and ("400" in t or "parameter" in t)
+
+
+def _run_t(client, kwargs: dict):
+    """_run, but if the model refuses `temperature`, drop it and retry once on the SAME model."""
+    try:
+        return _run(client, kwargs)
+    except Exception as e:  # noqa: BLE001
+        if "temperature" in kwargs and temperature_unsupported(e):
+            kwargs.pop("temperature", None)
+            return _run(client, kwargs)
+        raise
+
+
 def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool = False,
          temperature: float = 0.7, model: str | None = None, vision: bool = False) -> dict:
     """Returns {"content": str, "tool_calls": [{"id","name","arguments"}]}"""
@@ -205,6 +228,8 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
         omni = is_omni(m)
         kwargs: dict[str, Any] = {"model": m, "messages": _json_reminder(messages) if (omni and json_mode) else messages,
                                   "temperature": temperature}
+        if omit_temperature(m):
+            kwargs.pop("temperature", None)
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
@@ -217,7 +242,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
             if m.startswith(("qwen3", "qwen4")) and not vision:
                 kwargs["extra_body"] = {"enable_thinking": False}
         try:
-            text, calls, usage = _run(client, kwargs)
+            text, calls, usage = _run_t(client, kwargs)
         except Exception as e:  # noqa: BLE001
             last = e
             if _is_model_error(e):
@@ -227,7 +252,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, json_mode: bool 
                 kwargs.pop("extra_body", None)
                 kwargs.pop("response_format", None)
                 try:
-                    text, calls, usage = _run(client, kwargs)
+                    text, calls, usage = _run_t(client, kwargs)
                 except Exception as e2:  # noqa: BLE001
                     last = e2
                     if _is_model_error(e2):

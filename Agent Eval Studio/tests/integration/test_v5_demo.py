@@ -153,5 +153,5 @@ def test_web_build_ships_the_guided_demo():
     web = Path(__file__).resolve().parents[2] / "web"
     assert (web / "index.html").exists()
     js = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in (web / "_next" / "static").rglob("*.js"))
-    for marker in ("demo-drawer", "demo-step-", "demo-dock", "demo-min", "pin-milestone"):
+    for marker in ("demo-drawer", "demo-step-", "demo-min", "pin-milestone"):
         assert marker in js, marker
