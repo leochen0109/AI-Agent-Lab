@@ -4,29 +4,8 @@ import { usePathname } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 import { LangProvider, useLang, useT } from "@/lib/i18n";
-import { GuidedDemoButton, GuidedDemoProvider } from "@/components/GuidedDemo";
-
-// 2026-12-08 IA restructure: grouped by the job people come to do (build and label data, evaluate models and agent
-// versions, diagnose and iterate). Old routes keep working; "also" lists the pages a nav item stays active on.
-const NAV: { group: string; items: [string, string, string, string[]?][] }[] = [
-  { group: "", items: [["/", "Overview", "M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z"]] },
-  { group: "Data & labeling", items: [
-    ["/tasks/", "Requirements & tasks", "M3 4h10M3 8h10M3 12h6", ["/requirements", "/taxonomy"]],
-    ["/labeling/", "Data labeling", "M2.5 4h8v8h-8zM10.5 7l3-2v6l-3-2", ["/reviews"]],
-    ["/rubrics/", "Rubrics", "M3 3.5h10v9H3zM5.5 6.5l1.2 1.2 2.3-2.4M5.5 10h5"],
-    ["/datasets/", "Dataset versions", "M3 4.5c0-1 2.2-1.8 5-1.8s5 .8 5 1.8v7c0 1-2.2 1.8-5 1.8s-5-.8-5-1.8zM3 4.5c0 1 2.2 1.8 5 1.8s5-.8 5-1.8M3 8c0 1 2.2 1.8 5 1.8S13 9 13 8"],
-  ] },
-  { group: "Evaluation & benchmarks", items: [
-    ["/models/", "Model evaluation", "M2.5 12.5h11M4 12.5V7M7 12.5V4M10 12.5V8.5M13 12.5V5.5"],
-    ["/benchmarks/", "Agent version comparison", "M3 13V8M6.5 13V4M10 13V7M13.5 13V2.5", ["/workflow"]],
-    ["/playground/", "Live debugging", "M5 3l8 5-8 5z"],
-  ] },
-  { group: "Diagnose & iterate", items: [
-    ["/executions/", "Executions", "M3 8h3l2-4 2 8 2-4h1"],
-    ["/failures/", "Failure attribution", "M8 2.5l6 10.5H2zM8 6.5v3M8 11v.2"],
-    ["/improvements/", "Improvement loop", "M3 11l3.5-3.5 2.5 2.5L13.5 5M10 5h3.5v3.5"],
-  ] },
-];
+import { GuidedDemoButton, GuidedDemoProvider, useGuidedDemo } from "@/components/GuidedDemo";
+import { NAV } from "@/lib/nav";
 
 function NavIcon({ d }: { d: string }) {
   return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"><path d={d} /></svg>;
@@ -40,6 +19,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const { lang, setLang } = useLang();
   const tr = useT();
   const path = usePathname() || "/";
+  const { activeNav } = useGuidedDemo();
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => { setNavOpen(false); }, [path]);
@@ -82,7 +62,9 @@ function ShellInner({ children }: { children: React.ReactNode }) {
               {g.group && <div className="px-2 mb-1 text-[11px] font-medium uppercase tracking-[.06em] faint">{tr(g.group)}</div>}
               {g.items.map(([href, label, d, also]) => (
                 <Link key={href} href={href} className="flex items-center gap-2.5 px-2 h-8 rounded-md text-[13px] transition-colors"
-                  data-testid={`nav-${href.replace(/\//g, "") || "overview"}`} style={active(href, also) ? { background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 } : { color: "var(--ink-2)" }}>
+                  data-testid={`nav-${href.replace(/\//g, "") || "overview"}`} data-demo-nav={activeNav === href ? "on" : undefined}
+                  style={{ ...(active(href, also) ? { background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 } : { color: "var(--ink-2)" }),
+                    ...(activeNav === href ? { boxShadow: "0 0 0 2px var(--accent)" } : {}) }}>
                   <NavIcon d={d} />
                   <span className="flex-1">{tr(label)}</span>
                   {label === "Data labeling" && pendingReviews > 0 && (

@@ -34,7 +34,7 @@ export default function Labeling() {
           <input className="input w-[150px]" placeholder={tr("Your name")} aria-label={tr("Your name")} value={who} data-testid="labeler-name"
             onChange={(e) => { setWho(e.target.value); try { localStorage.setItem("ldps-labeler", e.target.value); } catch {} }} />
         </div>} />
-      <div className="flex gap-1 mb-3 border-b hair" role="tablist" data-testid="labeling-tabs">
+      <div className="flex gap-1 mb-3 border-b hair" role="tablist" data-testid="labeling-tabs" data-demo-target="labeling-tabs">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setQuery({ tab: k, id: null, queue: null, item: null })}
             className="px-3 h-9 text-[13px] -mb-px border-b-2" data-testid={`labeling-tab-${k}`}
@@ -117,7 +117,7 @@ function LabelWorkspace({ targetType, who, onSaved }: { targetType: string; who:
   }
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div className="flex flex-wrap items-center gap-2 mb-3" data-demo-target="label-toolbar">
         <select className="select w-auto" value={queueId} data-testid="label-queue" onChange={(e) => setQuery({ queue: e.target.value, item: null })}>
           {mine.map((x) => <option key={x.id} value={x.id}>{tr(x.name)} · {x.total}</option>)}
         </select>
@@ -212,7 +212,7 @@ function LabelForm({ item, fields, who, queueId, onSaved, onMove }: { item: any;
     return () => window.removeEventListener("keydown", on);
   });
   return (
-    <Card title={tr("Label")} attrs={{ "data-testid": "label-form" }}>
+    <Card title={tr("Label")} attrs={{ "data-testid": "label-form", "data-demo-target": "label-form" }}>
       <div className="rounded-lg px-3 py-2 mt-2 text-[12.5px]" style={{ background: "var(--accent-soft)" }} data-testid="label-ai">
         <div className="font-medium" style={{ color: "var(--accent)" }}>{tr("AI suggestion")}</div>
         <div className="muted mt-0.5">{tr(item.ai_reason || "")}</div>

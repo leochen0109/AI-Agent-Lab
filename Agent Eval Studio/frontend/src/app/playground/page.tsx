@@ -88,7 +88,7 @@ export default function Playground() {
     <div className="fade-in">
       <PageHead title={tr("Live Evaluation Playground")} sub={tr("Type a requirement and watch the whole pipeline run for real: parse → classify → decompose → rubric → execute → evaluate → report.")} />
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-3">
-        <Card>
+        <Card attrs={{ "data-demo-target": "playground-input" }}>
           <textarea className="textarea text-[14.5px] leading-relaxed" rows={3} value={text} onChange={(e) => { setTouched(true); setText(e.target.value); }} placeholder={tr("Describe the video you want…")} />
           <div className="flex flex-wrap items-center gap-2 mt-2.5" data-testid="playground-mode">
             <select className="select w-auto" aria-label={tr("Domain")} value={domain} onChange={(e) => choose(e.target.value, mode)}>
@@ -134,7 +134,7 @@ export default function Playground() {
           )}
           <ErrorBox error={err} />
         </Card>
-        <Card title={tr("Recent runs")} pad={false}>
+        <Card title={tr("Recent runs")} pad={false} attrs={{ "data-demo-target": "playground-runs" }}>
           <div className="max-h-[210px] overflow-auto scroll-thin py-1">
             {(runs.data || []).map((r) => (
               <button key={r.id} onClick={() => setQuery({ run: r.id })} className="w-full text-left px-4 py-2 hover:bg-[var(--panel-2)] flex items-center gap-2"

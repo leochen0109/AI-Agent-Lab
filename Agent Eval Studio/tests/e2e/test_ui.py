@@ -292,12 +292,13 @@ def test_workflow_import_compare_and_spot_review(server, ui):
 
 
 # ------------------------------------------------------------------ v5.0
-DEMO_ROUTES = ["/", "/tasks/", "/benchmarks/", "/benchmarks/", "/failures/", "/executions/", "/labeling/", "/datasets/",
-               "/improvements/", "/benchmarks/", "/benchmarks/"]
+# 2026-12-08: the demo follows the sidebar from top to bottom, then one appendix step (the coding Domain Pack)
+DEMO_ROUTES = ["/", "/tasks/", "/labeling/", "/labeling/", "/rubrics/", "/datasets/", "/models/", "/benchmarks/", "/benchmarks/",
+               "/benchmarks/", "/playground/", "/executions/", "/failures/", "/improvements/", "/benchmarks/"]
 
 
 def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
-    """Guided Demo (S5-1, real-data walkthrough 2026-12-07): the demo opens from the sidebar, all 11 steps land on their
+    """Guided Demo (S5-1, real-data walkthrough 2026-12-07): the demo opens from the sidebar, all 15 steps land on their
     routes with numbered cues and key takeaways, it works in English and Chinese, and it sends no request that could
     cost money (no POST at all; the evidence ids come from a GET)."""
     posts = []
@@ -313,10 +314,12 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
     assert ui.get_by_test_id("demo-cues").locator("li").count() == 3 and ui.get_by_test_id("demo-takeaways").locator("li").count() == 3
     for i, route in enumerate(DEMO_ROUTES[1:], 2):
         ui.get_by_test_id("demo-next").click()
-        ui.wait_for_url(f"**{route}*")
+        ui.wait_for_function("r => location.pathname === r", arg=route)       # client-side navigation, no load event
         ui.wait_for_selector("h1")
         assert ui.get_by_test_id("demo-title").is_visible() and ui.get_by_test_id(f"demo-step-{i}").is_visible()
         assert ui.get_by_test_id("demo-cue-1").is_visible() and ui.get_by_test_id("demo-stage").is_visible()
+        # the sidebar item of the step is ringed, and it is the item the step's page belongs to
+        assert ui.locator("[data-demo-nav=on]").get_attribute("data-testid") == "nav-" + (route.strip("/") or "overview")
     assert "domain=coding_agent" in ui.url and "Coding Agent" in ui.get_by_test_id("demo-title").inner_text()
     assert ui.get_by_test_id("demo-finish").is_visible()
     ui.get_by_test_id("demo-step-10").click()                   # any step is one click away
@@ -330,10 +333,10 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
     ui.get_by_test_id("demo-step-1").click()
     ui.wait_for_url("**/?milestones=1")
     assert "总览" in ui.get_by_test_id("demo-title").inner_text() and "要点" in ui.get_by_test_id("demo-drawer").inner_text()
-    ui.get_by_test_id("demo-step-11").click()
+    ui.get_by_test_id("demo-step-15").click()
     ui.wait_for_url("**/benchmarks/?domain=coding_agent*")
     assert "编码 Agent" in ui.get_by_test_id("demo-title").inner_text()
-    ui.get_by_test_id("demo-step-9").click()
+    ui.get_by_test_id("demo-step-14").click()
     ui.wait_for_url("**/improvements/*")
     assert "闭环" in ui.get_by_test_id("demo-title").inner_text()
     ui.get_by_test_id("demo-close").click()
@@ -367,7 +370,7 @@ def test_single_guided_demo_button_and_spotlight(server, ui):
     ui.get_by_test_id("demo-step-10").click()
     ui.wait_for_url("**/benchmarks/?scope=history*")
     ui.wait_for_selector("[data-testid=stage-comparison].demo-focus")
-    ui.get_by_test_id("demo-step-9").click()
+    ui.get_by_test_id("demo-step-14").click()
     ui.wait_for_url("**/improvements/*")
     ui.wait_for_selector("[data-testid=auto-cycle-steps].demo-focus")
     assert ui.locator(".demo-focus").count() == 1

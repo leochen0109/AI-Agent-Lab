@@ -45,7 +45,9 @@ function TextModels() {
           </select>
         </div>
       )}
-      {!list.data ? <Loading /> : !id ? <Card><Empty>{tr("No model evaluation yet. Pick two or more models above, check the estimate, then start one.")}</Empty></Card> : <Matrix id={id} />}
+      <div data-demo-target="model-results">
+        {!list.data ? <Loading /> : !id ? <Card><Empty>{tr("No model evaluation yet. Pick two or more models above, check the estimate, then start one.")}</Empty></Card> : <Matrix id={id} />}
+      </div>
     </div>
   );
 }
@@ -76,7 +78,7 @@ function Launch({ onStarted }: { onStarted: (id: string) => void }) {
   }
   return (
     <Card title={tr("Start a model evaluation")} sub={tr("Same agent build, same tasks, same judge; only the agent's text model changes. Nothing is spent before you confirm.")}
-      attrs={{ "data-testid": "model-eval-launch" }}>
+      attrs={{ "data-testid": "model-eval-launch", "data-demo-target": "model-launch" }}>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-2 text-[12.5px]">
         <div>
           <div className="muted mb-1">{tr("Models to compare")}</div>

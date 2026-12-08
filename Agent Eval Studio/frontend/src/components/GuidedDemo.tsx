@@ -7,6 +7,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { navOf } from "@/lib/nav";
 
 /** Ids of real records for the demo (null when the database has none: the step then opens the page's own default). */
 export type DemoEvidence = {
@@ -16,15 +17,19 @@ export type DemoEvidence = {
 };
 export type DemoCue = { text: string; target?: string };
 export type DemoStep = {
-  route: string; stage: string; title: string; points: string[]; cues: DemoCue[];
+  /** the sidebar item this step belongs to (its group and label are shown as the step's location) */
+  nav: string; appendix?: boolean;
+  route: string; title: string; points: string[]; cues: DemoCue[];
   href: (e: DemoEvidence) => string;
   /** the evidence id this step lands on, shown under the title so the presenter can name it */
   evidence?: (e: DemoEvidence) => string | null | undefined;
 };
 
+// 2026-12-08: the walkthrough follows the sidebar from top to bottom (Overview, then Data & labeling, Evaluation &
+// benchmarks, Diagnose & iterate); each step names its sidebar item and the item is ringed while the step is open.
 export const DEMO_STEPS: DemoStep[] = [
   {
-    route: "/", stage: "Overview", title: "Executive Overview: Real Workflow Evidence First",
+    nav: "/", route: "/", title: "Executive Overview: Real Workflow Evidence First",
     href: () => "/?milestones=1",
     points: [
       "We score the agent's workflow (intake, script, anchors, storyboard, prompts, tools, edits, assembly), not the video model's aesthetics.",
@@ -38,82 +43,36 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    route: "/tasks/", stage: "Stages 1-3", title: "Requirement, Task and Rubric for a Real Brief",
+    nav: "/tasks/", route: "/tasks/", title: "From a Real Brief to a Task",
     href: (e) => (e.real_task_id ? `/tasks/?id=${e.real_task_id}` : "/tasks/?origin=real"),
     evidence: (e) => e.real_task_id,
     points: [
       "A real user brief is parsed into slots, decomposed into subtasks and placed in taxonomy tax-v1.",
-      "Each task gets a versioned rubric: hard rules, weights and the workflow stage each criterion belongs to.",
+      "Requirements, tasks and the category tree are three tabs of the same item in the sidebar.",
       "One task, many comparable runs: every execution of it across agent versions is listed on the same page.",
     ],
     cues: [
       { text: "Requirement and provenance: a REAL brief and how it was parsed.", target: "task-requirement" },
       { text: "Subtasks from the decomposition step.", target: "task-subtasks" },
-      { text: "The rubric criteria the judges will score.", target: "task-rubric" },
       { text: "Every run of this task, newest first.", target: "task-executions" },
     ],
   },
   {
-    route: "/benchmarks/", stage: "Stage 7", title: "Before and After: Two Real Releases on One Dataset",
-    href: (e) => (e.compare_ids?.length ? `/benchmarks/?ids=${e.compare_ids.join(",")}` : "/benchmarks/"),
-    evidence: (e) => e.compare_ids?.join(" → "),
+    nav: "/labeling/", route: "/labeling/", title: "Data Labeling: AI Pre-Labels, People Decide",
+    href: () => "/labeling/?tab=task",
     points: [
-      "Same dataset version, rubric, judges and scoring version: the difference is attributable to the agent.",
-      "The stage matrix shows where it improved: pass rate per workflow stage, first-failure counts in brackets.",
-      "Both runs are real Video Agent releases: no simulator data is part of the comparison.",
+      "Queues cover task samples (category, difficulty, keep, ambiguity), gold references and stage outputs.",
+      "Every item arrives with an AI suggestion taken from existing data; a person confirms it or corrects it with a reason.",
+      "Labeler and AI agreement are recorded; labels export as JSON or CSV or flow into a new draft dataset version.",
     ],
     cues: [
-      { text: "Compare the KPI cards: success, quality, hard pass and cost.", target: "run-kpis" },
-      { text: "Read the stage matrix from left (oldest release) to right.", target: "stage-matrix" },
+      { text: "Five kinds of work: task samples, gold references, stage quality, result review, shot spot checks.", target: "labeling-tabs" },
+      { text: "Queue, state (to label, labeled, disputed) and export.", target: "label-toolbar" },
+      { text: "The AI suggestion and the choices; keys 1-9 pick, Enter saves (nothing is saved in the demo).", target: "label-form" },
     ],
   },
   {
-    route: "/benchmarks/", stage: "Stage 7", title: "The Live Release Benchmark: dev, val and hidden",
-    href: (e) => (e.real_run_id ? `/benchmarks/?id=${e.real_run_id}` : "/benchmarks/"),
-    evidence: (e) => e.real_run_id,
-    points: [
-      "A WF-LIVE run: the real agent and a real language model on every task, media mocked per project, cost measured.",
-      "Success is split three ways: dev for improving, val for checking, hidden as the held-out test.",
-      "Hidden rows keep their scores but their titles are masked.",
-    ],
-    cues: [
-      { text: "Headline KPIs of the live run.", target: "run-detail-kpis" },
-      { text: "Success by split: dev, val and hidden.", target: "run-by-split" },
-      { text: "Failure categories of this run.", target: "run-failures" },
-      { text: "Per-task results; hidden titles are masked.", target: "run-results" },
-    ],
-  },
-  {
-    route: "/failures/", stage: "Stage 8", title: "Failure Attribution on Real Runs",
-    href: () => "/failures/",
-    points: [
-      "Only real agent runs are analysed (Real only).",
-      "Each failed run counts once, at its first failing stage: Intake, Script, Anchors, Storyboard, Prompts, Tool Calls, Edit Consistency, Assembly.",
-      "Root causes are clusters of first failing stage and rule code, each with example executions.",
-    ],
-    cues: [
-      { text: "Root causes: first failing stage × rule, with example runs.", target: "failure-clusters" },
-      { text: "The failure taxonomy; click a bar to list its cases.", target: "failure-reasons" },
-    ],
-  },
-  {
-    route: "/executions/", stage: "Stages 4-5", title: "One Failed Real Run, Stage by Stage",
-    href: (e) => (e.failed_execution_id ? `/executions/?id=${e.failed_execution_id}&tab=eval` : "/executions/"),
-    evidence: (e) => e.failed_execution_id && (e.failure_stage ? `${e.failed_execution_id} · ${e.failure_stage}` : e.failed_execution_id),
-    points: [
-      "The trace keeps every event, tool call and parameter of the run; raw records are append-only.",
-      "Stage verdicts come from independent rules and the text judge; the agent's own self-check is never authoritative.",
-      "The verdict blames the earliest failing stage, so the fix goes where the problem starts.",
-    ],
-    cues: [
-      { text: "Stage summary: the first failing stage is marked.", target: "exec-stages" },
-      { text: "Evaluation tab: criteria, evidence and pinned judge versions.", target: "exec-detail" },
-      { text: "Timeline of events and tool calls.", target: "exec-timeline" },
-      { text: "Workflow panel: storyboard, prompts and tool contracts.", target: "exec-workflow" },
-    ],
-  },
-  {
-    route: "/labeling/", stage: "Stage 5", title: "Human Spot Review Overrides the AI",
+    nav: "/labeling/", route: "/labeling/", title: "Human Review Overrides the AI",
     href: (e) => (e.review_execution_id ? `/labeling/?tab=review&id=${e.review_execution_id}` : "/labeling/?tab=review"),
     evidence: (e) => e.review_execution_id,
     points: [
@@ -128,7 +87,21 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    route: "/datasets/", stage: "Stage 6", title: "Hidden-Split Governance",
+    nav: "/rubrics/", route: "/rubrics/", title: "Rubrics: What Each Stage Is Scored On",
+    href: (e) => (e.real_task_id ? `/rubrics/?task=${e.real_task_id}` : "/rubrics/"),
+    evidence: (e) => e.real_task_id,
+    points: [
+      "Each task has a versioned rubric: hard rules, weights and the workflow stage each criterion belongs to.",
+      "Saving never changes a rubric that results already reference; it creates a new version that must be approved.",
+      "A workflow rubric cannot score rendered media: visual checks stay advisory.",
+    ],
+    cues: [
+      { text: "The task and its rubric versions.", target: "rubric-versions" },
+      { text: "Criteria grouped by workflow stage, with weights and hard rules.", target: "rubric-card" },
+    ],
+  },
+  {
+    nav: "/datasets/", route: "/datasets/", title: "Dataset Versions and Hidden-Split Governance",
     href: (e) => (e.dataset_version_id ? `/datasets/?v=${e.dataset_version_id}` : "/datasets/"),
     evidence: (e) => e.dataset_version_id,
     points: [
@@ -144,7 +117,103 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    route: "/improvements/", stage: "Improvement loop", title: "Closed-Loop Improvement on the Real Agent",
+    nav: "/models/", route: "/models/", title: "Model Evaluation: Same Agent, Different Text Models",
+    href: () => "/models/",
+    points: [
+      "Same agent build, same tasks, same judge: only the agent's text model changes, so differences belong to the model.",
+      "The judge is never one of the models under test, and every start shows a cost estimate first.",
+      "Results compare success, quality, stage pass rates, latency P50/P95, tokens and cost, then task by task side by side.",
+    ],
+    cues: [
+      { text: "Pick models, a task set (Core-5 for a quick screen) and the judge.", target: "model-launch" },
+      { text: "The comparison matrix and the task-by-task view.", target: "model-results" },
+    ],
+  },
+  {
+    nav: "/benchmarks/", route: "/benchmarks/", title: "Before and After: Two Real Releases on One Dataset",
+    href: (e) => (e.compare_ids?.length ? `/benchmarks/?ids=${e.compare_ids.join(",")}` : "/benchmarks/"),
+    evidence: (e) => e.compare_ids?.join(" → "),
+    points: [
+      "Same dataset version, rubric, judges and scoring version: the difference is attributable to the agent.",
+      "The stage matrix shows where it improved: pass rate per workflow stage, first-failure counts in brackets.",
+      "Both runs are real Video Agent releases: no simulator data is part of the comparison.",
+    ],
+    cues: [
+      { text: "Compare the KPI cards: success, quality, hard pass and cost.", target: "run-kpis" },
+      { text: "Read the stage matrix from left (oldest release) to right.", target: "stage-matrix" },
+    ],
+  },
+  {
+    nav: "/benchmarks/", route: "/benchmarks/", title: "The Live Release Benchmark: dev, val and hidden",
+    href: (e) => (e.real_run_id ? `/benchmarks/?id=${e.real_run_id}` : "/benchmarks/"),
+    evidence: (e) => e.real_run_id,
+    points: [
+      "A WF-LIVE run: the real agent and a real language model on every task, media mocked per project, cost measured.",
+      "Success is split three ways: dev for improving, val for checking, hidden as the held-out test.",
+      "Hidden rows keep their scores but their titles are masked.",
+    ],
+    cues: [
+      { text: "Headline KPIs of the live run.", target: "run-detail-kpis" },
+      { text: "Success by split: dev, val and hidden.", target: "run-by-split" },
+      { text: "Failure categories of this run.", target: "run-failures" },
+      { text: "Per-task results; hidden titles are masked.", target: "run-results" },
+    ],
+  },
+  {
+    nav: "/benchmarks/", route: "/benchmarks/", title: "Real Workflow Releases and Live-Run Safety",
+    href: () => "/benchmarks/?scope=history",
+    points: [
+      "Agent releases compared stage by stage from the agent's own reports, re-checked with this platform's rules.",
+      "WF-LIVE runs always use project-level mock media; a run stops if the project does not report mock.",
+      "Live runs and the text judge are paid calls: they need explicit confirmation and a cost preview.",
+    ],
+    cues: [{ text: "Stage comparison across real releases.", target: "stage-comparison" }],
+  },
+  {
+    nav: "/playground/", route: "/playground/", title: "Live Debugging: One Requirement Through the Whole Pipeline",
+    href: () => "/playground/",
+    points: [
+      "Type one requirement and watch every step: parse, classify, decompose, rubric, execute, evaluate, report.",
+      "By default it runs offline against the workflow simulator, so trying an idea costs nothing.",
+      "Each run is kept and can be opened again from the recent runs list.",
+    ],
+    cues: [
+      { text: "The requirement and the agent mode (not run in the demo).", target: "playground-input" },
+      { text: "The eight-step pipeline and what each step checks.", target: "pipeline" },
+      { text: "Recent runs.", target: "playground-runs" },
+    ],
+  },
+  {
+    nav: "/executions/", route: "/executions/", title: "One Failed Real Run, Stage by Stage",
+    href: (e) => (e.failed_execution_id ? `/executions/?id=${e.failed_execution_id}&tab=eval` : "/executions/"),
+    evidence: (e) => e.failed_execution_id && (e.failure_stage ? `${e.failed_execution_id} · ${e.failure_stage}` : e.failed_execution_id),
+    points: [
+      "The trace keeps every event, tool call and parameter of the run; raw records are append-only.",
+      "Stage verdicts come from independent rules and the text judge; the agent's own self-check is never authoritative.",
+      "The verdict blames the earliest failing stage, so the fix goes where the problem starts.",
+    ],
+    cues: [
+      { text: "Stage summary: the first failing stage is marked.", target: "exec-stages" },
+      { text: "Evaluation tab: criteria, evidence and pinned judge versions.", target: "exec-detail" },
+      { text: "Timeline of events and tool calls.", target: "exec-timeline" },
+      { text: "Workflow panel: storyboard, prompts and tool contracts.", target: "exec-workflow" },
+    ],
+  },
+  {
+    nav: "/failures/", route: "/failures/", title: "Failure Attribution on Real Runs",
+    href: () => "/failures/",
+    points: [
+      "Only real agent runs are analysed (Real only).",
+      "Each failed run counts once, at its first failing stage: Intake, Script, Anchors, Storyboard, Prompts, Tool Calls, Edit Consistency, Assembly.",
+      "Root causes are clusters of first failing stage and rule code, each with example executions.",
+    ],
+    cues: [
+      { text: "Root causes: first failing stage × rule, with example runs.", target: "failure-clusters" },
+      { text: "The failure taxonomy; click a bar to list its cases.", target: "failure-reasons" },
+    ],
+  },
+  {
+    nav: "/improvements/", route: "/improvements/", title: "Closed-Loop Improvement on the Real Agent",
     href: (e) => (e.cycle_id ? `/improvements/?cycle=${e.cycle_id}` : "/improvements/"),
     evidence: (e) => e.cycle_id,
     points: [
@@ -159,17 +228,7 @@ export const DEMO_STEPS: DemoStep[] = [
     ],
   },
   {
-    route: "/benchmarks/", stage: "Stages 4-7", title: "Real Workflow Releases and Live-Run Safety",
-    href: () => "/benchmarks/?scope=history",
-    points: [
-      "Agent releases compared stage by stage from the agent's own reports, re-checked with this platform's rules.",
-      "WF-LIVE runs always use project-level mock media; a run stops if the project does not report mock.",
-      "Live runs and the text judge are paid calls: they need explicit confirmation and a cost preview.",
-    ],
-    cues: [{ text: "Stage comparison across real releases.", target: "stage-comparison" }],
-  },
-  {
-    route: "/benchmarks/", stage: "Domain Packs", title: "Beyond Video: the Coding Agent Domain Pack",
+    nav: "/benchmarks/", appendix: true, route: "/benchmarks/", title: "Beyond Video: the Coding Agent Domain Pack",
     href: (e) => (e.coding_run_ids?.length ? `/benchmarks/?domain=coding_agent&ids=${e.coding_run_ids.join(",")}` : "/benchmarks/?domain=coding_agent"),
     points: [
       "The same eight-stage pipeline evaluates a coding agent through its own Domain Pack.",
@@ -180,7 +239,7 @@ export const DEMO_STEPS: DemoStep[] = [
   },
 ];
 
-const Ctx = createContext<{ open: () => void }>({ open: () => {} });
+const Ctx = createContext<{ open: () => void; activeNav: string | null }>({ open: () => {}, activeNav: null });
 export const useGuidedDemo = () => useContext(Ctx);
 
 export function GuidedDemoProvider({ children }: { children: React.ReactNode }) {
@@ -194,7 +253,7 @@ export function GuidedDemoProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => { try { localStorage.setItem("ldps-demo-step", String(step)); } catch {} }, [step]);
   const target = DEMO_STEPS[step]?.cues[cue]?.target;
   return (
-    <Ctx.Provider value={{ open: () => setShow(true) }}>
+    <Ctx.Provider value={{ open: () => setShow(true), activeNav: show ? DEMO_STEPS[step]?.nav ?? null : null }}>
       {children}
       {show && <DemoDrawer step={step} setStep={setStep} cue={cue} setCue={setCue} onClose={() => setShow(false)} />}
       {show && target && <Spotlight target={target} nonce={`${step}:${cue}`} />}
@@ -251,6 +310,15 @@ function DemoDrawer({ step, setStep, cue, setCue, onClose }: {
     tick(0);
   };
   const cur = DEMO_STEPS[step];
+  const loc = navOf(cur.nav);
+  // the step bar follows the sidebar sections, in order; the appendix sits after the last section
+  const groups: { key: string; label: string; steps: number[] }[] = [];
+  DEMO_STEPS.forEach((s, i) => {
+    const key = s.appendix ? "appendix" : navOf(s.nav).group || "overview";
+    const label = s.appendix ? "Appendix" : navOf(s.nav).group || "Overview";
+    if (groups.length && groups[groups.length - 1].key === key) groups[groups.length - 1].steps.push(i);
+    else groups.push({ key, label, steps: [i] });
+  });
   const here = path === cur.route || (cur.route !== "/" && path.startsWith(cur.route.replace(/\/$/, "")));
   const evidence = cur.evidence?.(evd);
   useEffect(() => {
@@ -274,21 +342,29 @@ function DemoDrawer({ step, setStep, cue, setCue, onClose }: {
         <span className="faint text-[12px] num ml-auto">{tr("Step {i} of {n}", { i: step + 1, n: DEMO_STEPS.length })}</span>
         <button className="btn btn-sm btn-ghost" onClick={onClose} aria-label={tr("Close")} data-testid="demo-close">✕</button>
       </div>
-      <ol className="flex gap-1 px-4 pt-3 shrink-0" data-testid="demo-steps">
-        {DEMO_STEPS.map((s, i) => (
-          <li key={i} className="flex-1">
-            <button data-testid={`demo-step-${i + 1}`} title={tr(s.title)} aria-label={`${i + 1}. ${tr(s.title)}`} aria-current={i === step ? "step" : undefined} onClick={() => go(i)}
-              className="w-full h-7 rounded-md text-[12px] num"
-              style={i === step ? { background: "var(--accent)", color: "white", fontWeight: 600 }
-                : { background: i < step ? "var(--accent-soft)" : "var(--panel-2)", color: i < step ? "var(--accent)" : "var(--ink-2)" }}>
-              {i + 1}
-            </button>
-          </li>
+      <div className="flex gap-2 px-4 pt-3 shrink-0" data-testid="demo-steps">
+        {groups.map((g) => (
+          <div key={g.key} className="min-w-0" style={{ flex: g.steps.length }}>
+            <div className="text-[10px] faint truncate mb-0.5" title={tr(g.label)}>{tr(g.label)}</div>
+            <ol className="flex gap-1">
+              {g.steps.map((i) => (
+                <li key={i} className="flex-1">
+                  <button data-testid={`demo-step-${i + 1}`} title={tr(DEMO_STEPS[i].title)} aria-label={`${i + 1}. ${tr(DEMO_STEPS[i].title)}`}
+                    aria-current={i === step ? "step" : undefined} onClick={() => go(i)} className="w-full h-7 rounded-md text-[12px] num"
+                    style={i === step ? { background: "var(--accent)", color: "white", fontWeight: 600 }
+                      : { background: i < step ? "var(--accent-soft)" : "var(--panel-2)", color: i < step ? "var(--accent)" : "var(--ink-2)" }}>
+                    {i + 1}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
         ))}
-      </ol>
+      </div>
       <div className="px-4 py-3 overflow-auto scroll-thin min-h-0">
         <div className="flex items-center gap-2">
-          <span className="tag text-[11px]" data-testid="demo-stage">{tr(cur.stage)}</span>
+          <span className="tag text-[11px] whitespace-nowrap" data-testid="demo-stage" title={tr("Where this is in the sidebar")}>
+            {cur.appendix ? `${tr("Appendix")} · ` : ""}{loc.group ? `${tr(loc.group)} › ` : ""}{tr(loc.label)}</span>
           {evidence && <span className="mono text-[11px] faint truncate" data-testid="demo-evidence" title={tr("The real record this step opens")}>{evidence}</span>}
         </div>
         <div className="text-[14px] font-semibold leading-snug mt-1.5" data-testid="demo-title">{tr(cur.title)}</div>

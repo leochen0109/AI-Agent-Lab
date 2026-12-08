@@ -69,7 +69,7 @@ export default function Rubrics() {
   return (
     <div className="fade-in">
       <PageHead title={tr("Rubric Editor")} sub={tr("Acceptance criteria per task. Edits never mutate a rubric that results reference: saving creates a new version.")} />
-      <div className="flex flex-wrap gap-2 mb-3 items-center">
+      <div className="flex flex-wrap gap-2 mb-3 items-center" data-demo-target="rubric-versions">
         <select className="select w-auto max-w-[240px]" data-testid="rubric-domain" value={domain} onChange={(e) => setQuery({ domain: e.target.value, task: null, version: null })}>
           {(doms.data || []).map((d) => <option key={d.id} value={d.id}>{tr(d.name)}</option>)}
         </select>
@@ -87,7 +87,7 @@ export default function Rubrics() {
       </div>
       <ErrorBox error={error || err} />
       {!taskId ? <Empty>{tr("Pick a task.")}</Empty> : !rb ? <Loading /> : (
-        <Card title={<span className="flex items-center gap-2">Rubric v{rb.version} <Status s={rb.status} /></span>}
+        <Card attrs={{ "data-demo-target": "rubric-card" }} title={<span className="flex items-center gap-2">Rubric v{rb.version} <Status s={rb.status} /></span>}
           sub={tr("{g} · approved by {a} · {t}", { g: rb.generator, a: rb.approved_by || "–", t: when(rb.created_at) }) + (rb.note ? ` · “${rb.note}”` : "")}
           right={<div className="flex gap-2">
             <button className="btn btn-sm" onClick={regenerate}>{tr("Regenerate from template")}</button>
