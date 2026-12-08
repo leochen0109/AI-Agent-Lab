@@ -102,7 +102,9 @@ class Media:
             qa.check_budget(self.pid, est, self.s)
             self._tl.cost = est
             return self.ds.tts(text, out, voice=voice, instructions=instructions, language=language)
-        return media.silent_wav(out, max(1.2, len(text) * 0.23))
+        # mock voice: as long as the line takes to say (validate.speech_s). The old len(text) * 0.23 s counted every
+        # letter of an English line as a syllable (a 4 s line came out 13 s) and every punctuation mark as speech
+        return media.silent_wav(out, max(1.2, validate.speech_s(text)))
 
     def post_lipsync(self, video_path: Path, audio_path: Path, out: Path) -> Path:
         if not self.ds:
@@ -486,6 +488,7 @@ def _set_checks(p: dict, stage: str, issues) -> None:
 
 def apply_script(pid: str, data: dict) -> dict:
     issues = data.pop("_issues", None)
+    data.pop("_fitted", None)
     with store.edit(pid) as p:
         if p.get("script") and p["script"].get("scenes") != data.get("scenes"):
             consistency.mark_script_changed(p)
@@ -932,7 +935,7 @@ def _voice_floor(s: dict) -> int:
     """Shortest duration a shot can have once its voice is recorded: the recorded length(s) plus the same margin
     synth_voices adds, never below the text-based floor of the storyboard fit."""
     a, n = float(s.get("audio_len") or 0), float(s.get("narr_audio_len") or 0)
-    rec = math.ceil(a + n + (0.2 if a and n else 0) + 0.6) if (a or n) else 0
+    rec = math.ceil(a + n + (0.2 if a and n else 0) + validate.VOICE_MARGIN_S) if (a or n) else 0
     return max(validate._floor_s(s), rec)
 
 
@@ -1013,7 +1016,7 @@ def synth_voices(pid: str, ids: list[str] | None = None, force: bool = False, pr
                     s[field + "_len"] = round(dur, 2)
                     s[field + "_text"] = text
                     other = s.get("narr_audio_len", 0) if kind == "dialogue" else s.get("audio_len", 0)
-                    need = math.ceil(dur + (other + 0.2 if other else 0) + 0.6)
+                    need = math.ceil(dur + (other + 0.2 if other else 0) + validate.VOICE_MARGIN_S)
                     if need > s["duration"]:
                         s["duration"] = min(15, need)
                     _status(s, "audio", "done")

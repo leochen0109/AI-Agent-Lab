@@ -335,3 +335,52 @@ def test_crowded_review_note_asks_to_drop_the_minor_change_before_splitting(monk
     notes = crew.review_storyboard(project(15), [{**shot(4), "id": "S01"}])
     msg = [n["message"] for n in notes if n["code"] == "review_crowded"][0]
     assert "先删去次要的变化" in msg and "首帧就已存在" in msg and "请拆分" not in msg
+
+
+
+# ---------------------------------------------------------------- Core-14 round 1 (dev split): bare script, voice time
+def test_a_bare_list_of_scenes_gets_a_title_and_never_stops_the_pipeline():
+    """The model answered the script stage with the bare scene list (no title); the repair did the same, script_schema
+    kept failing and the run stopped to ask about a title, with no shots. The title is filled from the brief."""
+    scenes = [{"id": "sc1", "location": "客厅", "lines": [{"type": "action", "text": "她翻开一本手工书。"}]}]
+
+    class Bare(Board):
+        def chat(self, messages, tools=None, json_mode=False, model=None):
+            self.calls += 1
+            return {"content": json.dumps(scenes, ensure_ascii=False), "tool_calls": []}
+    backend = Bare(None)
+    llm.set_backend(backend)
+    p = {**project(30), "script": {}}                                            # a new film: no current title
+    data = crew.write_script(p, "给妈妈的信：女儿每年写一封信，母亲把它们订成了书")
+    assert data["title"] == "给妈妈的信" and backend.calls == 1                # no repair call spent on metadata
+    assert "script_schema" not in {i["code"] for i in data["_issues"]}
+    en = crew._fill_script_meta({"scenes": scenes}, "A 20-second promo for a neighbourhood bakery that opens at 5")
+    assert en["title"] == "A 20-second promo for a neighbourhood"
+    kept = crew._fill_script_meta({"scenes": scenes}, "改一下第二场", {"title": "备注里的三年"})
+    assert kept["title"] == "备注里的三年"                                     # an edit keeps the current title
+
+
+def test_english_lines_are_timed_by_words_not_letters():
+    line = "Before dawn, the ovens wake and the street still sleeps."
+    assert validate.speech_s(line) < 6 < len(line) * 0.23                        # the old mock voice made it 12.7 s
+    assert validate.speech_s("她每年生日都给我写一封信。") == pytest.approx(12 / 4 + 0.15)
+
+
+@pytest.mark.parametrize("target,lines", [
+    (20, ["面包房五点开门，第一炉面包刚出炉。", "老街还在睡，烤箱已经醒了。", "黄油和麦香飘出门外。", "", "推门进来，带走今天的第一份温暖。"]),
+    (20, ["Before dawn, the ovens wake.", "The street still sleeps, the dough is rising.", "", "Doors open at five. Come in."]),
+])
+def test_a_planned_board_stays_within_budget_after_the_mock_voices(monkeypatch, target, lines):
+    """Planning and the voice track use one speech figure, so recording the lines adds no overflow."""
+    board = [shot(3, narration=t) if t else shot(4) for t in lines]
+    sh = copy.deepcopy(board)
+    validate.fit_durations(sh), validate.fit_total(sh, target), validate.fit_total_duration(sh, target)
+    monkeypatch.setattr(llm, "is_fixed_story", lambda: False)
+    pid = store.new_project(brief="面包房短广告")["id"]
+    with store.edit(pid) as px:
+        px["anchors"] = copy.deepcopy(ANCHORS)
+        px["settings"]["target_duration"] = target
+        px["shots"] = [{**s, "id": f"S{i:02d}", "status": {}} for i, s in enumerate(sh, 1)]
+    planned = total(pid)
+    pipeline.synth_voices(pid)                                                     # the real mock voice, no fake
+    assert total(pid) == planned and within(store.get(pid)["shots"], target)

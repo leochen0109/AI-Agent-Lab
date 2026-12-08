@@ -38,6 +38,21 @@ def spoken_units(text: str) -> float:
     return cjk + words * 1.5 + digits
 
 
+# Spoken time of a line as the voice track will have it (2026-12-08, Core-14 round 1): syllables at CHARS_PER_S plus
+# a short pause at each sentence or clause mark, and the margin synth_voices adds after the recording. The storyboard
+# budgets shots with the same figure the voices will need, so recording a line no longer pushes the film over target.
+PAUSE_S = 0.15
+VOICE_MARGIN_S = 0.6
+_PAUSES = re.compile(r"[，。！？；：、,.!?;:…]")
+
+
+def speech_s(text: str) -> float:
+    """Seconds a line takes to say: syllables plus clause pauses (no margin)."""
+    t = text or ""
+    units = spoken_units(t)
+    return units / CHARS_PER_S + PAUSE_S * len(_PAUSES.findall(t)) if units else 0.0
+
+
 def norm(text: str) -> str:
     return re.sub(r"[\W_]+", "", text or "").lower()
 
@@ -395,22 +410,23 @@ def fit_durations(shots: list[dict]) -> list[str]:
             new = int(max(MIN_SHOT_S, min(MAX_SHOT_S, round(dur))))
             notes.append(f"{s.get('id') or f'S{n:02d}'} 时长 {dur:g}s → {new}s（允许 {MIN_SHOT_S}-{MAX_SHOT_S}s）")
             s["duration"] = dur = new
-        need = (spoken_units(s.get("dialogue") or "") + spoken_units(s.get("narration") or "")) / CHARS_PER_S
-        if need and need + 0.5 > dur + 0.05 and need + 0.5 <= MAX_SHOT_S:
-            new = int(-(-(need + 0.5) // 1))
+        need = _spoken_need(s)
+        if need and need + VOICE_MARGIN_S > dur + 0.05 and need + VOICE_MARGIN_S <= MAX_SHOT_S:
+            new = int(-(-(need + VOICE_MARGIN_S) // 1))
             notes.append(f"{s.get('id') or f'S{n:02d}'} 时长 {dur:.0f}s → {new}s（台词约需 {need:.1f}s）")
             s["duration"] = new
     return notes
 
 
 def _spoken_need(s: dict) -> float:
-    return (spoken_units(s.get("dialogue") or "") + spoken_units(s.get("narration") or "")) / CHARS_PER_S
+    d, n = speech_s(s.get("dialogue") or ""), speech_s(s.get("narration") or "")
+    return d + n + (0.2 if d and n else 0.0)          # synth_voices leaves 0.2 s between a line and the narration
 
 
 def _floor_s(s: dict) -> int:
-    """Shortest safe duration for a shot: MIN_SHOT_S, or what its line needs plus half a second."""
+    """Shortest safe duration for a shot: MIN_SHOT_S, or what its voice track will need (speech_s + VOICE_MARGIN_S)."""
     need = _spoken_need(s)
-    return max(MIN_SHOT_S, int(-(-(need + 0.5) // 1)) if need else MIN_SHOT_S)
+    return max(MIN_SHOT_S, int(-(-(need + VOICE_MARGIN_S) // 1)) if need else MIN_SHOT_S)
 
 
 def fit_total_duration(shots: list[dict], target_s: float | None) -> list[str]:
@@ -588,8 +604,7 @@ def fit_total(shots: list[dict], target_s: float | None, max_ratio: float = 0.4)
         return []
     lows = []
     for s, d in zip(shots, durs):
-        need = (spoken_units(s.get("dialogue") or "") + spoken_units(s.get("narration") or "")) / CHARS_PER_S
-        low = max(MIN_SHOT_S, int(-(-(need + 0.5) // 1)) if need else MIN_SHOT_S)
+        low = _floor_s(s)
         lows.append(low)
         s["duration"] = int(max(low, min(MAX_SHOT_S, round(d * factor))))
     # rounding short shots can undo the scaling: move one second at a time where there is room

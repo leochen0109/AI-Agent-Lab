@@ -168,10 +168,14 @@ def write_script(project: dict, brief: str, instruction: str = "") -> dict:
         parts.append(f"补充要求：{instruction}")
     target = _target(project, instruction)
 
-    def check(d):
-        return validate.check_script(_clean_script(d), target)
+    source = brief or project.get("brief", "") or (project.get("script") or {}).get("title", "")
+    keep = project.get("script") or {}
 
-    return _clean_script(_checked("script", project, SCREENWRITER_SYS, "\n\n".join(p for p in parts if p), 0.85, check))
+    def check(d):
+        return validate.check_script(_fill_script_meta(_clean_script(d), source, keep), target)
+
+    return _fill_script_meta(_clean_script(_checked("script", project, SCREENWRITER_SYS, "\n\n".join(p for p in parts if p),
+                                                    0.85, check)), source, keep)
 
 
 def _clean_script(data: dict) -> dict:
@@ -180,6 +184,29 @@ def _clean_script(data: dict) -> dict:
         sc.setdefault("id", f"sc{i}")
         sc["lines"] = [l for l in (sc.get("lines") or []) if l.get("text")]
     data["scenes"] = scenes
+    return data
+
+
+def _fill_script_meta(data: dict, brief: str, keep: dict | None = None) -> dict:
+    """Core-14 round 1: the model often answers with the bare list of scenes, which arrives as {"scenes": [...]} with
+    no title. A missing title failed script_schema, the repair answered with a bare list again, and the pipeline then
+    stopped to ask the user about a missing title (no shots at all in a one-turn evaluation). The title is metadata:
+    keep the current script's title on an edit, otherwise take a short one from the brief. Logged in _fitted."""
+    if not data.get("scenes") or str(data.get("title") or "").strip():
+        return data
+    old = str((keep or {}).get("title") or "").strip()
+    if old:
+        title = old
+    else:
+        first = re.split(r"[，。！？；：,.!?;:\n]", re.sub(r"^\s*(用户创意\s*/\s*素材：)?\s*", "", brief or ""))[0].strip()
+        if re.search(r"[A-Za-z]", first) and not re.search(r"[㐀-鿿]", first):
+            title = " ".join(first.split()[:6])
+        else:
+            title = first[:12]
+        title = title or "未命名短片"
+    data["title"] = title
+    data.setdefault("logline", (brief or "").strip()[:60])
+    data["_fitted"] = list(data.get("_fitted") or []) + [f"剧本没有片名，按需求补为「{title}」"]
     return data
 
 
