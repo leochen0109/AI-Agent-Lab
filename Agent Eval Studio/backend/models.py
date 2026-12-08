@@ -290,7 +290,7 @@ class Label(Entity, Base):
     stage: Mapped[str] = mapped_column(String(24), default="")
     field: Mapped[str] = mapped_column(String(32))
     value: Mapped[dict] = mapped_column(JSON, default=dict)            # {"v": ...}
-    source: Mapped[str] = mapped_column(String(8), default="human")
+    source: Mapped[str] = mapped_column(String(12), default="human")      # human | ai | demo-seed (AI pre-label auto-adopted)
     labeler: Mapped[str] = mapped_column(String(60), default="")
     reason: Mapped[str] = mapped_column(Text, default="")
     ai_value: Mapped[dict] = mapped_column(JSON, default=dict)          # the AI pre-label shown when this was made
@@ -321,6 +321,7 @@ class ModelEval(Entity, Base):
     status: Mapped[str] = mapped_column(String(12), default="pending")
     estimate: Mapped[dict] = mapped_column(JSON, default=dict)
     run_ids: Mapped[dict] = mapped_column(JSON, default=dict)          # model -> benchmark run id
+    data: Mapped[dict] = mapped_column(JSON, default=dict)             # omni evaluations: per-item results (role "omni")
     created_by: Mapped[str] = mapped_column(String(60), default="")
 
 

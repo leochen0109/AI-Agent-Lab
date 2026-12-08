@@ -47,7 +47,7 @@ def test_default_queues_cover_tasks_references_and_stages_without_hidden(s):
 
 def test_ai_prelabels_come_from_existing_data_and_people_confirm_or_correct(s):
     q = next(q for q in labeling.queues(s) if q["name"] == "Core-14 tasks")
-    it = labeling.items(s, q["id"])[0]
+    it = next(i for i in labeling.items(s, q["id"]) if i["state"] == "pending")      # demo-seed items are "seeded", not pending
     t = s.get(Task, it["task_id"])
     assert it["ai"]["category"] == t.subcategory and it["ai"]["difficulty"] == t.difficulty and it["state"] == "pending"
     with pytest.raises(ValueError):
@@ -61,7 +61,7 @@ def test_ai_prelabels_come_from_existing_data_and_people_confirm_or_correct(s):
     assert next(i for i in labeling.items(s, q["id"]) if i["task_id"] == t.id)["state"] == "disputed"
     ag = labeling.agreement(s)
     assert ag["ai_vs_human"]["task.difficulty"]["n"] == 1 and ag["by_labeler"] == {"Leo": 1, "Ana": 1} or ag["labeled"] >= 2
-    assert len(list(s.scalars(select(Label)))) == 3                              # append-only rows
+    assert len(list(s.scalars(select(Label).where(Label.source == "human")))) == 3                              # append-only rows
 
 
 def test_stage_prelabels_follow_the_annotation_and_export_and_apply_flow_back(s):

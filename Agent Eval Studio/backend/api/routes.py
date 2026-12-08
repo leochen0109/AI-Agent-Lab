@@ -14,7 +14,7 @@ from ..core import config
 from ..core.db import session
 from ..core import versions
 from ..evaluation import judges
-from ..models import (AccessLog, AgentVersion, Artifact, BenchmarkRun, Dataset, DatasetVersion, Execution,
+from ..models import (AccessLog, AgentVersion, Artifact, BenchmarkRun, Dataset, DatasetVersion, Execution, ModelEval,
                       ImprovementRecord, PipelineRun, Requirement, ReviewItem, Rubric, Subtask, Task, TaxonomyNode)
 from ..services import (analysis, annotation, benchmark, dataset as dssvc, execution, focus, llm, playground,
                         requirement as reqsvc, rubric as rubsvc, subsets, taxonomy, visibility, workflow)
@@ -127,20 +127,66 @@ def me_list():
 
 @api.get("/model-evals/options")
 def me_options():
-    """Task sets and models the launcher offers, with the estimated prices it uses."""
-    from ..services import model_eval
+    """Everything the launch panel offers: kinds, modes, task sets, models, estimated prices, and whether a key is set."""
+    from ..services import model_eval, omni_eval
     return {"subsets": [{"key": k, "label": v["label"], "tasks": len(v["task_ids"]), "rule": v.get("rule", "")}
                         for k, v in subsets.SUBSETS.items()],
             "models": [p["id"] for p in config.PRIMARY_MODELS] + [m for m in config.MODEL_PRESETS if m not in {p["id"] for p in config.PRIMARY_MODELS}],
             "prices": {k: list(v) for k, v in config.MODEL_PRICES.items()}, "judge_default": config.TEXT_JUDGE_MODEL,
-            "core5": model_eval.CORE5}
+            "core5": model_eval.CORE5, "has_key": omni_eval.has_key(),
+            "omni": {"models": list(omni_eval.OMNI_MODELS), "subsets": [{"key": omni_eval.SUBSET, "label": "Omni-5", "tasks": len(omni_eval.ITEMS),
+                                                                         "rule": "5 synthetic image / audio items with known answers"}],
+                     "judge": omni_eval.JUDGE}}
+
+
+def _need_key():
+    from ..services import omni_eval
+    if not omni_eval.has_key():
+        raise HTTPException(400, {"code": "no_key", "settings_url": "/settings/",
+                                  "message": "No DashScope (Bailian) API key is configured. Open Settings to add it, then start the live evaluation again. "
+                                             "Local mode needs no key."})
 
 
 @api.post("/model-evals")
 def me_create(body: dict = Body(...)):
-    """Several text models on one task set. Without confirm_real: 400 with the estimate (nothing is spent)."""
-    from ..services import model_eval
-    models, subset = body.get("models") or [], body.get("subset") or "core-5"
+    """kind text | omni, mode local | real. Local costs nothing. Real: 400 no_key without a key, 400 with the estimate until
+    confirm_real=true; then it runs in a background thread (progress on GET /model-evals/{id})."""
+    from ..services import model_eval, omni_eval
+    kind = body.get("kind") or "text"
+    mode = body.get("mode") or "real"             # unspecified = the cautious path: estimate first, confirm before any spend
+    models = body.get("models") or []
+    if kind not in ("text", "omni") or mode not in ("local", "real"):
+        raise HTTPException(400, "kind must be text or omni, mode local or real")
+    if kind == "omni":
+        subset = body.get("subset") or omni_eval.SUBSET
+        try:
+            est = omni_eval.estimate(models, subset)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if mode == "real":
+            if not body.get("confirm_real"):          # the estimate is always shown first (it costs nothing)
+                raise HTTPException(400, {"message": "a live Omni evaluation calls paid models; check the estimate and pass confirm_real=true",
+                                          "estimate": est, "has_key": omni_eval.has_key()})
+            _need_key()
+        with session() as s:
+            try:
+                mid = omni_eval.create(s, models, mode, body.get("name", ""), body.get("created_by", "")).id
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        if mode == "local":
+            omni_eval.run_local(mid)
+        else:
+            omni_eval.start_real(mid)
+        return {"id": mid, "kind": "omni", "mode": mode}
+    subset = body.get("subset") or "core-5"
+    if mode == "local":
+        with session() as s:
+            try:
+                mid = model_eval.create_local(s, models, subset, body.get("name", ""), body.get("created_by", "")).id
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        model_eval.run_local(mid)
+        return {"id": mid, "kind": "text", "mode": "local"}
     judge = body.get("judge_model") or config.TEXT_JUDGE_MODEL
     with session() as s:
         try:
@@ -149,7 +195,9 @@ def me_create(body: dict = Body(...)):
             raise HTTPException(400, str(e))
         if not body.get("confirm_real"):
             raise HTTPException(400, {"message": "a model evaluation calls paid models (the agent's text model per run and the "
-                                                 "text judge); check the estimate and pass confirm_real=true", "estimate": est})
+                                                 "text judge); check the estimate and pass confirm_real=true", "estimate": est,
+                                      "has_key": omni_eval.has_key()})
+        _need_key()
         try:
             me = model_eval.create(s, models, subset, judge, body.get("name", ""), body.get("created_by", ""))
         except execution.AgentUnavailable as e:
@@ -158,31 +206,115 @@ def me_create(body: dict = Body(...)):
             raise HTTPException(400, str(e))
         mid = me.id
     model_eval.start(mid)
+    return {"id": mid, "kind": "text", "mode": "real"}
+
+
+@api.post("/model-evals/{mid}/cancel")
+def me_cancel(mid: str):
+    from ..services import model_eval, omni_eval
+    with session() as s:
+        me = s.get(ModelEval, mid)
+        if me is None:
+            raise HTTPException(404, "unknown model evaluation")
+        role, runs = me.role, dict(me.run_ids or {})
+    if role == "omni":
+        return {"status": omni_eval.cancel(mid)}
+    out = "cancelled"
+    with session() as s:
+        for rid in runs.values():
+            run = s.get(BenchmarkRun, rid)
+            if run and run.status in ("pending", "running"):
+                try:
+                    out = benchmark.request_cancel(s, run)
+                except ValueError:
+                    pass
+    return {"status": out}
+
+
+@api.post("/model-evals/{mid}/retry")
+def me_retry(mid: str, body: dict = Body(default={})):
+    """Picks up only what is missing or failed. A live retry asks for the same confirmation as a live start."""
+    from ..services import model_eval, omni_eval
+    with session() as s:
+        me = s.get(ModelEval, mid)
+        if me is None:
+            raise HTTPException(404, "unknown model evaluation")
+        role, mode, models, subset, runs = me.role, (me.data or {}).get("mode") or (me.estimate or {}).get("mode"), list(me.models), me.subset, dict(me.run_ids or {})
+        est_mode = (me.estimate or {}).get("mode")
+        left = omni_eval.remaining(me) if role == "omni" else 0
+    if role == "omni":
+        if mode == "real":
+            _need_key()
+            if not body.get("confirm_real"):
+                est = omni_eval.estimate(models, subset)
+                est["usd_total"] = round(est["usd_total"] * left / max(1, len(models) * len(omni_eval.ITEMS)), 4)
+                raise HTTPException(400, {"message": f"retrying {left} item(s) calls paid models; pass confirm_real=true", "estimate": est})
+            omni_eval.start_real(mid)
+        else:
+            omni_eval.run_local(mid)
+        return {"id": mid, "retry": left}
+    if est_mode != "local":
+        _need_key()
+        if not body.get("confirm_real"):
+            with session() as s:
+                est = model_eval.estimate(s, models, subset)
+            raise HTTPException(400, {"message": "retrying calls paid models; check the estimate and pass confirm_real=true", "estimate": est})
+    with session() as s:
+        for rid in runs.values():
+            run = s.get(BenchmarkRun, rid)
+            if run and run.status in ("cancelled", "failed"):
+                benchmark.resume(s, rid)
+    model_eval.start(mid)
     return {"id": mid}
+
+
+@api.get("/model-evals/omni-media/{item_id}")
+def me_omni_media(item_id: str):
+    from fastapi.responses import Response
+    from ..services import omni_eval
+    if not any(i["id"] == item_id for i in omni_eval.ITEMS):
+        raise HTTPException(404, "unknown item")
+    raw, ctype = omni_eval.media_bytes(item_id)
+    return Response(content=raw, media_type=ctype)
+
+
+@api.post("/model-evals/probe/{model}")
+def me_probe(model: str, body: dict = Body(default={})):
+    """One tiny live call to check a model name with the current key. Estimate first, then confirm_real."""
+    from ..services import omni_eval
+    if model not in omni_eval.OMNI_MODELS:
+        raise HTTPException(400, "probe is offered for the Omni models")
+    _need_key()
+    if not body.get("confirm_real"):
+        raise HTTPException(400, {"message": "the probe makes one tiny live call (about 20 tokens, a fraction of a cent); pass confirm_real=true",
+                                  "estimate": {"usd_total": 0.0001}})
+    return omni_eval.probe(model)
 
 
 @api.get("/model-evals/probes")
 def me_probes():
-    from ..services import model_eval
-    return model_eval.probes()
+    from ..services import model_eval, omni_eval
+    return {**model_eval.probes(), "omni": omni_eval.probe_status()}
 
 
 @api.get("/model-evals/{mid}")
 def me_get(mid: str):
-    from ..services import model_eval
+    from ..services import model_eval, omni_eval
     with session() as s:
         try:
-            return model_eval.detail(s, mid)
+            me = s.get(ModelEval, mid)
+            return omni_eval.detail(s, mid) if me is not None and me.role == "omni" else model_eval.detail(s, mid)
         except ValueError as e:
             raise HTTPException(404, str(e))
 
 
 @api.get("/model-evals/{mid}/tasks/{task_id}")
 def me_task(mid: str, task_id: str):
-    from ..services import model_eval
+    from ..services import model_eval, omni_eval
     with session() as s:
         try:
-            return model_eval.task_side_by_side(s, mid, task_id)
+            me = s.get(ModelEval, mid)
+            return omni_eval.side_by_side(s, mid, task_id) if me is not None and me.role == "omni" else model_eval.task_side_by_side(s, mid, task_id)
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:

@@ -47,11 +47,12 @@ class MockVideoAgent(AgentAdapter):
         self.key = key
         self.p = PROFILES[key]
         self.disabled = list(disabled or ())               # spec v5.3 E53-1: workflow faults patched out
+        self.local: dict | None = None                     # model-evaluation simulation preset (model_eval.LOCAL_PRESETS)
 
     def run(self, task: dict, config: dict, workdir: Path, emit) -> ExecutionResult:
         if task.get("workflow"):
             from . import mock_workflow
-            return mock_workflow.run(self.key, self.p["label"], task, config, emit, self.disabled)
+            return mock_workflow.run(self.key, self.p["label"], task, config, emit, self.disabled, self.local)
         p = self.p
         rng = random.Random(int(sha(f"{self.key}|{task['fingerprint']}|{config.get('config_hash', '')}"), 16))
         parsed = task.get("parsed", {})

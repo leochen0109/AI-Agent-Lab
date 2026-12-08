@@ -13,7 +13,7 @@ import { STAGE_LABEL } from "@/components/Workflow";
 
 const TABS: [string, string][] = [["task", "Task samples"], ["reference", "Gold references"], ["stage", "Stage quality"],
   ["review", "Result review"], ["spot", "Shot spot review"]];
-const STATES: [string, string][] = [["pending", "To label"], ["done", "Labeled"], ["disputed", "Disputed"]];
+const STATES: [string, string][] = [["pending", "To label"], ["done", "Labeled"], ["disputed", "Disputed"], ["seeded", "AI pre-label (auto-adopted)"]];
 const FIELD_LABEL: Record<string, string> = { category: "Category", difficulty: "Difficulty", keep: "Keep in set", ambiguous: "Ambiguous",
   gold_ok: "Good enough as reference", verdict: "Stage verdict", score: "Quality (1-5)" };
 
@@ -29,8 +29,12 @@ export default function Labeling() {
     <div className="fade-in">
       <PageHead title={tr("Data labeling")} sub={tr("Label tasks, gold references and stage outputs. The AI suggestion comes from existing data; you confirm or correct it.")}
         right={<div className="flex items-center gap-2">
+          {a && a.hidden_review?.n > 0 && <span className="pill" data-testid="label-hidden-agreement" title={tr("Hidden-set reviews by a person that confirmed the reference result")}
+            style={{ color: "var(--good)", background: "var(--good-soft)" }}>{tr("Hidden-set review agreement {c}/{n}", { c: a.hidden_review.confirmed, n: a.hidden_review.n })}</span>}
+          {a && a.labeled === 0 && a.seeded > 0 && <span className="pill" data-testid="label-human-none" title={tr("Seeded labels are AI pre-labels adopted automatically and are not counted")}
+            style={{ color: "var(--muted)" }}>{tr("Human agreement: no human labels yet")}</span>}
           {a && a.labeled > 0 && <span className="pill" data-testid="label-agreement" title={tr("Share of your labels that match the AI suggestion")}
-            style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{tr("AI agreement {p} · {n} labels", { p: pct(a.overall, 0), n: a.labeled })}</span>}
+            style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{tr("Human agreement {p} · {n} labels", { p: pct(a.overall, 0), n: a.labeled })}</span>}
           <input className="input w-[150px]" placeholder={tr("Your name")} aria-label={tr("Your name")} value={who} data-testid="labeler-name"
             onChange={(e) => { setWho(e.target.value); try { localStorage.setItem("ldps-labeler", e.target.value); } catch {} }} />
         </div>} />
@@ -138,6 +142,7 @@ function LabelWorkspace({ targetType, who, onSaved }: { targetType: string; who:
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_320px] gap-3 items-start" data-testid="label-layout">
         <Card pad={false} title={tr(queue?.name || "")}>
           <div className="max-h-[calc(100vh-260px)] overflow-auto scroll-thin py-1 mt-2" data-testid="label-list">
+            {state === "seeded" && <div className="faint text-[11.5px] px-4 py-2" data-testid="seed-note">{tr("These labels are the AI pre-label adopted automatically (demo-seed), not human labels. Open one and label it to replace it with your own.")}</div>}
             {!list.data ? <Loading /> : !shown.length ? <Empty>{tr(state === "pending" ? "Everything in this queue is labeled." : "Nothing here.")}</Empty> :
               shown.map((i) => (
                 <button key={i.key} onClick={() => setQuery({ item: i.key }, true)} data-testid="label-item"

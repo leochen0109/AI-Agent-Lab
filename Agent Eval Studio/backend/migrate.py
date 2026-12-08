@@ -29,7 +29,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
 WIDEN = (("annotations", "judge_version"), ("benchmark_runs", "judge_version"),
-         ("improvements", "status"))           # v5.3: closed-loop statuses are longer than 12
+         ("improvements", "status"), ("labels", "source"))           # v5.3: closed-loop statuses are longer than 12
 WIDTH = 200
 
 
@@ -47,6 +47,7 @@ V3_COLUMNS = [
     ("datasets", "domain_id", "'video_agent'"), ("datasets", "dataset_tier", "'release'"),
     ("benchmark_runs", "domain_id", "'video_agent'"), ("benchmark_runs", "stage_metrics", "'{}'"),
     ("benchmark_runs", "execution_source_summary", "'{}'"),
+    ("model_evals", "data", "'{}'"),                             # 2026-12-08 omni evaluation
     ("dataset_samples", "labels", "'{}'"),                       # 2026-12-08 data labeling
 ]
 REGRESSION_DATASETS = ("V4 workflow fixtures", "Playground additions")

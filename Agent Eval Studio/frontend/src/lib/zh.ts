@@ -1383,3 +1383,73 @@ Object.assign(ZH, {
   "Recent runs.": "最近运行。",
   "Appendix": "附录", "Where this is in the sidebar": "在侧栏中的位置",
 });
+// 2026-12-08: cost estimate, debug rounds, chart strips
+Object.assign(ZH, {
+  "Debug rounds": "调试轮次", "debug": "调试", "simulated": "模拟", "no cost data": "无成本数据", "estimated from tokens": "按 token 估算",
+  "Debug round: an intermediate attempt while fixing the agent": "调试轮次：修复 Agent 过程中的中间尝试",
+  "Intermediate rounds from fixing the agent: kept for the record, left out of trends and default comparisons": "修复 Agent 过程中的中间轮次：保留记录，不进趋势和默认对比",
+  "Success rate across releases on the same dataset version and the same task set; debug rounds are left out": "同一数据集版本、同一任务集上各版本的成功率；调试轮次不计入",
+  "cost per task (USD, estimated from tokens)": "单任务成本（美元，按 token 估算）",
+  "{n} debug round(s) folded": "已折叠 {n} 个调试轮次",
+});
+
+Object.assign(ZH, {
+  "Local simulation": "本地模拟",
+  " (simulated)": "（模拟）",
+  "Run in local mode (free, offline)": "本地离线模式运行（免费）",
+  "Simulated columns come from the offline mock workflow with demo presets, not from the real model. They are never compared with real columns; badges are given within the same source only.": "「本地模拟」列来自离线 mock 工作流和演示预设，不是真实模型的测量结果；它们从不与真实列比较，标签只在同一来源内部给出。",
+});
+
+Object.assign(ZH, {
+  "AI pre-label (auto-adopted)": "AI 预标（自动采纳）",
+  "Hidden-set review agreement {c}/{n}": "隐藏集复核一致率 {c}/{n}",
+  "Hidden-set reviews by a person that confirmed the reference result": "人工复核隐藏集参考结果，确认通过的比例",
+  "Human agreement: no human labels yet": "人工标注一致率：暂无人工标注",
+  "Seeded labels are AI pre-labels adopted automatically and are not counted": "预置标签是自动采纳的 AI 预标，不计入人工一致率",
+  "Human agreement {p} · {n} labels": "人工标注一致率 {p} · {n} 条",
+  "These labels are the AI pre-label adopted automatically (demo-seed), not human labels. Open one and label it to replace it with your own.": "这些标签是自动采纳的 AI 预标（demo-seed），非人工标注。打开一条并自己标注即可替换。",
+});
+
+Object.assign(ZH, {
+  "Engineering iteration (not auto-improver)": "工程迭代（非自动改进器）",
+  "Auto-improver": "自动改进器",
+  "Small sample (8 tasks)": "小样本（8 个任务）",
+  "promoted": "已晋升",
+});
+
+Object.assign(ZH, {
+  "Omni models": "全模态（Omni）模型",
+  "Omni (all-modal)": "全模态（Omni）",
+  "Evaluation type": "评测类型",
+  "Run mode": "运行模式",
+  "Local simulation · $0": "本地离线模拟 · $0",
+  "Live evaluation": "线上真实测评",
+  "Run now (free, offline)": "立即运行（免费，离线）",
+  "Pick the type and the run mode. Local mode is free and offline; a live run shows the estimate first and asks you to confirm.": "先选评测类型和运行模式。本地模式免费且离线；线上真实测评会先显示预估费用，再请你二次确认。",
+  "No Bailian (DashScope) API key is configured on this computer, so a live evaluation cannot start.": "这台电脑上还没有配置百炼（DashScope）API Key，线上真实测评无法启动。",
+  "Open Settings to add the key": "前往「设置」配置 Key",
+  "Local mode needs no key.": "本地模式不需要 Key。",
+  "Five synthetic image and audio items with known answers: character colour, keyframe counting, prompt-image alignment, text in frame, audio cue count.": "5 道带标准答案的合成图像和音频题：角色颜色、关键帧计数、图生提示词对齐、画面文字、音频提示音次数。",
+  "Rule-based (known answers)": "规则判分（有标准答案）",
+  "Omni items have a known answer, so no judge model is spent.": "Omni 题目有标准答案，不消耗裁判模型。",
+  "Retry the missing or failed items": "只重试缺失或失败的题",
+  "Cancel": "取消",
+  "Retrying calls paid models: about ${u} (estimate). Start?": "重试会调用付费模型：预估约 ${u}。开始吗？",
+  "First token P50": "首字耗时 P50",
+  "First token P95": "首字耗时 P95",
+  "First token": "首字",
+  "Expected answer": "标准答案",
+  "Answer": "回答",
+  "Reason": "判断依据",
+  "tokens": "Token",
+  "Omni models: connectivity": "Omni 模型连通性",
+  "Not probed until you run it once. One probe is one tiny call that checks the model name with your key.": "未探测前显示「未探测」，点一次探针即可验证。一次探针只是一次极小的调用，用你的 Key 检查模型名是否可用。",
+  "Not probed": "未探测",
+  "Probe once": "探测一次",
+  "Status": "状态",
+  "The probe makes one tiny live call (about 20 tokens, a fraction of a cent). Run it?": "探针会发起一次极小的真实调用（约 20 个 token，不到一分钱）。要运行吗？",
+  "cancelled": "已取消",
+  "failed": "失败",
+  "running": "运行中",
+  "pending": "等待中",
+});

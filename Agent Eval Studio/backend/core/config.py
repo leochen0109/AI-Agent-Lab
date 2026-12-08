@@ -105,11 +105,14 @@ MODEL_CATALOG = (
         {"id": "qwen3.8-2.4t-a95b", "thinking_only": True}, {"id": "glm-5.4", "thinking_only": True}]},
     {"tier": "third_party", "label": "Third-party (verified)", "models": [
         {"id": "deepseek-v4-pro"}, {"id": "kimi-k3.1-pro"}]},
+    {"tier": "omni", "label": "Omni (image / audio understanding)", "models": [
+        {"id": "qwen3.8-omni-flash"}, {"id": "qwen3.5-omni-plus"}]},
 )
 CATALOG_VERIFIED = "2026-12-07"
 # 2026-12-08 model evaluation: USD per 1M input / output tokens, ESTIMATES for the cost columns (override in .env as
 # LDPS_MODEL_PRICES='{"qwen4-max": [1.6, 6.4]}'). Shown as "estimated" everywhere; the provider's bill is the truth.
 MODEL_PRICES = {"qwen4-max": (1.6, 6.4), "qwen3.8-max": (1.6, 6.4), "qwen-max": (1.6, 6.4), "qwen3.8-flash": (0.05, 0.4),
+                "qwen3.8-omni-flash": (0.1, 0.4), "qwen3.5-omni-plus": (0.4, 1.6),
                 "qwen3.7-plus": (0.4, 1.2), "qwen3.7-max": (1.6, 6.4), "qwen3.6-plus": (0.4, 1.2), "qwen-plus": (0.4, 1.2)}
 try:
     MODEL_PRICES.update({k: tuple(v) for k, v in json.loads(os.getenv("LDPS_MODEL_PRICES") or "{}").items()})

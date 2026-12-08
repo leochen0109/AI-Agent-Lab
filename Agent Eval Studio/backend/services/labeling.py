@@ -64,7 +64,7 @@ def queues(s: Session) -> list[dict]:
     for q in s.scalars(select(LabelQueue).order_by(LabelQueue.builtin.desc(), LabelQueue.created_at)):
         its = items(s, q.id)
         st = Counter(i["state"] for i in its)
-        out.append({**q.to_dict(), "total": len(its), "pending": st["pending"], "done": st["done"], "disputed": st["disputed"],
+        out.append({**q.to_dict(), "total": len(its), "pending": st["pending"], "done": st["done"], "disputed": st["disputed"], "seeded": st["seeded"],
                     "fields": FIELDS[q.target_type]})
     return out
 
@@ -188,10 +188,48 @@ def _state(ai: dict, human: list[Label]) -> tuple[str, dict, dict]:
     return ("disputed" if people_disagree or changed else "done"), latest, who
 
 
+SEED = "demo-seed"
+SEED_LABELER = "AI 预标（demo-seed）"
+
+
+def _seeded(s: Session) -> dict:
+    """(target_type, target_id, stage) -> {field: value} for demo-seed labels: the AI pre-label adopted automatically."""
+    out: dict = defaultdict(dict)
+    for r in s.scalars(select(Label).where(Label.source == SEED).order_by(Label.created_at)):
+        out[(r.target_type, r.target_id, r.stage)][r.field] = (r.value or {}).get("v")
+    return out
+
+
+def seed_demo(s: Session, n_task: int = 10, n_stage: int = 30) -> dict:
+    """Demo data (2026-12-08): the AI pre-label of about n_task Core-14 tasks and n_stage stage-quality items is adopted
+    automatically and stored with source "demo-seed". Not a human label: the agreement figures never count it, the UI says
+    so, and no disagreement is invented. Idempotent."""
+    if s.scalar(select(Label.id).where(Label.source == SEED).limit(1)):
+        return {"seeded": 0, "already": True}
+    ensure_default_queues(s)
+    made = {"task": 0, "stage": 0}
+    plan = (("task", n_task, "Core-14 tasks"), ("stage", n_stage, None))
+    for tt, limit, qname in plan:
+        q = s.scalar(select(LabelQueue).where(LabelQueue.builtin.is_(True), LabelQueue.target_type == tt,
+                                              *([LabelQueue.name == qname] if qname else [])).order_by(LabelQueue.created_at))
+        if q is None:
+            continue
+        for it in items(s, q.id, "pending")[:limit]:
+            for f, v in (it["ai"] or {}).items():
+                if v in (None, ""):
+                    continue
+                s.add(Label(id=new_id("lab"), target_type=tt, target_id=it["target_id"], stage=it["stage"], field=f, value={"v": str(v)},
+                            source=SEED, labeler=SEED_LABELER, reason="AI 预标自动采纳，非人工标注", ai_value={"v": v}, queue_id=q.id))
+            made[tt] += 1
+    s.flush()
+    return {"seeded": made["task"] + made["stage"], **made}
+
+
 def items(s: Session, queue_id: str, state: str | None = None) -> list[dict]:
     q = s.get(LabelQueue, queue_id)
     if q is None:
         raise ValueError("unknown queue")
+    seeds = _seeded(s)
     flt = q.filter or {}
     out = []
     if q.target_type in ("task", "reference"):
@@ -228,6 +266,9 @@ def items(s: Session, queue_id: str, state: str | None = None) -> list[dict]:
                             "stage": stg, "task_id": t.id, "title": t.title, "split": er.split, "category": t.subcategory,
                             "difficulty": t.difficulty, "ai": ai, "ai_reason": why, "human": human, "labelers": who,
                             "state": st, "execution_id": er.execution_id})
+    for i in out:       # a pending item whose AI pre-label was adopted automatically (demo-seed) is "seeded", not "done"
+        if i["state"] == "pending" and (i["target_type"], i["target_id"], i["stage"]) in seeds:
+            i["state"], i["human"], i["seeded"] = "seeded", dict(seeds[(i["target_type"], i["target_id"], i["stage"])]), True
     return [i for i in out if not state or i["state"] == state]
 
 
@@ -316,6 +357,15 @@ def agreement(s: Session) -> dict:
             if len(shared) >= 2:
                 pairs.append({"a": a, "b": b, "n": len(shared), "kappa": _kappa([per_person[a][k] for k in shared], [per_person[b][k] for k in shared])})
     n = sum(v["n"] for v in fields.values())
+    from ..models import HumanReview
+    hr = list(s.scalars(select(HumanReview)))
+    seeded = len({(r.target_type, r.target_id, r.stage) for r in s.scalars(select(Label).where(Label.source == SEED))})
+    return {"seeded": seeded, "hidden_review": {"n": len(hr), "confirmed": sum(h.decision == "confirm" for h in hr),
+                                                 "rate": round(sum(h.decision == "confirm" for h in hr) / len(hr), 4) if hr else None},
+            **_agreement_human(fields, n, latest, pairs)}
+
+
+def _agreement_human(fields, n, latest, pairs) -> dict:
     return {"ai_vs_human": {k: {**v, "rate": round(v["agree"] / v["n"], 4) if v["n"] else None} for k, v in sorted(fields.items())},
             "overall": round(sum(v["agree"] for v in fields.values()) / n, 4) if n else None, "labeled": n,
             "by_labeler": dict(Counter(r.labeler for r in latest.values())), "pairs": pairs}

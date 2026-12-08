@@ -366,7 +366,9 @@ def _run_point(s: Session, run_id: str | None) -> dict | None:
 
 
 def cycle_summary(s: Session, cycle_id: str) -> dict | None:
-    recs = [r for r in s.scalars(select(ImprovementRecord).where(ImprovementRecord.proposed_by == "ai-auto")
+    # records of the cycle: auto-improver iterations ("ai-auto") and, 2026-12-08, engineering iterations that continue the
+    # same line (proposed_by "engineering": a person's release such as v5.3, shown on the timeline but never as auto)
+    recs = [r for r in s.scalars(select(ImprovementRecord).where(ImprovementRecord.proposed_by.in_(("ai-auto", "engineering")))
                                  .order_by(ImprovementRecord.created_at))
             if (r.evidence or {}).get("cycle_id") == cycle_id]
     if not recs:
@@ -381,6 +383,9 @@ def cycle_summary(s: Session, cycle_id: str) -> dict | None:
         point = _run_point(s, r.after_run_id) or {}
         iters.append({**{k: v for k, v in point.items() if k != "status"}, "run_status": point.get("status"),
                       "iteration": e.get("iteration"), "improvement_id": r.id, "status": r.status,
+                      "origin": "engineering" if r.proposed_by == "engineering" else "auto", "title": r.title,
+                      "small_sample": bool(e.get("small_sample")) or bool(((r.outcome or {}).get("same_tasks") or {}).get("subset")
+                                                                           and 0 < ((r.outcome or {}).get("same_tasks") or {}).get("tasks", 99) <= 10), "note": e.get("note"),
                       "parent_improvement_id": e.get("parent_improvement_id"), "patch": e.get("patch"),
                       "reference_run_id": e.get("reference_run_id"), "outcome": r.outcome or {}})
     promoted = [i for i in iters[1:] if i["status"] == "promoted"]
@@ -394,7 +399,7 @@ def cycle_summary(s: Session, cycle_id: str) -> dict | None:
 
 def cycles(s: Session) -> list[dict]:
     ids = []
-    for r in s.scalars(select(ImprovementRecord).where(ImprovementRecord.proposed_by == "ai-auto")
+    for r in s.scalars(select(ImprovementRecord).where(ImprovementRecord.proposed_by.in_(("ai-auto", "engineering")))
                        .order_by(ImprovementRecord.created_at.desc())):
         cid = (r.evidence or {}).get("cycle_id")
         if cid and cid not in ids:

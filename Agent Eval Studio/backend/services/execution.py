@@ -92,13 +92,17 @@ def seed_agents(s: Session) -> None:
 def adapter_for(av: AgentVersion):
     # spec v5.3 E53-1: an auto-improvement candidate runs as its base mock version with the patched faults switched off
     imp = (av.profile or {}).get("auto_improve") or {}
-    key, off = imp.get("base_key") or av.key, imp.get("disabled_faults") or []
+    key, off = imp.get("base_key") or (av.profile or {}).get("sim_base_key") or av.key, imp.get("disabled_faults") or []
     if (av.profile or {}).get("domain") == "coding_agent":
         from ..adapters.mock_coding import MockCodingAgent
         return MockCodingAgent(key, off)
     if is_workflow_agent(av):
         return WanjingWorkflowAgent()
-    return wanjing.WanjingAgent() if av.kind == "real" else MockVideoAgent(key, off)
+    if av.kind == "real":
+        return wanjing.WanjingAgent()
+    a = MockVideoAgent(key, off)
+    a.local = (av.profile or {}).get("local_model_sim")     # model evaluation, local mode
+    return a
 
 
 def task_payload(s: Session, task: Task) -> dict:

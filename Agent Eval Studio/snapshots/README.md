@@ -54,3 +54,14 @@ mkdir -p data && rm -f data/ldps.db-wal data/ldps.db-shm && gunzip -c snapshots/
 ```
 
 Then start the server normally (`start.bat` / `./start.sh`) and open http://127.0.0.1:8790.
+
+## Demo-Ready Presets (2026-12-08)
+
+`ldps_v53_realdata.db.gz` was re-exported (about 2.5 MB, `0` secrets by the `sk-[A-Za-z0-9]{16,}` scan, integrity check ok) with presets built offline for $0 by `python -m backend.services.demo_seed` (idempotent, additive, no paid call). Nothing that existed was changed: the 12/12 hidden reviews (20 human reviews, all confirm), access logs, the frozen Release v1, the baseline `bench_26120661cc81b8` and `imp_2612072e03dea0` are as before.
+
+- **/models/**: a text evaluation in local mode (Core-5): `qwen4-max` is **real**, sliced from the Core-14 v5.3 run (`bench_2612081eb2279d`); `qwen-max` and `qwen3.8-flash` are **local simulations** (mock workflow with demo presets, marked "Local simulation"). Real and simulated columns are never compared; badges are given within one source only. Also an Omni evaluation (`qwen3.8-omni-flash` vs `qwen3.5-omni-plus`, Omni-5, 5 synthetic image / audio items with known answers), fully simulated and marked. Omni results live in `model_evals.data` (role `omni`). The Omni probe shows "not probed" until someone runs it once.
+- **/labeling/**: 40 labels with source `demo-seed` (10 Core-14 task labels, 30 stage-quality labels): the AI pre-label adopted automatically, not human labels. They show as "AI pre-label (auto-adopted)" and are excluded from the human agreement rate; the page also shows the hidden-set review agreement 20/20.
+- **/improvements/**: iteration 2 of cycle `cyc_261207d3ee4e76`, an engineering iteration (not the auto-improver): v5.2 to v5.3 on Core-14, 71.4% to 92.9%, 0 regressions, gate `safe_to_release`, status `promoted`. Iteration 1 (8-task exploration) is shown as a small sample.
+- **/benchmarks/**: cost estimates backfilled (`cost_per_task_est_usd` and `cost_basis`, tokens x `qwen4-max` estimated price; runs without token data stay "unknown", not $0), and the two debug rounds (`bench_26120894c0a326`, `bench_261208c9d52f33`) are marked `debug_round` and folded by default.
+
+Live evaluations are never started by the snapshot or by a test: they need a configured Bailian key, show an estimate and wait for explicit confirmation in the page.

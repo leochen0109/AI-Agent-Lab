@@ -663,4 +663,20 @@ def test_new_ia_labeling_and_model_evaluation_pages(server, ui):
     ui.get_by_test_id("calibration-card").wait_for()
     ui.goto(server + "/models/", wait_until="networkidle")
     ui.get_by_test_id("models-tabs").wait_for()
-    assert ui.get_by_test_id("me-estimate").is_visible() and ui.get_by_test_id("me-subset").is_visible()
+    assert ui.get_by_test_id("me-kind").is_visible() and ui.get_by_test_id("me-mode").is_visible() and ui.get_by_test_id("me-subset").is_visible()
+    assert ui.get_by_test_id("me-local").is_visible()                                       # local mode: one click, $0
+    ui.get_by_test_id("me-mode-real").click()                                                # live mode: estimate first
+    assert ui.get_by_test_id("me-estimate").is_visible() and ui.get_by_test_id("me-no-key").is_visible()   # offline: no key -> link to Settings
+    assert ui.get_by_test_id("me-go-settings").get_attribute("href").rstrip("/").endswith("/settings")
+    ui.get_by_test_id("me-kind-omni").click()                                                # Omni tab: same panel, Omni models
+    ui.get_by_test_id("me-model-qwen3.8-omni-flash").wait_for()
+    ui.get_by_test_id("me-mode-local").click()
+    ui.get_by_test_id("me-local").click()
+    ui.get_by_test_id("model-matrix").wait_for()
+    assert ui.get_by_test_id("me-sim-badge").count() == 2 and "qwen3.5-omni-plus" in ui.get_by_test_id("model-matrix").inner_text()
+    ui.locator("[data-testid=model-tasks] tr.click").first.click()
+    ui.get_by_test_id("sbs-media").wait_for()
+    assert ui.get_by_test_id("sbs-omni").count() == 2
+    ui.get_by_test_id("models-tab-probe").click()
+    ui.get_by_test_id("omni-probe").wait_for()
+    assert ui.get_by_test_id("omni-probe-row").count() == 2 and "Not probed" in ui.get_by_test_id("omni-probe").inner_text()

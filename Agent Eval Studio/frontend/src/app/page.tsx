@@ -78,7 +78,7 @@ export default function Overview() {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 mt-3">
         <Card title={tr("Version trend")} className="xl:col-span-2" attrs={{ "data-demo-target": "trend-card", "data-testid": "trend-card" }}
-          sub={line[0] ? `${line[0].dataset}${line[0].subset_label ? ` · ${line[0].subset_label}` : ""} · ${tr("{n} tasks in set", { n: line[0].task_count ?? line[0].sample_count })} · ${tr("success rate (solid), average quality (dashed)")}` : undefined}>
+          sub={line[0] ? `${line[0].dataset}${line[0].subset_label ? ` · ${line[0].subset_label}` : ""} · ${tr("{n} tasks in set", { n: line[0].task_count ?? line[0].sample_count })} · ${tr("success rate (solid), average quality (dashed)")}${data?.debug_rounds ? ` · ${tr("{n} debug round(s) folded", { n: data.debug_rounds })}` : ""}` : undefined}>
           {line.length === 1 ? <BaselineCard p={line[0]} onOpen={(rid) => router.push(`/benchmarks/?id=${rid}`)} /> : line.length ? (
             <Chart height={260} onClick={(p) => p.data?.run_id && router.push(`/benchmarks/?id=${p.data.run_id}`)} option={(t) => {
               const b = base(t);

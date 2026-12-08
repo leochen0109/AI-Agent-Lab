@@ -41,6 +41,7 @@ def test_catalog_is_grouped_by_tier_and_offline_makes_no_call(client, monkeypatc
     assert tiers == {"flagship": ["qwen4-max", "qwen3.8-max", "qwen3.7-max", "qwen-max"],
                      "plus_flash": ["qwen3.8-flash", "qwen3.7-plus", "qwen3.6-plus"],
                      "vision": ["qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-plus"],
+                     "omni": ["qwen3.8-omni-flash", "qwen3.5-omni-plus"],
                      "reasoning": ["qwen3.8-2.4t-a95b", "glm-5.4"], "third_party": ["deepseek-v4-pro", "kimi-k3.1-pro"]}
     flag = {m["id"]: m for m in c["groups"][0]["models"]}
     assert "SOTA" in flag["qwen4-max"]["sota"] and "SOTA" in flag["qwen3.8-max"]["sota"]

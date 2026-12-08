@@ -35,6 +35,26 @@ subsets.SUBSETS.setdefault("core-5", {"label": "Core-5", "dataset_version_id": s
 TOKENS_PER_TASK = (45000, 17000)      # measured on Release v1 WF-LIVE runs; used only when a model has no runs yet
 
 
+# ---------------------------------------------------------------- local (offline) mode, 2026-12-08
+# A model evaluation that spends nothing. A model with real measured data is read from it (a slice of a finished real
+# run); every other model is SIMULATED by the deterministic mock workflow with a preset that scales its fault rates and
+# sets its latency and token use. Presets are DEMO SETTINGS, not measurements: simulated columns are always marked, are
+# never compared with real columns for "best", and are replaced the day a real run of that model exists.
+REAL_SOURCES = {"qwen4-max": "bench_2612081eb2279d"}      # v5.3 (WF·c0fd59) WF-LIVE Core-14 round 2: its agent model was qwen4-max
+LOCAL_PRESETS = {
+    "qwen-max":      {"fault_scale": 0.45, "latency_s": (70, 130), "calls": 12, "tokens_in": 30000, "tokens_out": 8000},
+    "qwen3.8-flash": {"fault_scale": 1.10, "latency_s": (30, 62), "calls": 14, "tokens_in": 33000, "tokens_out": 11000},
+}
+LOCAL_DEFAULT = {"fault_scale": 0.8, "latency_s": (60, 120), "calls": 12, "tokens_in": 30000, "tokens_out": 9000}
+LOCAL_JUDGE = "local-rules"
+
+
+def source_of(run: BenchmarkRun | None) -> str:
+    """"real" (measured, sliced from a finished real run) or "simulated" (local mode, mock workflow)."""
+    cfg = (run.config or {}) if run else {}
+    return "simulated" if cfg.get("model_source") == "simulated" else "real"
+
+
 def _price(model: str) -> tuple[float, float] | None:
     p = config.MODEL_PRICES.get(model)
     return (float(p[0]), float(p[1])) if p else None
@@ -104,6 +124,65 @@ def create(s: Session, models: list[str], subset: str, judge_model: str, name: s
     return me
 
 
+def create_local(s: Session, models: list[str], subset: str = "core-5", name: str = "", who: str = "") -> ModelEval:
+    """Local mode: no model call, no money. Idempotent in practice: it always creates a new evaluation record."""
+    models = list(dict.fromkeys(m for m in models if m))
+    if len(models) < 2:
+        raise ValueError("pick at least two models to compare")
+    spec = subsets.SUBSETS.get(subset)
+    if not spec:
+        raise ValueError(f"unknown task set {subset!r}")
+    from ..models import DatasetVersion
+    if s.get(DatasetVersion, spec["dataset_version_id"]) is None:
+        raise ValueError("this database has no Release v1 data: the task set cannot run here")
+    me = ModelEval(id=new_id("me"), name=name or f"{' vs '.join(models)} · {spec['label']} · local", role="llm", models=models,
+                   dataset_version_id=spec["dataset_version_id"], subset=subset, judge_model=LOCAL_JUDGE, status="running",
+                   estimate={"mode": "local", "usd_total": 0.0, "note": "no model call; simulated columns are marked"}, created_by=who)
+    s.add(me)
+    s.flush()
+    from .. import domains  # noqa: F401
+    base = s.scalar(select(AgentVersion).where(AgentVersion.key == "mock-video-agent@2.1"))
+    run_ids = {}
+    for m in models:
+        src = REAL_SOURCES.get(m)
+        if src and s.get(BenchmarkRun, src) and s.get(BenchmarkRun, src).status == "done":
+            run = subsets.slice_run(s, src, subset, name=f"{m} · {spec['label']} (real, sliced from {s.get(BenchmarkRun, src).name.split(' · ')[0]})", pinned=False)
+            run.config = {**(run.config or {}), "model_eval_id": me.id, "model_source": "real_slice", "model_override": {"llm_model": m}}
+            run_ids[m] = run.id
+            continue
+        preset = {**LOCAL_DEFAULT, **LOCAL_PRESETS.get(m, {}), "model": m}
+        key = f"{base.key}#local-llm={m}"
+        av = s.scalar(select(AgentVersion).where(AgentVersion.key == key))
+        if av is None:
+            av = AgentVersion(id=new_id("av"), agent_id=base.agent_id, key=key, label=f"Local sim · {m}"[:40], version=base.version,
+                              kind="mock", released_at=base.released_at, domain_id=base.domain_id,
+                              profile={**(base.profile or {}), "local_model_sim": {**preset, "latency_s": list(preset["latency_s"])},
+                                       "model_override": {"llm_model": m}, "base_av_id": base.id, "sim_base_key": base.key},
+                              description=f"LOCAL SIMULATION of the text model {m} on the mock workflow. Demo preset, not a measurement.")
+            s.add(av)
+            s.flush()
+        run = benchmark.create(s, spec["dataset_version_id"], av.id, ["dev", "val"], name=f"{m} · {spec['label']} (local simulation)",
+                               config={"task_ids": list(spec["task_ids"]), "subset": subset, "model_eval_id": me.id,
+                                       "model_source": "simulated", "model_override": {"llm_model": m}})
+        run_ids[m] = run.id
+    me.run_ids = run_ids
+    s.flush()
+    return me
+
+
+def run_local(me_id: str) -> None:
+    """Executes the simulated columns of a local evaluation (offline, seconds) and marks the evaluation done."""
+    with session() as s:
+        runs = dict(s.get(ModelEval, me_id).run_ids)
+        todo = [rid for rid in runs.values() if s.get(BenchmarkRun, rid).status == "pending"]
+    for rid in todo:
+        benchmark.start(rid, background=False)
+    with session() as s:
+        me = s.get(ModelEval, me_id)
+        sts = {s.get(BenchmarkRun, r).status for r in runs.values()}
+        me.status = "done" if sts == {"done"} else "failed"
+
+
 def start(me_id: str) -> None:
     """One model after another in a background thread (the agent is not loaded with parallel runs)."""
     def go():
@@ -143,6 +222,7 @@ def _model_row(s: Session, model: str, run: BenchmarkRun) -> dict:
     usd = _usd(model, sum(tin) / n, sum(tout) / n) if rs else None
     sr = m.get("success_rate")
     return {"model": model, "run_id": run.id, "status": run.status, "progress": run.progress, "tasks": len(rs),
+            "source": source_of(run),
             "success_rate": sr, "avg_quality": m.get("avg_quality"), "hard_pass_rate": m.get("hard_pass_rate"),
             "stage_pass_rate": (m.get("workflow") or {}).get("stage_pass_rate") or {},
             "first_failing_stage": (m.get("workflow") or {}).get("first_failing_stage") or {},
@@ -159,8 +239,11 @@ def detail(s: Session, me_id: str) -> dict:
         raise ValueError("unknown model evaluation")
     rows = [_model_row(s, m, s.get(BenchmarkRun, rid)) for m, rid in (me.run_ids or {}).items() if s.get(BenchmarkRun, rid)]
     done = [r for r in rows if r["tasks"]]
-    best_value = max((r for r in done if r["success_per_usd"] is not None), key=lambda r: r["success_per_usd"], default=None)
-    best_success = max(done, key=lambda r: (r["success_rate"] or 0, r["avg_quality"] or 0), default=None)
+    # real and simulated columns are never compared: badges go to the best of each kind (real only, when both exist)
+    kinds = {r["source"] for r in done}
+    pool = [r for r in done if r["source"] == "real"] if "real" in kinds and len(kinds) > 1 else done
+    best_value = max((r for r in pool if r["success_per_usd"] is not None), key=lambda r: r["success_per_usd"], default=None)
+    best_success = max(pool, key=lambda r: (r["success_rate"] or 0, r["avg_quality"] or 0), default=None)
     hidden = visibility.hidden_task_ids(s)
     tasks = []
     for tid in subsets.SUBSETS[me.subset]["task_ids"]:
@@ -174,7 +257,15 @@ def detail(s: Session, me_id: str) -> dict:
                 cells[m] = {"success": er.success, "score": er.weighted_score, "failure": er.failure_category, "execution_id": er.execution_id}
         tasks.append({"task_id": tid, "title": t.title if t else tid, "category": t.subcategory if t else "",
                       "difficulty": t.difficulty if t else "", "cells": cells})
-    return {**me.to_dict(), "rows": rows, "tasks": tasks, "best_value": best_value and best_value["model"],
+    by_source = {}
+    for kind in kinds:      # badges inside one source only; a group of one has nothing to be best of
+        grp = [r for r in done if r["source"] == kind]
+        if len(grp) < 2:
+            continue
+        bv = max((r for r in grp if r["success_per_usd"] is not None), key=lambda r: r["success_per_usd"], default=None)
+        bs = max(grp, key=lambda r: (r["success_rate"] or 0, r["avg_quality"] or 0))
+        by_source[kind] = {"best_value": bv and bv["model"], "best_success": bs["model"]}
+    return {**me.to_dict(), "rows": rows, "tasks": tasks, "by_source": by_source, "best_value": best_value and best_value["model"],
             "best_success": best_success and best_success["model"],
             "cost_note": "estimated from measured tokens x config.MODEL_PRICES; the provider's bill is the truth"}
 

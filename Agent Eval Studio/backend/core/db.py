@@ -51,3 +51,7 @@ def init_db() -> None:
     from .. import domains
     with session() as s:
         domains.sync(s)
+    with session() as s:
+        from ..services import benchmark
+        benchmark.backfill_costs(s)
+        benchmark.mark_debug_rounds(s)

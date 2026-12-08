@@ -59,6 +59,10 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
     every = [r for r in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done").order_by(BenchmarkRun.created_at))
              if not domain_id or (r.domain_id or "video_agent") == domain_id]
     avs = {a.id: a for a in s.scalars(select(AgentVersion))}
+    # 2026-12-08: intermediate debugging rounds (config.debug_round) stay in the database and on their own page, but are
+    # not the "current version" and not part of the trend, so a half-fixed build never reads as a regression
+    debug_rounds = [r for r in every if (r.config or {}).get("debug_round")]
+    every = [r for r in every if not (r.config or {}).get("debug_round")]
     focus_runs = [r for r in every if not sc.run_legacy(r)]
     latest = max(focus_runs, key=lambda r: r.created_at) if focus_runs else None      # the KPI: the run made most recently
     # the trend keeps the V4 fixture history (its own dataset tab) even in release focus; only stray rebuilds stay out
@@ -137,6 +141,7 @@ def overview(s: Session, domain_id: str | None = None, milestones_only: bool = F
         "domain_id": domain_id,
         "milestones_only": milestones_only,
         "pinned_count": pinned_count,
+        "debug_rounds": len(debug_rounds),
         "workflow_impact": workflow_impact(s, wf_trend),
         "focus": {"release_only": sc.active, "release_version_id": sc.release.id if sc.active else None},
     }

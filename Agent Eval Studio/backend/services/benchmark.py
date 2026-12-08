@@ -24,7 +24,7 @@ CANCEL: set[str] = set()
 
 
 # run-level settings that steer the benchmark itself and are never passed to the agent or folded into the cache key
-RUN_ONLY_KEYS = ("pinned", "task_ids")
+RUN_ONLY_KEYS = ("pinned", "task_ids", "debug_round")
 
 
 def samples_of(s: Session, dataset_version_id: str, splits: list[str] | None = None,
@@ -340,6 +340,67 @@ def results(s: Session, run_id: str) -> list[EvaluationResult]:
     return list(s.scalars(select(EvaluationResult).where(EvaluationResult.benchmark_run_id == run_id)))
 
 
+COST_PRICE_MODEL = "qwen4-max"      # the text model the real workflow runs used; the estimate says so (cost_basis)
+
+
+def cost_estimate(s: Session, rs: list, model: str | None = None) -> dict:
+    """Per-task cost for the cost axis. A reported cost wins; otherwise the run's measured tokens at the estimated
+    price of the text model (2026-12-08). Runs with neither (Mock, old imported reports) have no cost data: they are not
+    $0, they are unknown, and the charts keep them off the cost axis. Raw executions are never rewritten."""
+    from ..models import Execution
+    price = settings.MODEL_PRICES.get(model or COST_PRICE_MODEL) or settings.MODEL_PRICES[COST_PRICE_MODEL]
+    exe = {e.id: e for e in s.scalars(select(Execution).where(Execution.id.in_([r.execution_id for r in rs])))}
+    vals, from_tokens = [], 0
+    for r in rs:
+        if r.cost_usd and r.cost_usd > 0:
+            vals.append(r.cost_usd)
+            continue
+        tu = (exe[r.execution_id].token_usage if r.execution_id in exe else None) or {}
+        tin, tout = tu.get("input_tokens") or 0, tu.get("output_tokens") or 0
+        if tin or tout:
+            vals.append(tin * price[0] / 1e6 + tout * price[1] / 1e6)
+            from_tokens += 1
+    if not vals:
+        return {"cost_per_task_est_usd": None, "cost_basis": "none", "cost_coverage": 0.0}
+    basis = f"tokens × {model or COST_PRICE_MODEL} estimated price" if from_tokens else "reported cost"
+    if from_tokens and from_tokens < len(vals):
+        basis = f"reported cost, and tokens × {model or COST_PRICE_MODEL} estimated price where none was reported"
+    return {"cost_per_task_est_usd": round(statistics.mean(vals), 4), "cost_basis": basis, "cost_coverage": round(len(vals) / len(rs), 3)}
+
+
+# the two intermediate rounds of the v5.3 work: an 8-task exploration (5 dev failures + 3 val) and Core-14 round 1 of the
+# build before the final one. Kept as records; marked so default views and the trend leave them out.
+DEBUG_ROUNDS = ("bench_26120894c0a326", "bench_261208c9d52f33")
+
+
+def mark_debug_rounds(s: Session) -> int:
+    n = 0
+    for rid in DEBUG_ROUNDS:
+        run = s.get(BenchmarkRun, rid)
+        if run and not (run.config or {}).get("debug_round"):
+            run.config = {**(run.config or {}), "debug_round": True}
+            n += 1
+    s.flush()
+    return n
+
+
+def backfill_costs(s: Session) -> int:
+    """Idempotent: adds the cost-estimate keys to finished runs' metrics. No other metric is touched."""
+    n = 0
+    for run in s.scalars(select(BenchmarkRun).where(BenchmarkRun.status == "done")):
+        m = dict(run.metrics or {})
+        if not m or "cost_basis" in m:
+            continue
+        rs = results(s, run.id)
+        if rs:
+            m.update(cost_estimate(s, rs, (run.config or {}).get("model_override", {}).get("llm_model")
+                                   if isinstance((run.config or {}).get("model_override"), dict) else None))
+            run.metrics = m
+            n += 1
+    s.flush()
+    return n
+
+
 def metrics(s: Session, run_id: str) -> dict:
     rs = results(s, run_id)
     if not rs:
@@ -367,6 +428,7 @@ def metrics(s: Session, run_id: str) -> dict:
         "failure_rate": round(1 - sum(r.success for r in rs) / n, 4),
         "avg_latency_s": round(statistics.mean(r.latency_s for r in rs), 1),
         "cost_per_task_usd": round(statistics.mean(r.cost_usd for r in rs), 3),
+        **cost_estimate(s, rs, ((s.get(BenchmarkRun, run_id).config or {}).get("model_override") or {}).get("llm_model")),
         "retry_rate": round(sum(1 for r in rs if r.retry_count) / n, 4),
         "category_success": {k: round(sum(v) / len(v), 4) for k, v in sorted(cat.items())},
         "category_counts": {k: len(v) for k, v in sorted(cat.items())},

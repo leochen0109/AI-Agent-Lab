@@ -362,6 +362,11 @@ function CycleTimeline({ c }: { c: any }) {
               <div className="rounded-lg px-3 py-2 min-w-[170px]" style={{ border: "1px solid var(--line)" }} data-testid="cycle-iter" data-status={it.status}>
                 <div className="flex items-center gap-1.5 text-[11.5px]"><span className="faint num">{tr("Iter {n}", { n: it.iteration })}</span>
                   <span className="pill text-[10.5px]" style={{ color: fg, background: bg }}>{tr(it.status)}</span></div>
+                {(it.origin === "engineering" || it.small_sample || (it.iteration > 0 && it.origin === "auto")) && <div className="flex flex-wrap gap-1 mt-1" data-testid="cycle-iter-tags">
+                  {it.origin === "engineering" && <span className="pill text-[10px]" style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{tr("Engineering iteration (not auto-improver)")}</span>}
+                  {it.origin === "auto" && it.iteration > 0 && <span className="pill text-[10px]">{tr("Auto-improver")}</span>}
+                  {it.small_sample && <span className="pill text-[10px]" style={{ color: "var(--warn, #b7791f)", background: "var(--warn-soft, #fdf3dc)" }}>{tr("Small sample (8 tasks)")}</span>}
+                </div>}
                 <div className="text-[13px] font-medium mt-0.5">{it.run_id ? <Link className="hover:underline" href={`/benchmarks/?id=${it.run_id}`}>{it.label}</Link> : (it.label || tr("no run (patch proposed)"))}</div>
                 <div className="text-[12px] num mt-0.5">dev {pct(it.dev, 0)} {dd !== null && <span style={{ color: dd > 0 ? "var(--good)" : dd < 0 ? "var(--bad)" : "var(--ink-3)" }}>{sign(dd)}</span>}</div>
                 <div className="text-[12px] num">val {pct(it.val, 0)} {dv !== null && <span style={{ color: dv > 0 ? "var(--good)" : dv < 0 ? "var(--bad)" : "var(--ink-3)" }}>{sign(dv)}</span>}

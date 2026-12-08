@@ -47,6 +47,18 @@ function pickDefault(runs: any[]): string[] {
   return pickFrom(runs.filter((r) => r.status === "done"));
 }
 
+/** Cost per task for the charts: the reported cost, else the token-based estimate; null when neither exists (Mock, old reports). */
+export const costOf = (m: any): { v: number | null; est: boolean } => {
+  const rep = Number(m?.cost_per_task_usd || 0);
+  if (rep > 0) return { v: rep, est: false };
+  const e = m?.cost_per_task_est_usd;
+  return e ? { v: Number(e), est: true } : { v: null, est: false };
+};
+const costText = (m: any) => { const c = costOf(m); return c.v === null ? "–" : `${c.est ? "≈ " : ""}${usd(c.v)}`; };
+/** 2026-12-08: intermediate debugging rounds are marked on the run (config.debug_round) and stay out of the default views. */
+const isDebug = (r: any) => !!r?.config?.debug_round;
+const FAMILY_ORDER = ["V1", "V2", "V3", "REAL", "WF", "CODE-V1", "CODE-V2"];
+
 /** Same caliber (2026-12-08): runs compare by default only within one dataset version AND one task subset. */
 const gk = (r: any) => r.group || r.dataset_version_id;
 
@@ -95,7 +107,9 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
   const showMock = true;                                  // the basis decides (Simulated data), not a separate switch
   const mockCount = allRuns.filter((r) => !isRealRun(r)).length;
   const ticked = ids ? ids.split(",") : [];
-  const runs = (milestones ? focusRuns.filter((r) => r.config?.pinned) : focusRuns).filter((r) => showMock || isRealRun(r) || ticked.includes(r.id) || r.status !== "done");  // runs that need action stay listed
+  const showDebug = q.get("debug") === "1";
+  const debugRuns = focusRuns.filter((r) => isDebug(r) && r.status === "done");
+  const runs = (milestones ? focusRuns.filter((r) => r.config?.pinned) : focusRuns).filter((r) => showDebug || !isDebug(r) || ticked.includes(r.id) || r.status !== "done").filter((r) => showMock || isRealRun(r) || ticked.includes(r.id) || r.status !== "done");  // runs that need action stay listed
   const [expand, setExpand] = useState(false);
   const { lang } = useLang();
   const [resumeErr, setResumeErr] = useState<Error>();
@@ -106,7 +120,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
   const doms = useApi<any[]>("/domains");
   const tr = useT();
   const router = useRouter();
-  const sel = ids ? ids.split(",") : pickDefault(focusRuns);
+  const sel = ids ? ids.split(",") : pickDefault(focusRuns.filter((r) => !isDebug(r)));
   const cmp = useApi<any>(sel.length ? `/benchmarks/compare?ids=${sel.join(",")}` : null);
   const [only, setOnly] = useState<"all" | "diff" | "regress">("diff");
   const [filters, setFilters] = useState<{ category: string; difficulty: string; origin: string }>({ category: "", difficulty: "", origin: "" });
@@ -156,6 +170,9 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
           </div>
 
           <ScopeSelect value={scope} onChange={(s) => setQuery({ scope: s, ids: null }, true)} available={avail} testId="bench-scope" />
+          {debugRuns.length > 0 && <button className={`btn btn-sm ${showDebug ? "btn-primary" : ""}`} data-testid="bench-debug-toggle"
+            title={tr("Intermediate rounds from fixing the agent: kept for the record, left out of trends and default comparisons")}
+            onClick={() => setQuery({ debug: showDebug ? null : "1" }, true)}>{tr("Debug rounds")} <span className="faint num">{debugRuns.length}</span></button>}
           <button className="btn btn-sm btn-ghost" data-testid="runs-expand" onClick={() => setExpand(!expand)}>{tr(expand ? "Collapse" : "Expand")}</button>
         </div>}>
         <div className={`${expand ? "max-h-[640px]" : "max-h-[168px]"} overflow-auto scroll-thin mt-2`} data-testid="runs-table">
@@ -165,7 +182,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
               {runs.map((r) => (
                 <tr key={r.id} className="click" onClick={() => router.push(`/benchmarks/?id=${r.id}`)}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" disabled={r.status !== "done"} checked={sel.includes(r.id)} onChange={() => toggle(r.id)} /></td>
-                  <td className="font-medium" title={r.name}>{r.display_name || r.name}</td>
+                  <td className="font-medium" title={r.name}>{r.display_name || r.name}{isDebug(r) && <span className="tag ml-1.5" title={tr("Debug round: an intermediate attempt while fixing the agent")}>{tr("debug")}</span>}</td>
                   <td><Agent label={r.label} keyName={r.agent_key} /></td>
                   <td className="text-[12px] muted whitespace-nowrap" data-testid="run-dataset" title={r.dataset_version_id}>{r.dataset || r.dataset_version_id.slice(-6)}{r.subset_label ? ` · ${r.subset_label}` : ""}</td>
                   <td><span className="inline-flex items-center gap-1.5">{r.status === "running" ? <Progress p={r.progress} /> : <Status s={r.status} />}
@@ -174,7 +191,7 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                   <td className="num">{pct(r.metrics?.success_rate)}</td>
                   <td className="num">{fx(r.metrics?.avg_quality)}</td>
                   <td className="num" style={{ color: r.metrics?.regression_rate ? "var(--bad)" : undefined }}>{r.metrics?.regression_rate === undefined ? "–" : pct(r.metrics.regression_rate)}</td>
-                  <td className="mono text-[11px] faint">{r.rubric_version} · {judge(r.judge_version)} · {r.scoring_version}</td>
+                  <td className="text-[11.5px] faint whitespace-nowrap" title={`${r.rubric_version} · ${r.judge_version} · ${r.scoring_version}`}>{judge(r.judge_version)}</td>
                   <td className="faint text-[12px]">{ago(r.created_at)}</td>
                 </tr>
               ))}
@@ -211,17 +228,17 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
               </div>
             </Card>
           )}
-          <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, R.length)}, minmax(0, 1fr))` }}>
+          <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${R.length > 3 ? 300 : 240}px, 1fr))` }}>
             {R.map((r: any) => { const m = (filtered && fm[r.id]) || r.metrics; return (
               <div key={r.id} className="card p-4" data-testid="run-kpis" data-demo-target="run-kpis">
-                <div className="flex items-center gap-2"><Agent label={r.label} /><span className="faint text-[12px] truncate">{r.name}</span><Link href={`/benchmarks/?id=${r.id}`} className="ml-auto faint text-[12px] hover:underline">{tr("details →")}</Link></div>
+                <div className="flex items-center gap-2"><Agent label={r.label} /><span className="faint text-[12px] truncate" title={r.name}>{allRuns.find((x) => x.id === r.id)?.display_name || r.name}</span><Link href={`/benchmarks/?id=${r.id}`} className="ml-auto faint text-[12px] hover:underline">{tr("details →")}</Link></div>
                 {filtered && fm[r.id] && <div className="text-[11.5px] mt-1" style={{ color: "var(--accent)" }} data-testid="kpis-filtered">{tr("Filtered: {n} of {t} tasks", { n: fm[r.id].tasks, t: r.metrics.tasks })}</div>}
-                <div className="grid grid-cols-3 gap-2 mt-3">
+                <div className={`grid gap-2 mt-3 ${R.length > 3 ? "grid-cols-2" : "grid-cols-3"}`}>
                   <Metric l={tr("Success")} v={m.tasks === 0 ? "–" : pct(m.success_rate, 1)} />
                   <Metric l={tr("Quality")} v={fx(m.avg_quality)} />
                   <Metric l={tr("Hard pass")} v={pct(m.hard_pass_rate, 0)} />
                   <Metric l={tr("Latency")} v={secs(m.avg_latency_s)} />
-                  <Metric l={tr("Cost / task")} v={usd(m.cost_per_task_usd)} />
+                  <Metric l={tr("Cost / task")} v={costText(m.cost_per_task_est_usd !== undefined || m.cost_per_task_usd ? m : r.metrics)} />
                   <Metric l={tr("Regression")} v={r.metrics.regression_rate === undefined ? "–" : pct(r.metrics.regression_rate)} bad={!!r.metrics.regression_rate} />
                 </div>
               </div>
@@ -243,14 +260,17 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
                 };
               }} />
             </Card>
-            <Card title={tr("Version trend")} sub={tr("Success rate across releases (all runs on this dataset version)")}>
+            <Card title={tr("Version trend")} sub={tr("Success rate across releases on the same dataset version and the same task set; debug rounds are left out")}>
               <Chart height={260} onClick={(p) => p.data?.id && router.push(`/benchmarks/?id=${p.data.id}`)} option={(t) => {
                 const b = base(t);
-                const dv = R[0]?.dataset_version_id;
-                const hist = runs.filter((r) => r.status === "done" && r.dataset_version_id === dv).slice().reverse();
+                const g = R[0] ? (allRuns.find((x) => x.id === R[0].id) ? gk(allRuns.find((x) => x.id === R[0].id)) : R[0].dataset_version_id) : null;
+                const inG = allRuns.filter((r) => r.status === "done" && gk(r) === g && !isDebug(r));
+                const pinned = inG.filter((r) => r.config?.pinned);
+                const fam = (r: any) => { const i = FAMILY_ORDER.indexOf(agentFamily(r.label)); return i < 0 ? 99 : i; };
+                const hist = (pinned.length >= 2 ? pinned : inG).slice().sort((a, b) => fam(a) - fam(b) || a.created_at - b.created_at);
                 return {
                   ...b, tooltip: { ...b.tooltip, trigger: "axis", valueFormatter: (v: number) => pct(v) }, legend: { ...b.legend, data: [tr("Success rate"), tr("Regression rate")] },
-                  xAxis: { type: "category", data: hist.map((r) => `${nm(r.label)}\n${new Date(r.created_at * 1000).toLocaleDateString()}`), ...b.axis },
+                  xAxis: { type: "category", data: hist.map((r) => `${r.display_name ? String(r.display_name).split(" · ")[0] : nm(r.label)}${isRealRun(r) ? "" : `\n${tr("simulated")}`}`), ...b.axis },
                   yAxis: { type: "value", min: 0, max: 1, ...b.axis, axisLabel: { ...b.axis.axisLabel, formatter: (v: number) => `${v * 100}%` } },
                   series: [
                     { name: tr("Success rate"), type: "line", data: hist.map((r) => ({ value: r.metrics.success_rate, id: r.id })), lineStyle: { width: 2, color: t.s1 }, itemStyle: { color: t.s1 }, symbolSize: 9 },
@@ -282,17 +302,33 @@ function Compare({ runs: allRuns, ids, domain, milestones, reload }: { runs: any
             <Card title={tr("Quality vs cost")} sub={tr("One point per version · bubble size = average latency")}>
               <Chart height={Math.max(220, cats.length * 34 + 60)} onClick={(p) => p.data?.[3] && router.push(`/benchmarks/?id=${p.data[3]}`)} option={(t) => {
                 const b = base(t);
+                // 2026-12-08: runs with no cost data (Mock, old imported reports) sit in their own strip left of the axis,
+                // never on the $0 line; bubble size spans the shown runs' min..max latency
+                const cs = R.map((r: any) => costOf(r.metrics));
+                const maxC = Math.max(0.01, ...cs.map((c: any) => c.v || 0));
+                const lat = R.map((r: any) => Number(r.metrics.avg_latency_s || 0));
+                const lo = Math.min(...lat), hi = Math.max(...lat);
+                const size = (l: number) => 16 + (hi > lo ? ((l - lo) / (hi - lo)) * 26 : 8);
+                const stripMin = -maxC * 0.32, stripMax = -maxC * 0.06;
+                let nIdx = 0;
+                const nNo = cs.filter((c: any) => c.v === null).length;
+                const xOf = (c: any) => c.v !== null ? c.v : stripMin + (stripMax - stripMin) * ((nIdx++ + 0.5) / Math.max(1, nNo));
                 return {
                   ...b, grid: { ...b.grid, top: 30, right: 30 }, legend: { ...b.legend, data: labels.map(nm) },
-                  tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => tr("{s}<br/>quality {q} · cost {c} / task<br/>latency {l} · success {r}", { s: p.seriesName, q: fx(p.data[1]), c: usd(p.data[0]), l: secs(p.data[2]), r: pct(p.data[4]) }) },
-                  xAxis: { type: "value", name: tr("cost per task (USD)"), nameLocation: "middle", nameGap: 26, ...b.axis, scale: true },
+                  tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => tr("{s}<br/>quality {q} · cost {c} / task<br/>latency {l} · success {r}", { s: p.seriesName, q: fx(p.data[1]), c: p.data[5] === null ? tr("no cost data") : `${p.data[6] ? "≈ " : ""}${usd(p.data[5])}`, l: secs(p.data[2]), r: pct(p.data[4]) }) },
+                  xAxis: { type: "value", name: tr("cost per task (USD, estimated from tokens)"), nameLocation: "middle", nameGap: 26, ...b.axis, min: nNo ? stripMin * 1.1 : 0, max: maxC * 1.15,
+                    axisLabel: { ...b.axis.axisLabel, formatter: (v: number) => (v < 0 ? "" : usd(v)) } },
                   yAxis: { type: "value", name: tr("avg quality"), min: 0, max: 1, ...b.axis },
                   series: R.map((r: any, i: number) => ({
                     name: nm(r.label), type: "scatter",
                     itemStyle: { color: agentHex(t, r.label), opacity: 0.7, borderColor: t.panel, borderWidth: 2 },
-                    symbolSize: (d: any) => 14 + Math.min(30, (d[2] || 0) / 2),
+                    symbolSize: (d: any) => size(d[2] || 0),
                     label: { show: true, position: (["right", "left", "top", "bottom"] as const)[i % 4], formatter: nm(r.label), color: t.ink, fontSize: 11 },
-                    data: [[r.metrics.cost_per_task_usd, r.metrics.avg_quality, r.metrics.avg_latency_s, r.id, r.metrics.success_rate]],
+                    labelLayout: { hideOverlap: true, moveOverlap: "shiftY" },
+                    ...(i === 0 && nNo ? { markArea: { silent: true, itemStyle: { color: t["panel-2"] || "rgba(128,128,128,.08)" },
+                      label: { show: true, position: "insideTop", formatter: tr("no cost data"), color: t["ink-3"] || t.ink, fontSize: 11 },
+                      data: [[{ xAxis: stripMin * 1.1 }, { xAxis: stripMax * 0.4 }]] } } : {}),
+                    data: [[xOf(cs[i]), r.metrics.avg_quality, r.metrics.avg_latency_s, r.id, r.metrics.success_rate, cs[i].v, cs[i].est]],
                   })),
                 };
               }} />
@@ -463,7 +499,7 @@ function RunDetail({ id }: { id: string }) {
         <Kpi label={tr("Avg quality")} value={fx(m.avg_quality)} />
         <Kpi label={tr("Hard-constraint pass")} value={pct(m.hard_pass_rate)} />
         <Kpi label={tr("Avg latency")} value={secs(m.avg_latency_s)} />
-        <Kpi label={tr("Cost per task")} value={usd(m.cost_per_task_usd)} />
+        <Kpi label={tr("Cost per task")} value={costText(m)} sub={costOf(m).est ? tr("estimated from tokens") : costOf(m).v === null ? tr("no cost data") : undefined} />
         <Kpi label={tr("Regression rate")} value={m.regression_rate === undefined ? "–" : pct(m.regression_rate)} tone={m.regression_rate ? "bad" : undefined}
           sub={m.regressed_tasks ? tr("{a} regressed · {b} improved", { a: m.regressed_tasks.length, b: m.improved_tasks.length }) : tr("no baseline")} />
       </div>

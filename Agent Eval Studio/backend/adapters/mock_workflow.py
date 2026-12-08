@@ -146,12 +146,17 @@ def _edit(rng: random.Random, f: dict, spec: dict) -> dict:
     return after
 
 
-def run(key: str, label: str, task: dict, cfg: dict, emit, disabled: list[str] | tuple = ()) -> ExecutionResult:
+def run(key: str, label: str, task: dict, cfg: dict, emit, disabled: list[str] | tuple = (), local: dict | None = None) -> ExecutionResult:
     """disabled: faults an auto-improvement candidate (spec v5.3 E53-1) has patched out. The random draws stay the same
     (the key is the base version's), so the candidate differs from its base only where the patch says."""
     spec = task["workflow"]
-    rng = random.Random(int(sha(f"wf|{key}|{task['fingerprint']}|{cfg.get('config_hash', '')}"), 16))
+    # local: a model-evaluation simulation (2026-12-08): the model's name seeds the draws, its preset scales every fault
+    # probability, and latency / tokens follow the preset. Everything stays MOCK; it says nothing about the real model.
+    salt = f"|{local['model']}" if local else ""
+    rng = random.Random(int(sha(f"wf|{key}{salt}|{task['fingerprint']}|{cfg.get('config_hash', '')}"), 16))
     f = dict(FAULTS.get(label, FAULTS["V2"]))
+    if local:
+        f = {k: (round(v * float(local["fault_scale"]), 4) if isinstance(v, float) else v) for k, v in f.items()}
     for k in disabled or ():
         if k in f and k != "states":
             f[k] = 0.0
@@ -168,4 +173,11 @@ def run(key: str, label: str, task: dict, cfg: dict, emit, disabled: list[str] |
                                                  **({"semantic": {"shots": sem, "covers_script": True, "follows_skill": True}} if sem else {})}}
     res.latency_s = round(rng.uniform(20, 60), 1)
     res.est_cost_usd = 0.0
+    if local:
+        lo, hi = local["latency_s"]
+        res.latency_s = round(rng.uniform(lo, hi), 1)
+        res.token_usage = {"calls": int(local["calls"] * rng.uniform(.85, 1.2)), "simulated": True,
+                           "input_tokens": int(local["tokens_in"] * rng.uniform(.85, 1.2)),
+                           "output_tokens": int(local["tokens_out"] * rng.uniform(.8, 1.25))}
+        res.output["manifest"]["simulated_model"] = local["model"]
     return res
