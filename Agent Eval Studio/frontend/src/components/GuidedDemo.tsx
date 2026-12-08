@@ -60,17 +60,45 @@ export const DEMO_STEPS: DemoStep[] = [
   },
   {
     nav: "/tasks/", route: "/taxonomy/", title: "Sub-classes: Real Briefs Sorted into tax-v2",
+    href: (e) => (e.taxonomy_node_id ? `/taxonomy/?node=${e.taxonomy_node_id}` : "/taxonomy/"),
+    evidence: (e) => e.taxonomy_node_id,
+    points: [
+      "tax-v1 stopped at two levels. tax-v2 adds a third: 18 sub-classes designed from the real corpus (11 for generation briefs, 7 for edits), each with a definition, verbatim examples and boundary rules.",
+      "The map shows the hierarchy and how many real briefs each sub-class holds; click a node or a bar and the cases below follow.",
+      "One brief gets one primary sub-class (what the film is for), up to two secondary ones, and traits (subject, sound, constraints, clarity). A low-margin tag is flagged for review instead of guessed.",
+    ],
+    cues: [
+      { text: "The sub-class map: sunburst for the hierarchy, bars for the counts. Click to filter.", target: "subclass-chart" },
+      { text: "The sub-class list with counts; filter by sub-class or trait.", target: "subclass-tree" },
+      { text: "Definition, boundary rules and verbatim examples of the picked sub-class.", target: "subclass-spec" },
+      { text: "Real cases in that sub-class: original text, primary and secondary tags.", target: "subclass-cases" },
+    ],
+  },
+  {
+    nav: "/labeling/", route: "/labeling/", title: "Calibrating tax-v2 Tags in Data Labeling",
+    href: (e) => (e.taxonomy_case_id ? `/labeling/?tab=tax2&queue=all&item=${e.taxonomy_case_id}` : "/labeling/?tab=tax2"),
+    evidence: (e) => e.taxonomy_case_id,
+    points: [
+      "Every requirement arrives with the rule's pre-label: primary sub-class, secondary sub-classes, traits and the rule's basis. Low-confidence tags come first.",
+      "A person confirms the label or changes any of the 18 sub-classes and the traits. The save writes the tag back as calibrated by a person.",
+      "Human agreement with the rule is counted on calibrated tags only; nothing is saved in the demo.",
+    ],
+    cues: [
+      { text: "Queues (all to label, low confidence first, calibrated, all) and the human-agreement figure.", target: "tax2-labeling" },
+      { text: "The AI pre-label with its rule basis and scores.", target: "tax2-ai" },
+      { text: "Change the primary, secondary and traits, then save (not in the demo).", target: "tax2-calibrate" },
+    ],
+  },
+  {
+    nav: "/tasks/", route: "/taxonomy/", title: "Requirement to Rubric: One Case End to End",
     href: (e) => (e.taxonomy_case_id ? `/taxonomy/?node=${e.taxonomy_node_id || ""}&case=${e.taxonomy_case_id}` : "/taxonomy/"),
     evidence: (e) => e.taxonomy_case_id,
     points: [
-      "tax-v1 stopped at two levels. tax-v2 adds a third: 18 sub-classes designed from the real corpus (11 for generation briefs, 7 for edits), each with a definition, verbatim examples and boundary rules.",
-      "One brief gets one primary sub-class (what the film is for), up to two secondary ones, and traits (subject, sound, constraints, clarity). A low-margin tag is flagged for review instead of guessed.",
-      "The whole corpus was tagged in one batch, and a person can correct any tag. The tags are a lens only: tasks, Rubrics and the frozen Core-14 are untouched.",
+      "The chain: original requirement, refined tags (primary and secondary), derived tasks, Rubric review state and criteria.",
+      "The last link is the basis of the latest verdict, criterion by criterion with the evidence.",
+      "The tags are a lens only: tasks, Rubrics and the frozen Core-14 are untouched.",
     ],
     cues: [
-      { text: "The sub-class tree with counts per sub-class; filter by sub-class or trait.", target: "subclass-tree" },
-      { text: "Definition, boundary rules and verbatim examples of the picked sub-class.", target: "subclass-spec" },
-      { text: "Real cases in that sub-class: original text, primary and secondary tags.", target: "subclass-cases" },
       { text: "One case end to end: requirement, tags, derived tasks, Rubric review and the basis of the latest verdict.", target: "case-chain" },
     ],
   },
@@ -83,7 +111,7 @@ export const DEMO_STEPS: DemoStep[] = [
       "Labeler and AI agreement are recorded; labels export as JSON or CSV or flow into a new draft dataset version.",
     ],
     cues: [
-      { text: "Five kinds of work: task samples, gold references, stage quality, result review, shot spot checks.", target: "labeling-tabs" },
+      { text: "Six kinds of work: requirement tags (tax-v2), task samples, gold references, stage quality, result review, shot spot checks.", target: "labeling-tabs" },
       { text: "Queue, state (to label, labeled, disputed) and export.", target: "label-toolbar" },
       { text: "The AI suggestion and the choices; keys 1-9 pick, Enter saves (nothing is saved in the demo).", target: "label-form" },
     ],

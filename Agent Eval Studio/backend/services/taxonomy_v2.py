@@ -475,3 +475,96 @@ def brief_tags(s: Session) -> dict[str, dict]:
         out[t.requirement_id] = {"primary": p, "secondary": [_node_ref(s, x) for x in t.secondary_node_ids or []],
                                  "status": t.status, "source": t.source}
     return out
+
+
+# ------------------------------------------------------------------ labeling: AI pre-label, person decides (2026-12-08)
+LABEL_QUEUES = [("todo", "All to label", "Every requirement a person has not calibrated yet, low-confidence first"),
+                ("needs_review", "Low confidence first", "Only tags the rule marked needs_review"),
+                ("calibrated", "Calibrated by a person", "Tags a person confirmed or changed"),
+                ("all", "All requirements", "Every tagged requirement")]
+
+
+def _ai_of(s: Session, r: Requirement, tag: RequirementTag) -> dict:
+    """The rule's pre-label: the stored `auto` of a corrected tag, else the tag itself. The reason is the rule's own score line."""
+    base = tag.auto if (tag.source == "human" and tag.auto) else {"primary": tag.primary_node_id, "secondary": tag.secondary_node_ids,
+                                                                   "traits": tag.traits, "scores": tag.scores}
+    live = tag_text(r.text)
+    scores = base.get("scores") or {}
+    return {"primary": _node_ref(s, base.get("primary", "")), "secondary": [_node_ref(s, x) for x in base.get("secondary") or []],
+            "traits": base.get("traits") or [], "scores": scores,
+            "reason": live["reason"] if not tag.auto or tag.source != "human" else
+            f"{_code_of(base.get('primary', ''))}: rule score {max(scores.values()) if scores else 0:g}",
+            "confidence": tag.confidence if tag.source != "human" else live["confidence"],
+            "needs_review": (tag.status == "needs_review") if tag.source != "human" else live["status"] == "needs_review"}
+
+
+def _code_of(nid: str) -> str:
+    return nid[4:] if nid.startswith("tx2_") else nid
+
+
+def _same(ai: dict, tag: RequirementTag) -> dict:
+    a_p, a_s, a_t = ai["primary"]["id"], sorted(x["id"] for x in ai["secondary"]), sorted(ai["traits"])
+    return {"primary": a_p == tag.primary_node_id, "secondary": a_s == sorted(tag.secondary_node_ids or []), "traits": a_t == sorted(tag.traits or [])}
+
+
+def label_items(s: Session, queue: str = "todo", q: str = "", limit: int = 500) -> dict:
+    """The labeling queue. Hidden test samples never appear: they are excluded, not masked."""
+    from . import visibility
+    hidden = visibility.hidden_requirement_ids(s)
+    rows = []
+    for tag in s.scalars(select(RequirementTag).where(RequirementTag.taxonomy_version == TAX2).order_by(RequirementTag.created_at)):
+        r = s.get(Requirement, tag.requirement_id)
+        if r is None or r.id in hidden:
+            continue
+        ai = _ai_of(s, r, tag)
+        human = tag.source == "human"
+        agree = _same(ai, tag) if human else None
+        state = "pending" if not human else ("done" if all(agree.values()) else "disputed")
+        if human is False and ai["needs_review"]:
+            state = "needs_review"
+        if queue == "todo" and human or queue == "needs_review" and (human or not ai["needs_review"]) or queue == "calibrated" and not human:
+            continue
+        if q and q.lower() not in (r.text or "").lower():
+            continue
+        rows.append({"requirement_id": r.id, "text": r.text, "origin": r.origin, "language": r.language, "state": state, "ai": ai,
+                     "current": {"primary": _node_ref(s, tag.primary_node_id), "secondary": [_node_ref(s, x) for x in tag.secondary_node_ids or []],
+                                 "traits": tag.traits or [], "source": tag.source, "reviewer": tag.reviewer, "note": tag.reason if human else ""},
+                     "agree": agree})
+    rank = {"needs_review": 0, "pending": 1, "disputed": 2, "done": 3}
+    rows.sort(key=lambda x: (rank[x["state"]], x["ai"]["confidence"] if isinstance(x["ai"]["confidence"], (int, float)) else 0))
+    return {"queue": queue, "count": len(rows), "items": rows[:limit]}
+
+
+def label_queues(s: Session) -> list[dict]:
+    out = []
+    for key, name, desc in LABEL_QUEUES:
+        its = label_items(s, key)["items"]
+        st = Counter(i["state"] for i in its)
+        out.append({"id": key, "name": name, "description": desc, "total": len(its), "pending": st["pending"] + st["needs_review"],
+                    "needs_review": st["needs_review"], "done": st["done"], "disputed": st["disputed"]})
+    return out
+
+
+def label_agreement(s: Session) -> dict:
+    """Human vs rule over the tags a person calibrated (hidden samples excluded): primary, secondary set, traits, and all three."""
+    from . import visibility
+    hidden = visibility.hidden_requirement_ids(s)
+    n = p = sec = tr = full = 0
+    by: Counter = Counter()
+    changed = []
+    for tag in s.scalars(select(RequirementTag).where(RequirementTag.taxonomy_version == TAX2, RequirementTag.source == "human")):
+        r = s.get(Requirement, tag.requirement_id)
+        if r is None or r.id in hidden or not tag.auto:
+            continue
+        ag = _same(_ai_of(s, r, tag), tag)
+        n += 1
+        p += ag["primary"]
+        sec += ag["secondary"]
+        tr += ag["traits"]
+        full += all(ag.values())
+        by[tag.reviewer] += 1
+        if not ag["primary"]:
+            changed.append({"requirement_id": r.id, "from": _node_ref(s, (tag.auto or {}).get("primary", ""))["name"], "to": _node_ref(s, tag.primary_node_id)["name"]})
+    rate = lambda x: round(x / n, 4) if n else None
+    return {"labeled": n, "primary": rate(p), "secondary": rate(sec), "traits": rate(tr), "overall": rate(full),
+            "by_labeler": dict(by), "primary_changes": changed[:20]}

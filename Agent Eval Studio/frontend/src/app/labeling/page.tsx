@@ -9,11 +9,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { API, api, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Card, Empty, ErrorBox, Loading, PageHead, Toast } from "@/components/ui";
+import { Tax2Labeling } from "@/components/Tax2Labeling";
 import { ReviewsWorkspace } from "@/components/ReviewsWorkspace";
 import { WorkflowWorkspace } from "@/components/WorkflowParts";
 import { STAGE_LABEL } from "@/components/Workflow";
 
-const TABS: [string, string][] = [["task", "Task samples"], ["reference", "Gold references"], ["stage", "Stage quality"],
+const TABS: [string, string][] = [["tax2", "Requirement tags (tax-v2)"], ["task", "Task samples"], ["reference", "Gold references"], ["stage", "Stage quality"],
   ["review", "Result review"], ["spot", "Shot spot review"]];
 const STATES: [string, string][] = [["pending", "To label"], ["done", "Labeled"], ["disputed", "Disputed"], ["seeded", "AI pre-label (auto-adopted)"]];
 const FIELD_LABEL: Record<string, string> = { category: "Category", difficulty: "Difficulty", keep: "Keep in set", ambiguous: "Ambiguous",
@@ -47,7 +48,7 @@ export default function Labeling() {
             style={tab === k ? { borderColor: "var(--accent)", color: "var(--accent)", fontWeight: 600 } : { borderColor: "transparent", color: "var(--ink-2)" }}>{tr(label)}</button>
         ))}
       </div>
-      {tab === "review" ? <ReviewsWorkspace /> : tab === "spot" ? <><LocalCreationCard /><MediaSpotCard /><WorkflowWorkspace sections={["spot"]} /></>
+      {tab === "tax2" ? <Tax2Labeling who={who} onSaved={() => agree.reload()} /> : tab === "review" ? <ReviewsWorkspace /> : tab === "spot" ? <><LocalCreationCard /><MediaSpotCard /><WorkflowWorkspace sections={["spot"]} /></>
         : <LabelWorkspace key={tab} targetType={tab} who={who} onSaved={() => agree.reload()} />}
     </div>
   );

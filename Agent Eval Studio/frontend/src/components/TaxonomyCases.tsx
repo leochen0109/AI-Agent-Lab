@@ -6,6 +6,7 @@ import Link from "next/link";
 import React, { useState } from "react";
 import { api, pct, setQuery, useApi, useQuery } from "@/lib/api";
 import { currentLang, useT } from "@/lib/i18n";
+import { Chart, base } from "@/components/Chart";
 import { Card, Empty, ErrorBox, Loading, Origin } from "@/components/ui";
 
 const zh = () => currentLang() === "zh";
@@ -40,7 +41,8 @@ export function SubclassExplorer() {
   const picked = t.leaves.find((l: any) => l.id === node);
   return (
     <div className="mt-3" data-testid="subclass-explorer">
-      <Card title={tr("Sub-classes (tax-v2)")} sub={tr("{n} requirements tagged · {r} need review · {h} confirmed by a person", { n: t.summary.total, r: t.summary.needs_review, h: t.summary.human })}
+      <SubclassMap t={t} node={node} />
+      <Card className="mt-3" title={tr("Sub-classes (tax-v2)")} sub={tr("{n} requirements tagged · {r} need review · {h} confirmed by a person", { n: t.summary.total, r: t.summary.needs_review, h: t.summary.human })}
         attrs={{ "data-demo-target": "subclass-tree" }} right={<button className="btn btn-sm" data-testid="tx2-clear" onClick={() => setQuery({ node: null, trait: null, tagstatus: null, case: null })}>{tr("Clear filters")}</button>}>
         <div className="text-[12.5px] muted mb-2" data-testid="tx2-principle">{tr("Primary = what the film is for. Secondary = up to two more purposes that clearly apply. Traits = facts about the brief (subject, sound, constraints, clarity).")}</div>
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
@@ -99,6 +101,62 @@ export function SubclassExplorer() {
         {rid ? <CaseChain rid={rid} /> : <Card><Empty>{tr("Pick a case to follow it from the requirement to the Rubric.")}</Empty></Card>}
       </div>
     </div>
+  );
+}
+
+/** Interactive map of the 18 sub-classes: a sunburst for the hierarchy and bars for the counts. Click a node or a bar and the cases below follow. */
+function SubclassMap({ t, node }: { t: any; node: string }) {
+  const tr = useT();
+  const parents: string[] = Array.from(new Set(t.leaves.map((l: any) => l.parent)));
+  const max = Math.max(1, ...t.leaves.map((l: any) => l.primary_count + l.secondary_count));
+  const pick = (id: string) => setQuery({ node: node === id ? null : id, case: null });
+  const total = t.leaves.reduce((a: number, l: any) => a + l.primary_count, 0);
+  return (
+    <Card title={tr("Sub-class map")} sub={tr("Inner ring: level-2 class · outer ring: level-3 sub-class (size = primary tags) · click to list its cases below")}
+      attrs={{ "data-testid": "tx2-chart", "data-demo-target": "subclass-chart" }}>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-4 items-start">
+        <Chart height={380} onClick={(p) => { const id = p.data?.leafId; if (id) pick(id); }} option={(th) => {
+          const b = base(th);
+          const cols = [th.s1, th.s2, th.s3, th.s7];
+          return {
+            tooltip: { ...b.tooltip, trigger: "item", formatter: (p: any) => `${p.name}: <b>${p.data?.leafId ? p.data.count : p.value}</b> ${tr("requirements")}` },
+            series: [{
+              type: "sunburst", radius: ["14%", "94%"], sort: undefined, nodeClick: false,
+              itemStyle: { borderColor: th.panel, borderWidth: 2, borderRadius: 4 },
+              label: { color: "#fff", fontSize: 11, minAngle: 14, overflow: "truncate" },
+              levels: [{}, { r0: "14%", r: "46%", label: { rotate: "tangential", fontWeight: 600 } }, { r0: "46%", r: "94%", label: { rotate: "radial" } }],
+              data: parents.map((p, i) => ({
+                name: tr(p), itemStyle: { color: cols[i % cols.length] },
+                children: t.leaves.filter((l: any) => l.parent === p).map((l: any) => ({
+                  name: nodeName(l), leafId: l.id, count: l.primary_count, value: Math.max(l.primary_count, 0.35),
+                  itemStyle: { color: cols[i % cols.length], opacity: node && node !== l.id ? 0.35 : l.primary_count ? 0.85 : 0.25, borderColor: node === l.id ? th.ink : th.panel, borderWidth: node === l.id ? 3 : 2 },
+                })),
+              })),
+            }],
+          };
+        }} />
+        <div data-testid="tx2-bars" className="space-y-3">
+          {parents.map((p) => (
+            <div key={p}>
+              <div className="text-[12px] faint mb-1">{tr(p)}</div>
+              {t.leaves.filter((l: any) => l.parent === p).map((l: any) => (
+                <button key={l.id} data-testid={`tx2-bar-${l.code}`} aria-pressed={node === l.id} onClick={() => pick(l.id)} title={l.definition}
+                  className="w-full grid items-center gap-2 px-1 py-0.5 rounded hover:bg-[var(--panel-2)] text-left text-[12.5px]"
+                  style={{ gridTemplateColumns: "150px 1fr 56px", ...(node === l.id ? { background: "var(--accent-soft)" } : {}) }}>
+                  <span className="truncate">{nodeName(l)}</span>
+                  <span className="flex h-3 rounded overflow-hidden" style={{ background: "var(--line)" }}>
+                    <span style={{ width: `${(l.primary_count / max) * 100}%`, background: "var(--s1)" }} />
+                    <span style={{ width: `${(l.secondary_count / max) * 100}%`, background: "var(--s1)", opacity: 0.35 }} />
+                  </span>
+                  <span className="num text-right">{l.primary_count}{l.secondary_count ? <span className="faint">+{l.secondary_count}</span> : null}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+          <div className="text-[11.5px] faint">{tr("Solid = primary tags, light = also tagged as secondary")} · {tr("{n} requirements tagged", { n: total })}</div>
+        </div>
+      </div>
+    </Card>
   );
 }
 

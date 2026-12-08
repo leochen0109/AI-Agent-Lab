@@ -297,3 +297,10 @@ Examples:
 - Requirements page: a sub-class column; click it to open the case.
 - API: `GET /api/taxonomy/v2`, `GET /api/taxonomy/cases`, `GET /api/taxonomy/cases/{id}`, `POST /api/taxonomy/v2/tag`, `PUT /api/taxonomy/cases/{id}/tag` (a person's correction; the rule's result stays in `auto`).
 - Machine-readable snapshot of this batch: `docs/taxonomy_v2_snapshot.json`.
+
+
+## Labeling and the sub-class map (2026-12-08)
+
+- `/labeling/?tab=tax2` (Requirement tags, tax-v2): queues "All to label" (low confidence first), "Low confidence first" (needs_review only), "Calibrated by a person" and "All requirements". Each item shows the original text, the AI pre-label (primary, secondary, traits, rule basis and scores) and a form to confirm it or change the primary (any of the 18 sub-classes), up to two secondary sub-classes and the traits. Saving calls `PUT /api/taxonomy/cases/{rid}/tag`, stores a human tag (`source=human`, `status=confirmed`, the rule result kept in `auto`) and feeds the human-agreement figure (`GET /api/labeling/tax2/agreement`: primary, secondary, traits and all three).
+- API: `GET /api/labeling/tax2/queues`, `GET /api/labeling/tax2/items?queue=&q=`, `GET /api/labeling/tax2/agreement`. Hidden test samples are excluded from every queue.
+- `/taxonomy/` shows a sub-class map: a sunburst (level-2 class, level-3 sub-class sized by primary tags) and bars (primary and secondary counts). Clicking a node or a bar filters the case list below, which opens the full chain: requirement, tags, tasks, Rubric and verdict basis.

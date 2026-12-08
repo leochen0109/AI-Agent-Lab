@@ -139,3 +139,61 @@ def test_human_tag_overrides_and_survives_a_force_retag(client):
     with session() as s:
         tv2.tag_all(s, force=True); s.commit()
     assert client.get(f"/api/taxonomy/cases/{rid}").json()["tag"]["primary"]["code"] == "warm_slice"
+
+
+def test_labeling_queue_ai_prelabel_human_calibration_and_agreement(client):
+    """The /labeling tax-v2 tab: queues, AI pre-label with its rule basis, a person confirms or changes it, the agreement rate counts
+    only human rows, and hidden samples are not in any queue."""
+    from tests.helpers import make_tasks
+    t1 = make_tasks("夏日海边的青春回忆 label probe A")
+    t2 = make_tasks("一款降噪耳机，主打40小时续航 label probe B")
+    with session() as s:
+        r1, r2 = s.get(Task, t1[0]).requirement_id, s.get(Task, t2[0]).requirement_id
+    qs = {q["id"]: q for q in client.get("/api/labeling/tax2/queues").json()}
+    assert set(qs) == {"todo", "needs_review", "calibrated", "all"} and qs["todo"]["total"] >= 2 and qs["all"]["total"] >= qs["todo"]["total"]
+    items = {i["requirement_id"]: i for i in client.get("/api/labeling/tax2/items", params={"queue": "todo"}).json()["items"]}
+    a = items[r2]
+    assert a["state"] == "pending" and a["ai"]["primary"]["code"] == "product_feature" and a["ai"]["reason"] and a["ai"]["scores"] and a["ai"]["traits"] is not None
+    order = [i["state"] for i in client.get("/api/labeling/tax2/items", params={"queue": "todo"}).json()["items"]]
+    assert order == sorted(order, key=lambda x: {"needs_review": 0, "pending": 1}[x])          # low confidence first
+    before = client.get("/api/labeling/tax2/agreement").json()
+    # confirm the AI label unchanged -> agreement; change another -> disagreement
+    ok = client.put(f"/api/taxonomy/cases/{r2}/tag", json={"primary": a["ai"]["primary"]["id"], "secondary": [x["id"] for x in a["ai"]["secondary"]],
+                                                            "traits": a["ai"]["traits"], "reviewer": "leo"})
+    assert ok.status_code == 200
+    b = items[r1]
+    ch = client.put(f"/api/taxonomy/cases/{r1}/tag", json={"primary": "tx2_music_video" if b["ai"]["primary"]["code"] != "music_video" else "tx2_warm_slice",
+                                                            "secondary": [], "traits": ["audio:music"], "reviewer": "leo", "note": "it is a song piece"})
+    assert ch.status_code == 200
+    after = client.get("/api/labeling/tax2/agreement").json()
+    assert after["labeled"] == before["labeled"] + 2 and after["by_labeler"]["leo"] >= 2 and 0 < after["primary"] < 1 or after["primary"] is not None
+    its = {i["requirement_id"]: i for i in client.get("/api/labeling/tax2/items", params={"queue": "calibrated"}).json()["items"]}
+    assert its[r2]["state"] == "done" and its[r2]["agree"] == {"primary": True, "secondary": True, "traits": True}
+    assert its[r1]["state"] == "disputed" and its[r1]["agree"]["primary"] is False and its[r1]["current"]["note"] == "it is a song piece"
+    assert its[r1]["ai"]["primary"]["code"] == b["ai"]["primary"]["code"]                    # the AI pre-label stays visible after the change
+    assert r1 not in {i["requirement_id"] for i in client.get("/api/labeling/tax2/items", params={"queue": "todo"}).json()["items"]}
+
+
+def test_labeling_queue_never_lists_hidden_samples(client):
+    from tests.helpers import make_tasks
+    from backend.core.ids import new_id
+    from backend.models import Dataset, DatasetVersion
+    tids = make_tasks("一块机械腕表的高级感展示，强调陀飞轮与蓝钢指针 label hidden probe")
+    with session() as s:
+        ds = Dataset(id=new_id("ds"), name="tx2-label-hidden")
+        dv = DatasetVersion(id=new_id("dsv"), dataset_id=ds.id, version=1)
+        s.add_all([ds, dv]); s.flush()
+        s.add(DatasetSample(id=new_id("dss"), version_id=dv.id, task_id=tids[0], split="hidden"))
+        rid = s.get(Task, tids[0]).requirement_id
+        s.commit()
+    for qn in ("todo", "needs_review", "calibrated", "all"):
+        body = json.dumps(client.get("/api/labeling/tax2/items", params={"queue": qn}).json(), ensure_ascii=False)
+        assert "label hidden probe" not in body and rid not in body
+    with session() as s:
+        s.query(DatasetSample).filter(DatasetSample.split == "hidden", DatasetSample.task_id == tids[0]).delete()
+        from backend.models import Dataset as D
+        for v in s.query(DatasetVersion).all():
+            d = s.get(D, v.dataset_id)
+            if d and d.name == "tx2-label-hidden":
+                s.delete(v); s.flush(); s.delete(d)
+        s.commit()

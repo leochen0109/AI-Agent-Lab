@@ -293,12 +293,12 @@ def test_workflow_import_compare_and_spot_review(server, ui):
 
 # ------------------------------------------------------------------ v5.0
 # 2026-12-08: the demo follows the sidebar from top to bottom, then one appendix step (the coding Domain Pack)
-DEMO_ROUTES = ["/", "/tasks/", "/taxonomy/", "/labeling/", "/labeling/", "/rubrics/", "/datasets/", "/models/", "/benchmarks/", "/benchmarks/",
+DEMO_ROUTES = ["/", "/tasks/", "/taxonomy/", "/labeling/", "/taxonomy/", "/labeling/", "/labeling/", "/rubrics/", "/datasets/", "/models/", "/benchmarks/", "/benchmarks/",
                "/benchmarks/", "/playground/", "/executions/", "/failures/", "/improvements/", "/benchmarks/"]
 
 
 def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
-    """Guided Demo (S5-1, real-data walkthrough 2026-12-07): the demo opens from the sidebar, all 16 steps land on their
+    """Guided Demo (S5-1, real-data walkthrough 2026-12-07): the demo opens from the sidebar, all 18 steps land on their
     routes with numbered cues and key takeaways, it works in English and Chinese, and it sends no request that could
     cost money (no POST at all; the evidence ids come from a GET)."""
     posts = []
@@ -322,7 +322,7 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
         assert ui.locator("[data-demo-nav=on]").get_attribute("data-testid") == "nav-" + ({"taxonomy": "tasks"}.get(route.strip("/")) or route.strip("/") or "overview")
     assert "domain=coding_agent" in ui.url and "Coding Agent" in ui.get_by_test_id("demo-title").inner_text()
     assert ui.get_by_test_id("demo-finish").is_visible()
-    ui.get_by_test_id("demo-step-11").click()                   # any step is one click away
+    ui.get_by_test_id("demo-step-13").click()                   # any step is one click away
     ui.wait_for_url("**/benchmarks/?scope=history*")
     ui.get_by_test_id("demo-close").click()
     assert ui.get_by_test_id("demo-drawer").count() == 0
@@ -333,10 +333,10 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
     ui.get_by_test_id("demo-step-1").click()
     ui.wait_for_url("**/?milestones=1")
     assert "总览" in ui.get_by_test_id("demo-title").inner_text() and "要点" in ui.get_by_test_id("demo-drawer").inner_text()
-    ui.get_by_test_id("demo-step-16").click()
+    ui.get_by_test_id("demo-step-18").click()
     ui.wait_for_url("**/benchmarks/?domain=coding_agent*")
     assert "编码 Agent" in ui.get_by_test_id("demo-title").inner_text()
-    ui.get_by_test_id("demo-step-15").click()
+    ui.get_by_test_id("demo-step-17").click()
     ui.wait_for_url("**/improvements/*")
     assert "闭环" in ui.get_by_test_id("demo-title").inner_text()
     ui.get_by_test_id("demo-close").click()
@@ -367,10 +367,10 @@ def test_single_guided_demo_button_and_spotlight(server, ui):
     assert ui.get_by_test_id("demo-open-sidebar").count() == 1 and ui.get_by_test_id("demo-open").count() == 0
     assert ui.locator("button", has_text="Guided Demo").count() == 1
     ui.get_by_test_id("demo-open-sidebar").click()
-    ui.get_by_test_id("demo-step-11").click()
+    ui.get_by_test_id("demo-step-13").click()
     ui.wait_for_url("**/benchmarks/?scope=history*")
     ui.wait_for_selector("[data-testid=stage-comparison].demo-focus")
-    ui.get_by_test_id("demo-step-15").click()
+    ui.get_by_test_id("demo-step-17").click()
     ui.wait_for_url("**/improvements/*")
     ui.wait_for_selector("[data-testid=auto-cycle-steps].demo-focus")
     assert ui.locator(".demo-focus").count() == 1
@@ -397,7 +397,7 @@ def test_guided_demo_is_a_fixed_corner_card_that_can_minimise_to_a_pill(server, 
     ui.wait_for_timeout(600)
     first = box()
     assert abs(first[0] - 1384) <= 6 and abs(first[1] - 884) <= 6          # right-4 / bottom-4
-    for step in (1, 10, 14):
+    for step in (1, 12, 16):
         ui.get_by_test_id(f"demo-step-{step}").click()
         ui.wait_for_timeout(700)
         assert box() == first, f"step {step}: the card moved"
@@ -778,3 +778,47 @@ def test_taxonomy_v2_subclass_explorer_and_case_chain(server, ui):
     ui.get_by_test_id(f"tx2-case-{rid}").wait_for(state="detached")                 # filtered out by another sub-class
     ui.goto(server + "/requirements/", wait_until="networkidle")
     assert ui.get_by_test_id("req-tag").count() >= 1
+
+
+def test_labeling_tax2_tab_calibration_and_the_subclass_map(server, ui):
+    """2026-12-08: /labeling has a tax-v2 tab (queues, AI pre-label with its rule basis, a person confirms or changes it, the
+    agreement figure) and /taxonomy has a sub-class map whose bars and sunburst filter the cases."""
+    tids = make_tasks("一款便携咖啡杯，主打保温12小时、单手开盖 e2e tax2 label")
+    with session() as s:
+        rid = s.get(Task, tids[0]).requirement_id
+    ui.goto(server + "/labeling/?tab=tax2", wait_until="networkidle")
+    ui.get_by_test_id("tax2-labeling").wait_for()
+    for qn in ("todo", "needs_review", "calibrated", "all"):
+        assert ui.get_by_test_id(f"tax2-queue-{qn}").is_visible()
+    ui.get_by_test_id("tax2-search").fill("e2e tax2 label")
+    ui.get_by_test_id(f"tax2-item-{rid}").click()
+    ui.get_by_test_id("tax2-calibrate").wait_for()
+    assert "咖啡杯" in ui.get_by_test_id("tax2-text").inner_text()
+    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text() and "rule score" in ui.get_by_test_id("tax2-ai-reason").inner_text()
+    ui.get_by_test_id("labeler-name").fill("")
+    assert ui.get_by_test_id("tax2-save").is_disabled()                                       # a person's name is needed
+    ui.get_by_test_id("labeler-name").fill("e2e-leo")
+    assert "Confirm the AI label" in ui.get_by_test_id("tax2-save").inner_text()
+    ui.get_by_test_id("tax2-primary").select_option("tx2_brand_showcase")                     # change the primary
+    ui.get_by_test_id("tax2-sec-warm_slice").click()
+    ui.get_by_test_id("tax2-trait-pick-audio:music").click()
+    assert "Save my correction" in ui.get_by_test_id("tax2-save").inner_text()
+    ui.get_by_test_id("tax2-note").fill("it is a brand piece")
+    ui.get_by_test_id("tax2-save").click()
+    ui.get_by_test_id("tax2-agreement").wait_for()
+    ui.get_by_test_id("tax2-queue-calibrated").click()
+    ui.get_by_test_id("tax2-search").fill("e2e tax2 label")
+    ui.get_by_test_id(f"tax2-item-{rid}").click()
+    ui.wait_for_selector("[data-testid=tax2-by]:has-text('e2e-leo')")
+    assert "Changed" in ui.get_by_test_id(f"tax2-item-{rid}").inner_text()
+    assert "Product Feature Ad" in ui.get_by_test_id("tax2-ai").inner_text()                   # the AI pre-label stays visible
+    assert "Human agreement" in ui.get_by_test_id("tax2-agreement").inner_text() and "calibrated" in ui.get_by_test_id("tax2-agreement").inner_text()
+    # the map on the taxonomy page
+    ui.goto(server + "/taxonomy/", wait_until="networkidle")
+    ui.get_by_test_id("tx2-chart").wait_for()
+    assert ui.get_by_test_id("tx2-chart").locator("svg").count() >= 1
+    ui.get_by_test_id("tx2-bar-brand_showcase").click()
+    ui.wait_for_function("location.search.includes('node=tx2_brand_showcase')")
+    ui.get_by_test_id(f"tx2-case-{rid}").wait_for()                                           # the corrected tag is now filed here
+    ui.get_by_test_id("tx2-bar-edit_voice").click()
+    ui.get_by_test_id(f"tx2-case-{rid}").wait_for(state="detached")

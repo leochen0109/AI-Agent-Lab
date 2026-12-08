@@ -448,6 +448,28 @@ def me_task(mid: str, task_id: str):
 
 
 # ------------------------------------------------------------------ 2026-12-08 data labeling
+@api.get("/labeling/tax2/queues")
+def label_tax2_queues():
+    from ..services import taxonomy_v2
+    with session() as s:
+        taxonomy_v2.seed_v2(s)
+        return taxonomy_v2.label_queues(s)
+
+
+@api.get("/labeling/tax2/items")
+def label_tax2_items(queue: str = "todo", q: str = "", limit: int = 500):
+    from ..services import taxonomy_v2
+    with session() as s:
+        return taxonomy_v2.label_items(s, queue, q, max(1, min(limit, 1000)))
+
+
+@api.get("/labeling/tax2/agreement")
+def label_tax2_agreement():
+    from ..services import taxonomy_v2
+    with session() as s:
+        return taxonomy_v2.label_agreement(s)
+
+
 @api.get("/labeling/queues")
 def lab_queues():
     from ..services import labeling
