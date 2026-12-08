@@ -75,7 +75,9 @@ def evidence(s: Session) -> dict:
                  if t.id not in hidden), None)
     coding = [r.id for r in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at))
               if r.status == "done" and r.domain_id == "coding_agent"]
+    tx_node, tx_case = _taxonomy_case(s)
     return {
+        "taxonomy_node_id": tx_node, "taxonomy_case_id": tx_case,
         "real_run_id": head.id if head else None,
         "real_run_is_live": bool(head and _live(head)),
         "compare_ids": pair,
@@ -87,6 +89,17 @@ def evidence(s: Session) -> dict:
         "coding_run_ids": coding[-2:] if len(coding) >= 2 else None,
         "cost_usd": 0.0,
     }
+
+
+def _taxonomy_case(s: Session) -> tuple[str | None, str | None]:
+    """tax-v2: a visible tagged requirement with the most runs (a real one first), so the demo lands on a full case chain.
+    Only ids are returned; hidden samples are never picked."""
+    from . import taxonomy_v2
+    rows = [c for c in taxonomy_v2.cases(s, limit=1000)["cases"] if not c["hidden"]]
+    if not rows:
+        return None, None
+    best = max(rows, key=lambda c: (c["runs"], c["origin"] == "real", c["tag"]["status"] != "needs_review"))
+    return best["tag"]["primary"]["id"], best["requirement_id"]
 
 
 __all__ = ["evidence", "REAL_SOURCES"]

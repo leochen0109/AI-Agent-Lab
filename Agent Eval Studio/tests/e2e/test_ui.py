@@ -293,12 +293,12 @@ def test_workflow_import_compare_and_spot_review(server, ui):
 
 # ------------------------------------------------------------------ v5.0
 # 2026-12-08: the demo follows the sidebar from top to bottom, then one appendix step (the coding Domain Pack)
-DEMO_ROUTES = ["/", "/tasks/", "/labeling/", "/labeling/", "/rubrics/", "/datasets/", "/models/", "/benchmarks/", "/benchmarks/",
+DEMO_ROUTES = ["/", "/tasks/", "/taxonomy/", "/labeling/", "/labeling/", "/rubrics/", "/datasets/", "/models/", "/benchmarks/", "/benchmarks/",
                "/benchmarks/", "/playground/", "/executions/", "/failures/", "/improvements/", "/benchmarks/"]
 
 
 def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
-    """Guided Demo (S5-1, real-data walkthrough 2026-12-07): the demo opens from the sidebar, all 15 steps land on their
+    """Guided Demo (S5-1, real-data walkthrough 2026-12-07): the demo opens from the sidebar, all 16 steps land on their
     routes with numbered cues and key takeaways, it works in English and Chinese, and it sends no request that could
     cost money (no POST at all; the evidence ids come from a GET)."""
     posts = []
@@ -319,10 +319,10 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
         assert ui.get_by_test_id("demo-title").is_visible() and ui.get_by_test_id(f"demo-step-{i}").is_visible()
         assert ui.get_by_test_id("demo-cue-1").is_visible() and ui.get_by_test_id("demo-stage").is_visible()
         # the sidebar item of the step is ringed, and it is the item the step's page belongs to
-        assert ui.locator("[data-demo-nav=on]").get_attribute("data-testid") == "nav-" + (route.strip("/") or "overview")
+        assert ui.locator("[data-demo-nav=on]").get_attribute("data-testid") == "nav-" + ({"taxonomy": "tasks"}.get(route.strip("/")) or route.strip("/") or "overview")
     assert "domain=coding_agent" in ui.url and "Coding Agent" in ui.get_by_test_id("demo-title").inner_text()
     assert ui.get_by_test_id("demo-finish").is_visible()
-    ui.get_by_test_id("demo-step-10").click()                   # any step is one click away
+    ui.get_by_test_id("demo-step-11").click()                   # any step is one click away
     ui.wait_for_url("**/benchmarks/?scope=history*")
     ui.get_by_test_id("demo-close").click()
     assert ui.get_by_test_id("demo-drawer").count() == 0
@@ -333,10 +333,10 @@ def test_guided_demo_walkthrough_en_and_zh_offline(server, ui):
     ui.get_by_test_id("demo-step-1").click()
     ui.wait_for_url("**/?milestones=1")
     assert "总览" in ui.get_by_test_id("demo-title").inner_text() and "要点" in ui.get_by_test_id("demo-drawer").inner_text()
-    ui.get_by_test_id("demo-step-15").click()
+    ui.get_by_test_id("demo-step-16").click()
     ui.wait_for_url("**/benchmarks/?domain=coding_agent*")
     assert "编码 Agent" in ui.get_by_test_id("demo-title").inner_text()
-    ui.get_by_test_id("demo-step-14").click()
+    ui.get_by_test_id("demo-step-15").click()
     ui.wait_for_url("**/improvements/*")
     assert "闭环" in ui.get_by_test_id("demo-title").inner_text()
     ui.get_by_test_id("demo-close").click()
@@ -367,10 +367,10 @@ def test_single_guided_demo_button_and_spotlight(server, ui):
     assert ui.get_by_test_id("demo-open-sidebar").count() == 1 and ui.get_by_test_id("demo-open").count() == 0
     assert ui.locator("button", has_text="Guided Demo").count() == 1
     ui.get_by_test_id("demo-open-sidebar").click()
-    ui.get_by_test_id("demo-step-10").click()
+    ui.get_by_test_id("demo-step-11").click()
     ui.wait_for_url("**/benchmarks/?scope=history*")
     ui.wait_for_selector("[data-testid=stage-comparison].demo-focus")
-    ui.get_by_test_id("demo-step-14").click()
+    ui.get_by_test_id("demo-step-15").click()
     ui.wait_for_url("**/improvements/*")
     ui.wait_for_selector("[data-testid=auto-cycle-steps].demo-focus")
     assert ui.locator(".demo-focus").count() == 1
@@ -754,3 +754,27 @@ def test_rollout_export_buttons(server, ui):
         ui.get_by_test_id("taskpkg-export").click()
     assert dl2.value.suggested_filename == "task_packages.zip"
     ui.get_by_test_id("taskpkg-export-msg").wait_for()
+
+
+def test_taxonomy_v2_subclass_explorer_and_case_chain(server, ui):
+    """2026-12-08 tax-v2: filter real cases by sub-class and follow one from the requirement to the Rubric."""
+    tids = make_tasks("一款便携咖啡杯，主打保温12小时、单手开盖 e2e tx2")
+    with session() as s:
+        rid = s.get(Task, tids[0]).requirement_id
+    ui.goto(server + "/taxonomy/", wait_until="networkidle")
+    ui.get_by_test_id("subclass-explorer").wait_for()
+    assert ui.get_by_test_id("tx2-principle").is_visible()
+    ui.get_by_test_id("tx2-leaf-product_feature").click()
+    assert "主打" in ui.get_by_test_id("tx2-boundary").inner_text() or "selling" in ui.get_by_test_id("tx2-boundary").inner_text().lower() or "spec" in ui.get_by_test_id("tx2-boundary").inner_text().lower()
+    ui.get_by_test_id(f"tx2-case-{rid}").click()
+    chain = ui.get_by_test_id("case-chain")
+    chain.wait_for()
+    for step in ("chain-text", "chain-tags", "chain-tasks", "chain-rubric"):
+        assert ui.get_by_test_id(step).is_visible()
+    assert "咖啡杯" in ui.get_by_test_id("chain-text").inner_text()
+    assert "Product Feature Ad" in ui.get_by_test_id("chain-tag-chips").inner_text()
+    ui.get_by_test_id("chain-criteria").wait_for()
+    ui.get_by_test_id("tx2-leaf-edit_voice").click()
+    ui.get_by_test_id(f"tx2-case-{rid}").wait_for(state="detached")                 # filtered out by another sub-class
+    ui.goto(server + "/requirements/", wait_until="networkidle")
+    assert ui.get_by_test_id("req-tag").count() >= 1

@@ -54,6 +54,25 @@ class TaxonomyNode(Entity, Base):
     domain_id: Mapped[str] = mapped_column(String(24), default="video_agent", index=True)       # spec v3
 
 
+class RequirementTag(Entity, Base):
+    """2026-12-08 tax-v2: the level-3 tags of one requirement (primary leaf, secondary leaves, traits). One row per requirement
+    and taxonomy version. It is a lens over the requirement: Task, Rubric and dataset rows are never changed by it."""
+    __tablename__ = "requirement_tags"
+    requirement_id: Mapped[str] = mapped_column(String(40), index=True)
+    taxonomy_version: Mapped[str] = mapped_column(String(16), default="tax-v2")
+    primary_node_id: Mapped[str] = mapped_column(String(40), index=True)
+    secondary_node_ids: Mapped[list] = mapped_column(JSON, default=list)
+    traits: Mapped[list] = mapped_column(JSON, default=list)
+    scores: Mapped[dict] = mapped_column(JSON, default=dict)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    status: Mapped[str] = mapped_column(String(16), default="auto")        # auto / needs_review / confirmed
+    rule_version: Mapped[str] = mapped_column(String(24), default="")
+    source: Mapped[str] = mapped_column(String(12), default="rule")         # rule / human
+    reason: Mapped[str] = mapped_column(Text, default="")
+    reviewer: Mapped[str] = mapped_column(String(60), default="")
+    auto: Mapped[dict] = mapped_column(JSON, default=dict)                  # the rule's result before a person changed it
+
+
 class Task(Entity, Base):
     __tablename__ = "tasks"
     requirement_id: Mapped[str] = mapped_column(ForeignKey("requirements.id"))

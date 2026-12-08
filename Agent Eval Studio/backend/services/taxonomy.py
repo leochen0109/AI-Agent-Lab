@@ -52,6 +52,13 @@ def seed(s: Session) -> None:
     s.flush()
 
 
+def seed_all(s: Session) -> None:
+    """tax-v1 when empty, then the additive tax-v2 level-3 nodes (idempotent)."""
+    seed(s)
+    from . import taxonomy_v2
+    taxonomy_v2.seed_v2(s)
+
+
 def classify(s: Session, text: str, parsed: dict) -> tuple[TaxonomyNode, dict]:
     """Highest keyword score wins; generation tasks default to Text-to-Video.
     Returns (node, {node_name: score}) so the UI can show why."""

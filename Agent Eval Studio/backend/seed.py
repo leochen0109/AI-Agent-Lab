@@ -78,7 +78,7 @@ def seed(force: bool = False, benchmarks: bool = True) -> dict:
             rel = release.import_release(s)
             log(f"already seeded (use --reset to rebuild); release dataset {rel['tasks']} tasks, {rel['created']} new")
             return {"skipped": True}
-        taxonomy.seed(s)
+        taxonomy.seed_all(s)
         execution.seed_agents(s)
         from .services import workflow
         workflow.ensure_agent(s)

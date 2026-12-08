@@ -20,7 +20,7 @@ from backend.core.db import init_db, session  # noqa: E402
 init_db()
 with session() as _s:
     from backend.services import execution, taxonomy
-    taxonomy.seed(_s)
+    taxonomy.seed_all(_s)
     execution.seed_agents(_s)
 
 

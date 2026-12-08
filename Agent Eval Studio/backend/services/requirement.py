@@ -255,7 +255,19 @@ def create_requirement(s: Session, text: str, source: str = "expert", use_llm: b
                     status=status)
     s.add(r)
     s.flush()
+    _tag_v2(s, r)
     return r
+
+
+def _tag_v2(s: Session, r: Requirement) -> None:
+    """tax-v2: every new video requirement gets its level-3 tags at once (a lens only: nothing else is changed)."""
+    try:
+        from . import taxonomy_v2
+        taxonomy_v2.seed_v2(s)
+        taxonomy_v2.tag_requirement(s, r)
+        s.flush()
+    except Exception:       # tagging must never block entering a requirement
+        pass
 
 
 def fingerprint(text: str) -> str:

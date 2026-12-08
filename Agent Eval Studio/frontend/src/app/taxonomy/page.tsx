@@ -6,6 +6,7 @@ import { Chart, base } from "@/components/Chart";
 import { Card, ErrorBox, Field, Loading, Origin, PageHead, SectionTabs, TASK_TABS, Toast } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { SubclassExplorer } from "@/components/TaxonomyCases";
 
 export default function Taxonomy() {
   const tr = useT();
@@ -70,6 +71,7 @@ export default function Taxonomy() {
           {node && <NodeEditor key={node.id} node={node} parents={parents} onSaved={(m) => { setToast(m); reload(); }} onOpen={() => router.push(`/tasks/?category=${encodeURIComponent(node.name)}`)} />}
         </div>
       </div>
+      <SubclassExplorer />
       <Toast msg={toast} onDone={() => setToast(undefined)} />
     </div>
   );

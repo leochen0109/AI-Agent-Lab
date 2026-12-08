@@ -677,8 +677,11 @@ def req_list():
     with session() as s:
         out = []
         hidden = visibility.hidden_requirement_ids(s)
+        from ..services import taxonomy_v2
+        tags = taxonomy_v2.brief_tags(s)
         for r in s.scalars(select(Requirement).order_by(Requirement.created_at.desc())):
             d = visibility.mask_requirement(r.to_dict()) if r.id in hidden else r.to_dict()
+            d["tag"] = tags.get(r.id)
             d["task_count"] = s.scalar(select(func.count()).select_from(Task).where(Task.requirement_id == r.id))
             out.append(d)
         return out
@@ -860,6 +863,57 @@ def tax_patch(nid: str, body: dict = Body(...)):
             if k in body:
                 setattr(n, k, body[k])
         return n.to_dict()
+
+
+@api.get("/taxonomy/v2")
+def tax_v2():
+    """tax-v2: level-3 tree with definitions, boundary rules, examples, the multi-label rule and counts from the tags."""
+    from ..services import taxonomy_v2
+    with session() as s:
+        taxonomy_v2.seed_v2(s)
+        return taxonomy_v2.tree(s)
+
+
+@api.get("/taxonomy/cases")
+def tax_cases(node: str = "", trait: str = "", status: str = "", q: str = "", origin: str = "", limit: int = 300):
+    """Real cases by sub-class: requirement text, tags, derived tasks, Rubric summary and the latest verdict. Hidden samples stay masked."""
+    from ..services import taxonomy_v2
+    with session() as s:
+        return taxonomy_v2.cases(s, node=node, trait=trait, status=status, q=q, origin=origin, limit=max(1, min(limit, 1000)))
+
+
+@api.get("/taxonomy/cases/{rid}")
+def tax_case(rid: str):
+    """One case end to end: requirement -> tags (with the rule's reason) -> tasks -> Rubric criteria -> latest verdict basis."""
+    from ..services import taxonomy_v2
+    with session() as s:
+        return _404(taxonomy_v2.case_detail(s, rid))
+
+
+@api.post("/taxonomy/v2/tag")
+def tax_v2_tag(body: dict = Body(default={})):
+    """Tags every video requirement that has no tax-v2 tag (force: refresh the rule's own tags; a person's tags are kept)."""
+    from ..services import taxonomy_v2
+    with session() as s:
+        return taxonomy_v2.tag_all(s, force=bool(body.get("force")))
+
+
+@api.put("/taxonomy/cases/{rid}/tag")
+def tax_case_tag(rid: str, body: dict = Body(...)):
+    """A person corrects the tags of one requirement. The rule's own result is kept in `auto` for the audit trail."""
+    from ..services import taxonomy_v2
+    who = str(body.get("reviewer") or "").strip()
+    if not who:
+        raise HTTPException(400, "a reviewer name is required")
+    with session() as s:
+        try:
+            taxonomy_v2.human_tag(s, rid, body.get("primary", ""), list(body.get("secondary") or []), body.get("traits"), who, str(body.get("note") or ""))
+        except KeyError:
+            raise HTTPException(404, "requirement not found")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    with session() as s:
+        return _404(taxonomy_v2.case_detail(s, rid))
 
 
 # ------------------------------------------------------------------ rubrics

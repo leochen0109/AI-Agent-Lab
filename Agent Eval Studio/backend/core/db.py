@@ -52,6 +52,9 @@ def init_db() -> None:
     with session() as s:
         domains.sync(s)
     with session() as s:
+        from ..services import taxonomy_v2
+        taxonomy_v2.tag_all(s)       # additive: level-3 nodes and tags for requirements that have none yet
+    with session() as s:
         from ..services import benchmark
         benchmark.backfill_costs(s)
         benchmark.mark_debug_rounds(s)

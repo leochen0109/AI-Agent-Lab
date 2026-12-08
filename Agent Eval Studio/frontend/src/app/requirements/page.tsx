@@ -3,6 +3,7 @@ import Link from "next/link";
 import React, { useState } from "react";
 import { Card, Empty, ErrorBox, Field, Icon, Loading, Origin, PageHead, SectionTabs, Status, TASK_TABS, Toast } from "@/components/ui";
 import { api, ago, pct, useApi } from "@/lib/api";
+import { TagChips } from "@/components/TaxonomyCases";
 import { useT } from "@/lib/i18n";
 
 const TEXT_FIELDS: [string, string][] = [["subject", "Subject"], ["setting", "Setting"], ["time_of_day", "Time"], ["action", "Action"], ["style", "Style"], ["operation", "Operation"]];
@@ -131,7 +132,7 @@ export default function Requirements() {
         {!list.data ? <Loading /> : !list.data.length ? <Empty>{tr("None yet.")}</Empty> : (
           <div className="overflow-auto scroll-thin">
             <table className="tbl mt-2">
-              <thead><tr><th>{tr("Requirement")}</th><th>{tr("Status")}</th><th>{tr("Source")}</th><th className="hidden 2xl:table-cell">{tr("Intent")}</th><th>{tr("Scenario")}</th><th className="text-right">{tr("Tasks")}</th><th>{tr("Added")}</th><th></th></tr></thead>
+              <thead><tr><th>{tr("Requirement")}</th><th>{tr("Status")}</th><th>{tr("Source")}</th><th className="hidden 2xl:table-cell">{tr("Intent")}</th><th>{tr("Sub-class")}</th><th>{tr("Scenario")}</th><th className="text-right">{tr("Tasks")}</th><th>{tr("Added")}</th><th></th></tr></thead>
               <tbody>
                 {list.data.map((r) => (
                   <tr key={r.id}>
@@ -139,6 +140,7 @@ export default function Requirements() {
                     <td><Status s={r.status} /></td>
                     <td><Origin o={r.origin} /></td>
                     <td className="hidden 2xl:table-cell text-[12.5px] muted max-w-[220px] truncate">{r.hidden ? "" : r.intent}</td>
+                    <td className="max-w-[230px]" data-testid="req-tag">{r.tag ? <Link href={`/taxonomy/?node=${encodeURIComponent(r.tag.primary.id)}&case=${r.id}`}><TagChips tag={r.tag} /></Link> : <span className="faint text-[12px]">–</span>}</td>
                     <td className="text-[12.5px]">{tr(r.scenario)}{r.parsed?.task_kind === "multi_turn_edit" && <span className="tag ml-1" data-testid="multi-turn-tag">{tr("{n} turns", { n: r.parsed.conversation?.turns?.length ?? 0 })}</span>}</td>
                     <td className="text-right num"><Link className="underline" href={`/tasks/?requirement_id=${r.id}`}>{r.task_count}</Link></td>
                     <td className="faint text-[12px] whitespace-nowrap">{ago(r.created_at)}</td>

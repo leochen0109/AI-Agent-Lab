@@ -14,6 +14,7 @@ export type DemoEvidence = {
   real_run_id?: string | null; compare_ids?: string[] | null; failed_execution_id?: string | null; failure_stage?: string | null;
   review_execution_id?: string | null; dataset_version_id?: string | null; cycle_id?: string | null; real_task_id?: string | null;
   coding_run_ids?: string[] | null;
+  taxonomy_node_id?: string | null; taxonomy_case_id?: string | null;
 };
 export type DemoCue = { text: string; target?: string };
 export type DemoStep = {
@@ -47,7 +48,7 @@ export const DEMO_STEPS: DemoStep[] = [
     href: (e) => (e.real_task_id ? `/tasks/?id=${e.real_task_id}` : "/tasks/?origin=real"),
     evidence: (e) => e.real_task_id,
     points: [
-      "A real user brief is parsed into slots, decomposed into subtasks and placed in taxonomy tax-v1.",
+      "A real user brief is parsed into slots, decomposed into subtasks and placed in the taxonomy (two levels in tax-v1, a third level of sub-classes in tax-v2).",
       "Requirements, tasks and the category tree are three tabs of the same item in the sidebar.",
       "One task, many comparable runs: every execution of it across agent versions is listed on the same page.",
     ],
@@ -55,6 +56,22 @@ export const DEMO_STEPS: DemoStep[] = [
       { text: "Requirement and provenance: a REAL brief and how it was parsed.", target: "task-requirement" },
       { text: "Subtasks from the decomposition step.", target: "task-subtasks" },
       { text: "Every run of this task, newest first.", target: "task-executions" },
+    ],
+  },
+  {
+    nav: "/tasks/", route: "/taxonomy/", title: "Sub-classes: Real Briefs Sorted into tax-v2",
+    href: (e) => (e.taxonomy_case_id ? `/taxonomy/?node=${e.taxonomy_node_id || ""}&case=${e.taxonomy_case_id}` : "/taxonomy/"),
+    evidence: (e) => e.taxonomy_case_id,
+    points: [
+      "tax-v1 stopped at two levels. tax-v2 adds a third: 18 sub-classes designed from the real corpus (11 for generation briefs, 7 for edits), each with a definition, verbatim examples and boundary rules.",
+      "One brief gets one primary sub-class (what the film is for), up to two secondary ones, and traits (subject, sound, constraints, clarity). A low-margin tag is flagged for review instead of guessed.",
+      "The whole corpus was tagged in one batch, and a person can correct any tag. The tags are a lens only: tasks, Rubrics and the frozen Core-14 are untouched.",
+    ],
+    cues: [
+      { text: "The sub-class tree with counts per sub-class; filter by sub-class or trait.", target: "subclass-tree" },
+      { text: "Definition, boundary rules and verbatim examples of the picked sub-class.", target: "subclass-spec" },
+      { text: "Real cases in that sub-class: original text, primary and secondary tags.", target: "subclass-cases" },
+      { text: "One case end to end: requirement, tags, derived tasks, Rubric review and the basis of the latest verdict.", target: "case-chain" },
     ],
   },
   {
