@@ -23,6 +23,7 @@ from ..models import (AgentVersion, BenchmarkRun, Dataset, DatasetSample, Datase
 # (or put "display_label" into that agent version's profile, which wins over this table).
 RELEASE_NAMES = {
     "wanjing-workflow@0.1.0+c392dcc7": "Video Agent v5.2",
+    "wanjing-workflow@5.3.0+5ffef240": "Video Agent v5.3",      # 7f13a90: Release v1 patterns, qwen4-max, happywan-prime
     "wanjing-workflow@0.1.0+6fa2d4d2": "Video Agent v5.2 · build 6fa2d4",
     "wanjing-workflow@0.1.0+6063b6b3": "Video Agent v5.2 · build 6063b6",
     "wanjing-workflow@0.1.0+b0fa71fa": "Video Agent V4 · live build",
