@@ -928,9 +928,65 @@ def _old_voice(shot: dict, field: str, text_key: str) -> bool:
     return said is not None and said != (shot.get(text_key) or "")
 
 
+def _voice_floor(s: dict) -> int:
+    """Shortest duration a shot can have once its voice is recorded: the recorded length(s) plus the same margin
+    synth_voices adds, never below the text-based floor of the storyboard fit."""
+    a, n = float(s.get("audio_len") or 0), float(s.get("narr_audio_len") or 0)
+    rec = math.ceil(a + n + (0.2 if a and n else 0) + 0.6) if (a or n) else 0
+    return max(validate._floor_s(s), rec)
+
+
+def refit_after_voice(pid: str, before_total: float) -> list[str]:
+    """Release v1 dev pattern (total_off_target, verification run bench_26120894c0a326): a recorded line longer than
+    the storyboard's 4-chars-per-second estimate lengthens its shot, and nothing gave that time back, so a film
+    planned within the +15% budget ended over it (45 s target: planned 49 s, 53 s after voices).
+
+    Gives back only the overflow the voices caused: when the total is now over target + 15% and higher than before
+    the voices, one second at a time is taken from the shot with the most slack above its voice floor, down to the
+    limit (or to the total before the voices if that was already over it). A shot whose video already exists is
+    never shortened, a line is never cut, no shot is deleted, and an explicit length change by the user (no target
+    rule, see crew._target) or the fixed demo story is left alone."""
+    p = store.get(pid)
+    target = float((p.get("settings") or {}).get("target_duration") or 0)
+    if not target or llm.is_fixed_story():
+        return []
+    limit = target * (1 + validate.DURATION_TOLERANCE)
+    with store.edit(pid) as px:
+        shots = px.get("shots") or []
+        try:
+            total = sum(float(s.get("duration") or 0) for s in shots)
+        except (TypeError, ValueError):
+            return []
+        goal = max(limit, before_total)
+        if total <= goal:
+            return []
+        start = total
+        for s in shots:
+            s["duration"] = int(round(float(s.get("duration") or 0)))
+        total = sum(s["duration"] for s in shots)
+        floors = [_voice_floor(s) for s in shots]
+        while total > goal:
+            room = [(s["duration"] - f, -i) for i, (s, f) in enumerate(zip(shots, floors))
+                    if s["duration"] > f and not s.get("video")]
+            if not room:
+                break
+            i = -max(room)[1]
+            shots[i]["duration"] -= 1
+            total -= 1
+    if total >= start:
+        return []
+    note = f"配音后镜头总时长 {start:.0f}s → {total:.0f}s（目标 {target:.0f}s，从画面余量里还回配音多占的时间，不动台词）"
+    print(f"[voices] {note}")
+    return [note]
+
+
 def synth_voices(pid: str, ids: list[str] | None = None, force: bool = False, progress: Progress = _noop) -> dict:
     p = store.get(pid)
     m = Media(pid)
+    try:
+        before_total = sum(float(s.get("duration") or 0) for s in p.get("shots") or [])
+    except (TypeError, ValueError):
+        before_total = 0.0
     todo = []
     for s in p["shots"]:
         if ids and s["id"] not in ids:
@@ -965,7 +1021,8 @@ def synth_voices(pid: str, ids: list[str] | None = None, force: bool = False, pr
                         _status(s, "video", "stale")
 
     errs = _parallel(pid, todo, one, 4, progress, "配音")
-    return {"lines": len(todo) - len(errs), "failed": len(errs), "errors": errs[:3]}
+    fitted = refit_after_voice(pid, before_total) if todo else []
+    return {"lines": len(todo) - len(errs), "failed": len(errs), "errors": errs[:3], "fitted": fitted}
 
 
 # ====================================================================== 5. video (with V2 multi-frame QA & retry)

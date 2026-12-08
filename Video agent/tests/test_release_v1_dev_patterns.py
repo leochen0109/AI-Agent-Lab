@@ -264,3 +264,74 @@ def test_a_request_with_a_subject_is_not_blocked():
     assert orch.must_ask_first(p, "来一段，越快越好")
     assert not orch.must_ask_first(p, "来一段", mode="edit")
     assert not orch.must_ask_first(p, "来一段", attachments=[{"kind": "image", "name": "a.png", "path": "x"}])
+
+
+# ---------------------------------------------------------------- verification run bench_26120894c0a326 (dev split)
+from app import media, pipeline  # noqa: E402
+
+
+def voiced_project(monkeypatch, target, board, secs_per_char=0.3, videos=()):
+    """A planned board, then voices that run longer than the 4-chars-per-second estimate."""
+    monkeypatch.setattr(llm, "is_fixed_story", lambda: False)
+    pid = store.new_project(brief="一对老夫妻的和解短片")["id"]
+    with store.edit(pid) as px:
+        px["anchors"] = copy.deepcopy(ANCHORS)
+        px["settings"]["target_duration"] = target
+        px["shots"] = [{**copy.deepcopy(s), "id": f"S{i:02d}", "status": {}, **({"video": "v.mp4"} if i in videos else {})}
+                       for i, s in enumerate(board, 1)]
+
+    def long_tts(self, text, out, voice, instructions="", language="zh"):
+        return media.silent_wav(out, max(1.2, len(text) * secs_per_char))
+    monkeypatch.setattr(pipeline.Media, "tts", long_tts)
+    return pid
+
+
+def total(pid):
+    return sum(float(s["duration"]) for s in store.get(pid)["shots"])
+
+
+def test_voices_longer_than_planned_give_the_overflow_back_from_picture_slack(monkeypatch):
+    """total_off_target: planned within +15%, pushed over it by the recorded lines; the slack of wordless and
+    long-held shots pays it back, and every line keeps its recorded length plus the margin."""
+    board = [shot(4, dialogue="叔、姨，您俩的双人套餐到了！", speaker="阿青", characters=["阿青"]),
+             shot(5, dialogue="备注写着她胃不好，粥要熬烂点，别放姜。", speaker="阿青", characters=["阿青"]),
+             shot(4, dialogue="三年了，你还记得我不吃姜？", speaker="阿青", characters=["阿青"]),
+             shot(3, narration="凉了，过来吃吧。"), shot(7), shot(7), shot(7), shot(7), shot(7)]
+    pid = voiced_project(monkeypatch, 45, board, secs_per_char=0.4)
+    assert 45 * (1 - TOL) <= total(pid) <= 45 * (1 + TOL)                  # planned within the budget
+    out = pipeline.synth_voices(pid)
+    shots = store.get(pid)["shots"]
+    assert total(pid) <= 45 * (1 + TOL) and out["fitted"]
+    for s in shots:
+        if s.get("audio_len") or s.get("narr_audio_len"):
+            assert s["duration"] >= (s.get("audio_len") or 0) + (s.get("narr_audio_len") or 0) + 0.6
+    assert studio_line_ok(shots) and len(shots) == len(board)               # no line cut, no shot deleted
+
+
+def test_voice_refit_never_shortens_a_shot_with_a_video_and_never_goes_below_the_old_total(monkeypatch):
+    board = [shot(8, dialogue="这是一句很长很长的台词，要占很久的时间才能说完。", speaker="阿青", characters=["阿青"]),
+             shot(5), shot(5)]
+    pid = voiced_project(monkeypatch, 15, board, secs_per_char=0.45, videos=(2,))
+    before = total(pid)                                                     # 18: already over 17.25 before voices
+    pipeline.synth_voices(pid)
+    shots = store.get(pid)["shots"]
+    assert shots[1]["duration"] == 5                                        # has a video: untouched
+    assert total(pid) == pytest.approx(before) or total(pid) >= 15 * (1 + TOL)
+
+
+def test_voice_refit_leaves_projects_without_a_target_alone(monkeypatch):
+    board = [shot(2, dialogue="一句比两秒长得多的台词需要更多时间。", speaker="阿青", characters=["阿青"]), shot(6)]
+    pid = voiced_project(monkeypatch, 0, board)
+    pipeline.synth_voices(pid)
+    assert store.get(pid)["shots"][1]["duration"] == 6
+
+
+def test_crowded_review_note_asks_to_drop_the_minor_change_before_splitting(monkeypatch):
+    """semantic crowded (dev app promos): "请拆分" made the repair split; the note now asks to drop first."""
+    class Rev(Board):
+        pass
+    review = {"shots": [{"id": "S01", "actions": ["浮现"], "state_changes": ["Logo 浮现", "下载按钮浮现"], "conflicts": []}]}
+    llm.set_backend(Rev({"shots": []}, review))
+    notes = crew.review_storyboard(project(15), [{**shot(4), "id": "S01"}])
+    msg = [n["message"] for n in notes if n["code"] == "review_crowded"][0]
+    assert "先删去次要的变化" in msg and "首帧就已存在" in msg and "请拆分" not in msg

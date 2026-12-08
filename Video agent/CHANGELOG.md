@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased (2026-12-08): Release v1 verification follow-up (bench_26120894c0a326, dev split only)
+- Voices no longer push a film over its length budget: a recorded line longer than the 4-chars-per-second estimate
+  still lengthens its shot, and `pipeline.refit_after_voice` now gives that overflow back from picture slack (one
+  second at a time from the shot with the most slack above its voice floor) down to target +15%. Lines are never cut,
+  no shot is deleted, a shot with a generated video is never shortened, and projects without a target length or the
+  demo story are left alone. Seen on the dev split: 45 s planned at 49 s ended at 53 s, 15 s planned at 17 s at 18 s.
+- The storyboard reviewer's "two state changes" note now asks to drop the minor change first (text, buttons and logos
+  can already be there in the first frame) and to split only when both are needed, matching the director rule;
+  "请拆分" made the repair split shots instead.
+
 ## Unreleased (2026-12-08): HappyWan video models
 - `happywan-prime` and `happywan` (verified live on the project key on 2026-12-08) are in the video catalogue and are
   the SOTA defaults: `video_model = "happywan-prime"`, `video_fallback_model = "happywan"`. `wan3.0-video-prime`,

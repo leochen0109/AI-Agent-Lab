@@ -320,7 +320,11 @@ def review_storyboard(project: dict, shots: list[dict]) -> list[dict]:
         if len(acts) > validate.MAX_BEATS:
             out.append(validate.issue("review_crowded", sid, f"复核认为本镜头有 {len(acts)} 个先后动作（{'；'.join(map(str, acts))[:80]}），请拆分"))
         if len(changes) > 1:
-            out.append(validate.issue("review_crowded", sid, f"复核认为本镜头有 {len(changes)} 处状态变化（{'；'.join(map(str, changes))[:80]}），请拆分"))
+            # Release v1 dev pattern: "请拆分" made the repair split shots (and stretch short films) where the director
+            # rule says to drop the minor change first; text, buttons and logos can already be there in the first frame
+            out.append(validate.issue("review_crowded", sid, f"复核认为本镜头有 {len(changes)} 处状态变化（{'；'.join(map(str, changes))[:80]}），"
+                                      "只保留 1 处：先删去次要的变化（文字、按钮、Logo 等可以在首帧就已存在，不必浮现），"
+                                      "两处都必不可少时再拆镜头"))
         for c in r.get("conflicts") or []:
             if isinstance(c, dict) and c.get("anchor"):
                 out.append(validate.issue("review_ref_conflict", sid, f"参考「{c['anchor']}」与镜头矛盾：{str(c.get('why', ''))[:80]}"))
