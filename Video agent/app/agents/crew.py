@@ -9,7 +9,7 @@ import json
 import re
 from typing import Any
 
-from .. import llm, trace, validate
+from .. import llm, trace, v54, validate
 from ..providers.dashscope import VOICES
 from . import skills as sk
 
@@ -387,6 +387,11 @@ def plan_storyboard(project: dict, instruction: str = "") -> dict:
         parts.append(f"当前分镜：{_compact(cur)}\n修改要求：{instruction}\n输出修改后的完整分镜列表。")
     elif instruction:
         parts.append(f"补充要求：{instruction}")
+    beats = validate.script_beats(project.get("script"))
+    if beats:
+        parts.append("剧本里带【】标记的关键节拍（如闪回、插入画面、时间码节拍）必须都出现在分镜里，一个都不能丢：\n"
+                     + "\n".join(f"- 【{b['label']}】{b['body'][:40]}" for b in beats)
+                     + "\n不足 2 秒的节拍不要单独成镜，并入相邻镜头的 action 里，写明是插入画面。")
     target = _target(project, instruction)
     coverage = not instruction and not llm.is_fixed_story()
 
@@ -397,6 +402,7 @@ def plan_storyboard(project: dict, instruction: str = "") -> dict:
                         + validate.fit_total_duration(sh, target))
         shots = [{**s, "id": f"S{i:02d}"} for i, s in enumerate(d.get("shots") or [], 1)]
         found = validate.check_storyboard(shots, project.get("anchors", []), project.get("script"), target, coverage)
+        found += v54.prop_conflicts(shots, project.get("anchors", []))     # soft review findings, never blocking
         if shots and not llm.is_fixed_story():
             found += review_storyboard(project, shots)
         return found
@@ -421,6 +427,7 @@ def _prune_silent(project: dict, data: dict, target: float, coverage: bool) -> N
     fit_total_duration itself never deletes shots."""
     shots = data.get("shots") or []
     limit = target * (1 + validate.DURATION_TOLERANCE)
+    beats = validate.script_beats(project.get("script"))
 
     def total() -> float:
         try:
@@ -435,10 +442,10 @@ def _prune_silent(project: dict, data: dict, target: float, coverage: bool) -> N
     dropped: list[str] = []
     loose: list[str] = []
     while total() > limit and len(shots) > 2:
-        silent = [i for i, s in enumerate(shots) if _silent(s)]
+        silent = [i for i, s in enumerate(shots) if _silent(s) and not validate.carries_beat(s, beats)]
         strict = bool(silent)
         if not silent:     # last resort: a wordless shot whose only content is a state change
-            silent = [i for i, s in enumerate(shots) if _wordless(s)]
+            silent = [i for i, s in enumerate(shots) if _wordless(s) and not validate.carries_beat(s, beats)]
         if not silent:
             break
         pair = [i for i in silent if (i - 1 in silent) or (i + 1 in silent)]

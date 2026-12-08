@@ -189,3 +189,16 @@ Each edit item gains `before_snapshot` and `after_snapshot` (state before and af
 - Stored as `models_override` on the project and returned by `GET /api/projects/{pid}`. Every LLM call made inside the project's usage scope (contract I3: Agent turns, text stages, render workers) uses the project's `llm_model` / `vl_model` unless the call names a model explicitly (for example the state-confirmation models). Fallback rules are unchanged (strict unless `allow_model_fallback` is on). Media models are not affected.
 - Studio sends `models` only for a model-evaluation run, whose agent version is the build plus the model (`<build key>#llm=<model>`), so caches and comparisons never mix models. An agent without `supports_project_models` makes such a run fail with `error.type = "unsupported"` before any call.
 - Backward compatible: no existing field, endpoint or report key changed. Tests: `Video agent/tests/test_contract_extensions.py::test_i6_*`.
+
+### I7: Delivery Integrity Fields (2026-12-08)
+
+- Purpose: Agent Eval Studio checks that a film is honest about what it delivered. Backward compatible: new keys only.
+- `output.voice` on a project that has a film: `{"dialogue_shots": n, "voiced": n, "missing": ["S02"], "summary": "配音 8/11，缺 S02", "silent_allowed": false}`.
+  A shot is voiced when its `audio` file exists and is not empty, or `video_has_voice` is true.
+- A dialogue shot whose voice could not be made has `status.audio == "failed"` and `errors.audio`. The agent refuses to assemble such a project
+  unless the setting `allow_silent_assemble` is on; then dialogue is not subtitled.
+- Studio side (`backend/evaluation/workflow_rules.py`, `check_delivery`, run inside the `assembly` stage): `dialogue_without_voice` (hard),
+  `reply_overstates_voice` (hard), `reply_claims_done_with_gaps` (hard), `reply_count_mismatch` (advisory), plus `beat_not_in_shots`
+  (advisory) in the storyboard stage. They run only when the snapshot carries `audio` / `video_has_voice`, so an agent that does not send them is not failed for it.
+- Studio's Media Spot Check (`/api/media-spot`) reads `GET /files/{pid}/{rel}` for anchor images and keyframes and sets `run_cap_cny` through `POST /api/settings` before a real task (restored afterwards).
+

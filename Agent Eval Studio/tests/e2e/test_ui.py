@@ -385,6 +385,50 @@ def test_single_guided_demo_button_and_spotlight(server, ui):
     assert ui.locator(".demo-focus").count() == 0
 
 
+def test_guided_demo_never_covers_its_target_and_can_dock_or_minimise(server, ui):
+    """2026-12-08: the floating panel used to sit on the element it highlights. It now hops to the other side when it would
+    cover the ring, docks as a side panel that makes room, and shrinks to a pill."""
+    def overlap():
+        return ui.evaluate("""() => { const t = document.querySelector('.demo-focus'), d = document.querySelector('[data-testid=demo-drawer]');
+            if (!t || !d) return false; const a = t.getBoundingClientRect(), b = d.getBoundingClientRect();
+            return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom; }""")
+    ui.set_viewport_size({"width": 1400, "height": 900})
+    ui.goto(server + "/", wait_until="networkidle")
+    ui.get_by_test_id("demo-open-sidebar").click()
+    for step in (1, 10, 14):
+        ui.get_by_test_id(f"demo-step-{step}").click()
+        ui.wait_for_selector(".demo-focus")
+        ui.wait_for_timeout(1600)            # smooth scroll + the hop to the other side
+        assert not overlap(), f"step {step}: the panel covers the highlighted element"
+    if ui.get_by_test_id("demo-drawer").get_attribute("data-mode") != "dock":      # a wide ring may already have docked it
+        ui.get_by_test_id("demo-dock").click()
+    assert ui.get_by_test_id("demo-drawer").get_attribute("data-mode") == "dock"
+    ui.wait_for_timeout(300)
+    assert not overlap()
+    assert ui.evaluate("document.body.style.paddingRight") == "436px"
+    ui.get_by_test_id("demo-min").click()
+    assert ui.get_by_test_id("demo-drawer").inner_text().strip().startswith("▶")
+    assert ui.evaluate("document.body.style.paddingRight") == ""
+    ui.get_by_test_id("demo-drawer").click()
+    assert ui.get_by_test_id("demo-title").count() == 1
+    ui.get_by_test_id("demo-close").click()
+
+
+def test_media_spot_check_shows_the_estimate_and_never_starts_without_confirmation(server, ui):
+    """2026-12-08: the real-media spot check sits on the shot spot review tab; start stays disabled until the estimate is
+    acknowledged, and without a DashScope key it points to Settings instead of starting."""
+    ui.goto(server + "/labeling/?tab=spot", wait_until="networkidle")
+    ui.wait_for_selector("[data-testid=media-spot-estimate]")
+    assert "¥" in ui.get_by_test_id("media-spot-estimate").inner_text()
+    assert ui.get_by_test_id("media-spot-start").is_disabled()
+    ui.get_by_test_id("media-spot-confirm").check()
+    ui.get_by_test_id("media-spot-start").click()
+    ui.wait_for_selector("[data-testid=media-spot-nokey]")
+    assert ui.get_by_test_id("media-spot-nokey").locator("a").get_attribute("href").rstrip("/") .endswith("/settings")
+    assert ui.get_by_test_id("media-spot-result").count() == 0
+    ui.errors.clear()                      # the 400 no_key answer is the expected one and the browser logs it
+
+
 def test_real_data_first_defaults(server, ui):
     """2026-12-07: lists open on real agent data; the mock simulator is one filter away."""
     ui.goto(server + "/executions/", wait_until="networkidle")

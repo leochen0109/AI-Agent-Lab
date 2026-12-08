@@ -73,6 +73,50 @@ def _script_lines(script: dict | None):
                 yield sc, line
 
 
+# ---------------------------------------------------------------- V5.4 A3: key beats written into the script's action lines
+_MARK_RE = re.compile(r"【([^】]{1,24})】")
+_SHOT_MARK_RE = re.compile(r"^\s*镜头\s*\d+")        # 【镜头3·3s】 is a shot marker the writer used, not a story beat
+
+
+def script_beats(script: dict | None) -> list[dict]:
+    """Action lines that carry a 【...】 beat marker such as 【闪回0.5秒】 or 【插入：手机屏幕】.
+    Each one is a key event the storyboard must keep."""
+    out = []
+    for sc, line in _script_lines(script):
+        if line.get("type") not in ("action", "narration", "dialogue"):
+            continue
+        text = str(line.get("text") or "")
+        for m in _MARK_RE.finditer(text):
+            label = m.group(1)
+            if _SHOT_MARK_RE.match(label):
+                continue
+            body = (text[:m.start()] + text[m.end():]).strip()
+            key = re.sub(r"[\d.·:：\s]+(秒|s|S)?$", "", label).strip() or label
+            out.append({"label": label, "key": key, "body": body, "scene": sc.get("id") or sc.get("heading") or ""})
+    return out
+
+
+def _shot_blob(s: dict) -> str:
+    return norm("".join(str(s.get(k) or "") for k in ("action", "start_state", "end_state", "notes", "image_prompt",
+                                                      "video_prompt", "transition")))
+
+
+def carries_beat(shot: dict, beats: list[dict]) -> bool:
+    blob = _shot_blob(shot)
+    return any((norm(b["key"]) and norm(b["key"]) in blob) or (len(norm(b["body"])) >= 6 and norm(b["body"])[:8] in blob)
+               for b in beats)
+
+
+def check_beats(shots: list[dict], script: dict | None, hard: bool = True) -> list[dict]:
+    out = []
+    for b in script_beats(script):
+        if not any(carries_beat(s, [b]) for s in shots):
+            out.append(issue("beat_missing" if hard else "review_beat_missing", "分镜",
+                             f"剧本里的关键节拍没有进入任何镜头：【{b['label']}】{b['body'][:30]}"
+                             "（不足 2 秒的节拍并入相邻镜头的 action，写明它是插入画面）"))
+    return out
+
+
 # ---------------------------------------------------------------- script
 def check_script(script: dict, target_s: float | None = None) -> list[dict]:
     out: list[dict] = []
@@ -370,6 +414,8 @@ def check_storyboard(shots: list[dict], anchors: list[dict], script: dict | None
                   else f"比目标少约 {-delta:.0f} 秒，请补充镜头或延长画面镜头的时长")
         out.append(issue("total_duration", "分镜",
                          f"镜头总时长 {total:.0f} 秒，与目标 {target_s:.0f} 秒相差超过 15%：{advice}"))
+    if script:
+        out += check_beats(shots, script, hard=bool(coverage))
     if coverage and script:
         said = norm("".join((s.get("dialogue") or "") for s in shots))
         told = norm("".join((s.get("narration") or "") for s in shots))

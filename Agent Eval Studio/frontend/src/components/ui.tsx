@@ -329,7 +329,7 @@ export function Toast({ msg, onDone }: { msg?: string; onDone: () => void }) {
     return () => clearTimeout(t);
   }, [msg, onDone]);
   if (!msg) return null;
-  return <div className="fixed bottom-5 right-5 z-50 card px-4 py-2.5 text-[13px] fade-in">{msg}</div>;
+  return <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] card px-4 py-2.5 text-[13px] fade-in">{msg}</div>;
 }
 
 // ------------------------------------------------------------------ spec v3: execution source, evidence role, stages

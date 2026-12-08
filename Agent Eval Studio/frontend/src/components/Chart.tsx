@@ -42,7 +42,7 @@ export function base(t: Theme) {
   return {
     textStyle: { fontFamily: "Inter Variable, system-ui, sans-serif", color: t.ink },
     grid: { left: 8, right: 16, top: 28, bottom: 8, containLabel: true },
-    tooltip: { backgroundColor: t.panel, borderColor: t.line, textStyle: { color: t.ink, fontSize: 12 }, extraCssText: "box-shadow:0 4px 16px rgba(0,0,0,.12);border-radius:8px;" },
+    tooltip: { confine: true, backgroundColor: t.panel, borderColor: t.line, textStyle: { color: t.ink, fontSize: 12 }, extraCssText: "box-shadow:0 4px 16px rgba(0,0,0,.12);border-radius:8px;" },
     legend: { textStyle: { color: t["ink-2"], fontSize: 12 }, icon: "roundRect", itemWidth: 10, itemHeight: 10, top: 0, right: 0 },
     axis,
   };

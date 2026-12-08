@@ -87,6 +87,11 @@ DEFAULTS: dict = {
     "video_workers": 2,
     "watermark": False,
     "burn_subtitles": True,
+    "r2v_policy": "off",              # V5.4: off | smart (multi-character / key-prop shots use reference images)
+    "kf2v_policy": "always",          # V5.4: always (today) | smart | off (when a planned end frame is used)
+    "video_qa_mode": "off",           # V5.4: off (video_review / video_max_attempts decide) | spot | full
+    "prop_constraints": True,         # V5.4: put a prop's "never drawn as" rules into its anchor and keyframe prompts
+    "allow_silent_assemble": False,   # True: let a film go out with dialogue shots that have no voice (default: block)
     "render_height": 1080,       # final film short side: 720 or 1080
     "render_crf": 18,            # x264 quality for the final film (lower = better)
     "auto_bgm": True,            # add a score when no BGM was uploaded

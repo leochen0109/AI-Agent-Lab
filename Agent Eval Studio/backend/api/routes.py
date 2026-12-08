@@ -209,6 +209,79 @@ def me_create(body: dict = Body(...)):
     return {"id": mid, "kind": "text", "mode": "real"}
 
 
+# ---------------------------------------------------------------- media spot check (2026-12-08)
+@api.get("/media-spot/estimate")
+def ms_estimate(n: int = 3):
+    from ..services import media_spot
+    try:
+        return {**media_spot.estimate(media_spot.pick_tasks(n)), "has_key": media_spot.has_key()}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/media-spot")
+def ms_list():
+    from ..services import media_spot
+    with session() as s:
+        return media_spot.listing(s)
+
+
+@api.post("/media-spot")
+def ms_create(body: dict = Body(default={})):
+    """Real TTS, image and video on 2 or 3 Core-14 tasks. 400 with the estimate until confirm_real=true and
+    confirm_cny >= the estimate, 400 no_key without a DashScope key. It never starts on its own."""
+    from ..services import media_spot
+    ids = body.get("task_ids") or media_spot.pick_tasks(int(body.get("n") or 3))
+    try:
+        est = media_spot.estimate(ids)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not body.get("confirm_real") or float(body.get("confirm_cny") or 0) < est["cny"]:
+        raise HTTPException(400, {"message": "a media spot check spends real money on TTS, images and video; check the estimate and pass "
+                                             "confirm_real=true with confirm_cny at least the estimate", "estimate": est,
+                                  "has_key": media_spot.has_key()})
+    _need_key()
+    with session() as s:
+        mid = media_spot.create(s, ids, body.get("created_by", "")).id
+    media_spot.start_real(mid)
+    return {"id": mid, "estimate": est}
+
+
+@api.get("/media-spot/{mid}")
+def ms_detail(mid: str):
+    from ..services import media_spot
+    with session() as s:
+        try:
+            return media_spot.detail(s, mid)
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+
+
+@api.post("/media-spot/{mid}/cancel")
+def ms_cancel(mid: str):
+    from ..services import media_spot
+    return {"status": media_spot.cancel(mid)}
+
+
+@api.post("/media-spot/{mid}/retry")
+def ms_retry(mid: str, body: dict = Body(default={})):
+    """Only tasks that failed or never finished run again, and they need the same confirmation as a start."""
+    from ..services import media_spot
+    with session() as s:
+        me = s.get(ModelEval, mid)
+        if me is None or me.role != "media":
+            raise HTTPException(404, "unknown media spot check")
+        left = media_spot.remaining(me)
+    est = media_spot.estimate(left) if left else None
+    if not left:
+        return {"id": mid, "retry": 0}
+    if not body.get("confirm_real") or float(body.get("confirm_cny") or 0) < est["cny"]:
+        raise HTTPException(400, {"message": f"retrying {len(left)} task(s) spends real money; pass confirm_real=true with confirm_cny", "estimate": est})
+    _need_key()
+    media_spot.start_real(mid)
+    return {"id": mid, "retry": len(left)}
+
+
 @api.post("/model-evals/{mid}/cancel")
 def me_cancel(mid: str):
     from ..services import model_eval, omni_eval

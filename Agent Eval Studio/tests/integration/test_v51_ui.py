@@ -129,6 +129,7 @@ def test_platform_version_is_reported_and_rule_identifiers_are_unchanged(client)
 
 
 def test_web_build_ships_the_v51_ui():
-    js = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in (ROOT / "web" / "_next" / "static").rglob("*.js"))
+    static = ROOT / "web" / "_next" / "static"       # delta-pill is a stylesheet class now, so look in the css as well
+    js = "".join(p.read_text(encoding="utf-8", errors="ignore") for pat in ("*.js", "*.css") for p in static.rglob(pat))
     for marker in ("demo-focus", "data-demo-target", "pipe-step", "bench-milestones", "reports-toggle", "agent_dir_display", "delta-pill"):
         assert marker in js, marker

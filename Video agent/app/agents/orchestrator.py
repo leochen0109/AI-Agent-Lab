@@ -501,7 +501,8 @@ class Runner:
 
     def assemble_film(self, subtitles=None):
         out = pipeline.assemble(self.pid, subtitles, self.progress)
-        res = {"video": out["video"], "duration": out["duration"], "real_video_shots": out["real_shots"], "shots": out["shots"]}
+        res = {"video": out["video"], "duration": out["duration"], "real_video_shots": out["real_shots"], "shots": out["shots"],
+               "voice": out.get("voice")}
         old = [s["id"] for s in store.get(self.pid)["shots"]
                if "stale" in ((s.get("status") or {}).get("keyframe"), (s.get("status") or {}).get("video"))]
         if old:
@@ -541,11 +542,12 @@ class Runner:
                 elif step == "keyframes":
                     res["keyframes"] = pipeline.render_keyframes(self.pid, progress=self.progress)
                 elif step == "videos":
-                    pipeline.synth_voices(self.pid, progress=self.progress)
+                    res["voices"] = pipeline.synth_voices(self.pid, progress=self.progress)
                     res["videos"] = pipeline.render_videos(self.pid, progress=self.progress)
                 elif step == "assemble":
                     out = pipeline.assemble(self.pid, progress=self.progress)
-                    res["film"] = {"video": out["video"], "duration": out["duration"], "real_video_shots": out["real_shots"]}
+                    res["film"] = {"video": out["video"], "duration": out["duration"], "real_video_shots": out["real_shots"],
+                                   "voice": out.get("voice")}
             return res
 
         if has_run:

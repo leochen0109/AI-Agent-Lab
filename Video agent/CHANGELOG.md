@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased (2026-12-08): V5.4 polish, from the real run of 《霸总误把女主当成小偷》
+- Dialogue shots always get a voice or the film is blocked. `synth_voices` retries each TTS line 3 times, rejects an empty
+  .wav and records a failed line on the shot (`status.audio == "failed"`). `assemble` retries the missing lines once more, then
+  refuses ("对白镜头 S02 没有配音（配音 8/11）"). `allow_silent_assemble` (default off) lets a film go out anyway; dialogue is
+  then not burned in as a subtitle, because subtitles only follow real speech. `output.voice` and the tool results carry the real
+  counts (`{dialogue_shots, voiced, missing, summary}`), so the reply can no longer say "配音完毕" over a gap. Mock voices are
+  silent files of the right length, so mock runs are never blocked.
+- Storyboard cards: the speaker box follows `dialogue` (a speaker that is not an anchor name, or none, no longer shows
+  "无台词"). The QA page counts everything that needs a look (storyboard checks, shots without voice, unresolved gate keys,
+  stale stages) through one `attention()` function, so it cannot show 0 while the storyboard warns.
+- Key beats: script action lines with a 【...】 marker other than 【镜头N·Ns】 (e.g. 【闪回0.5秒】) must reach the storyboard.
+  The director is told the list, `validate.check_beats` flags a dropped one (hard when coverage applies, a review note
+  otherwise), `_prune_silent` never removes a shot that carries one, and a beat under 2 s is merged into a neighbour's action.
+- New switches (app/v54.py), all defaulting to today's behaviour: `r2v_policy` (off | smart: multi-character or
+  character + prop shots use up to 9 reference images, lip-sync shots keep i2v), `kf2v_policy` (always | smart | off:
+  smart skips the planned end frame for several state changes, under 3 s, or no real change), `video_qa_mode` (off | spot |
+  full: spot checks only dialogue and constrained-prop shots, at most 2 attempts, under the run cap), `prop_constraints`
+  (on: a prop's "never drawn as" rules are added to its anchor prompt, the keyframe prompt and the negative prompt; derived for
+  half pieces and phones, or set `constraints` on the anchor; a soft `review_prop_conflict` flags a shot prompt that contradicts one).
+- Not changed: the HappyWan lip-sync path (post `videoretalk`). Native `driving_audio` on happywan is still unverified and needs a
+  paid probe that Leo has to approve.
+
 ## Unreleased (2026-12-08): Release v1 verification follow-up (bench_26120894c0a326, dev split only)
 - Voices no longer push a film over its length budget: a recorded line longer than the 4-chars-per-second estimate
   still lengthens its shot, and `pipeline.refit_after_voice` now gives that overflow back from picture slack (one

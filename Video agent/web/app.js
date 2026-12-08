@@ -537,11 +537,36 @@ function anchorsHTML() {
   }).join('');
 }
 
+// A2: the speaker box must follow `dialogue`. A line with a speaker that is not an anchor name (or no speaker) used to
+// fall through to "无台词" even though the shot has dialogue
+function speakerSelect(s, chars) {
+  const has = !!String(s.dialogue || '').trim();
+  const names = chars.map(c => c.name);
+  const sp = s.speaker || '';
+  const extra = sp && !names.includes(sp) ? [sp] : [];
+  const unset = has && !sp;
+  const head = has ? `<option value="" ${unset ? 'selected' : ''}>${unset ? '台词（未指定说话人）' : '改为无台词'}</option>` : '<option value="" selected>无台词</option>';
+  return `<select data-sf="speaker" data-sid="${s.id}" style="width:104px" ${unset ? 'class="needs"' : ''}>${head}${[...extra, ...names].map(n => `<option ${n === sp ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+}
+// A2: one place that counts everything that needs a human look, so the QA page cannot show "0" while the storyboard warns
+function attention(p) {
+  const shots = p.shots || [];
+  const per = {};
+  const add = (sid, msg) => { if (!sid) return; (per[sid] = per[sid] || []).push(msg); };
+  const found = ['script', 'anchors', 'storyboard', 'prompts'].flatMap(k => (p.checks || {})[k] || []);
+  found.forEach(i => add(i.where, i.message));
+  const missing = shots.filter(x => String(x.dialogue || '').trim() && !x.audio && !x.video_has_voice).map(x => x.id);
+  missing.forEach(id => add(id, '对白镜头没有配音，成片会被拦截，请点「重配」'));
+  ((p.gate || {}).keys || []).forEach(k => { const [code, sid] = String(k).split(':'); add(sid, '未解决的检查：' + code); });
+  const stale = Object.values(p.stale_stages || {});
+  return { per, missing, stale, count: new Set([...Object.keys(per)]).size + stale.length, found: found.length, gate: ((p.gate || {}).keys || []).length };
+}
 // ---- storyboard
 // V4: unresolved rule findings and stages an edit has made out of date
 function problemsHTML(p) {
   const found = ['script', 'anchors', 'storyboard', 'prompts'].flatMap(k => (p.checks || {})[k] || []);
-  const lines = [...Object.values(p.stale_stages || {}), ...found.slice(0, 12).map(i => `${i.where}：${i.message}`)];
+  const at = attention(p);
+  const lines = [...Object.values(p.stale_stages || {}), ...(at.missing.length ? [`${at.missing.join('、')} 对白镜头缺配音，合成成片会被拦截`] : []), ...found.slice(0, 12).map(i => `${i.where}：${i.message}`)];
   if (found.length > 12) lines.push(`另有 ${found.length - 12} 条`);
   return lines.length ? `<div class="warnbox"><b>需要留意</b><br>${lines.map(esc).join('<br>')}</div>` : '';
 }
@@ -589,7 +614,7 @@ function boardHTML() {
           <input type="number" min="2" max="15" value="${s.duration}" data-sf="duration" data-sid="${s.id}" title="时长(秒)">s</div>
         <label>画面</label><textarea data-sf="action" data-sid="${s.id}">${esc(s.action)}</textarea>
         ${stateStrip(s)}
-        <div class="r"><select data-sf="speaker" data-sid="${s.id}" style="width:96px"><option value="">无台词</option>${chars.map(c => `<option ${c.name === s.speaker ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <div class="r">${speakerSelect(s, chars)}
           <input data-sf="dialogue" data-sid="${s.id}" value="${esc(s.dialogue)}" placeholder="台词" style="flex:1"></div>
         <input data-sf="narration" data-sid="${s.id}" value="${esc(s.narration)}" placeholder="旁白（画外音）">
         ${s.audio || s.narr_audio ? `<audio controls preload="none" src="${F(s.audio || s.narr_audio)}"></audio>` : ''}
@@ -645,9 +670,11 @@ function reviewHTML() {
   const head = `<div class="toolbar"><button class="btn" data-act="review_shots" ${disabled()}>按当前 QA 规则全量质检</button>
     <a class="btn" href="/api/projects/${p.id}/export_eval.jsonl" download="${p.id}_eval_export.jsonl" title="单向导出分镜候选、质检标记与人工结论供 Agent Eval Studio 导入">⬇ 导出 Eval Studio JSONL</a>
     <span class="stat">通过 ${cnt('Passed')} · 人工通过 ${cnt('Approved')} · 待人工审核 ${cnt('Needs Review')} · 未通过 ${cnt('Failed')} · 人工判失败 ${cnt('Rejected')} · 剧本问题 ${cnt('Script Issue')} / 共 ${sh.length} 镜</span>
+    <span class="stat ${at.count ? 'warnstat' : ''}" id="attn-sum" title="分镜检查、缺配音、未解决检查与过期阶段合计">需留意 ${at.count}${at.missing.length ? ` · 缺配音 ${at.missing.length}` : ''}${at.gate ? ` · 未解决检查 ${at.gate}` : ''}</span>
     ${cost.spent_cny != null ? `<span class="stat">已用 ¥${(+cost.spent_cny).toFixed(2)} / 上限 ¥${(+cost.limit_cny || 0).toFixed(0)}</span>` : ''}</div>
     <div class="v2strip">${sh.map(x => `<span title="${esc((x.qa_video || {}).total_score ?? '')}">${x.id} ${v2tag(x.v2_status)}</span>`).join('')}</div>`;
-  const items = sh.filter(x => ['Needs Review', 'Script Issue', 'Failed', 'Rejected'].includes(stOf(x)) || (x.review_log || []).length);
+  const at = attention(p);
+  const items = sh.filter(x => ['Needs Review', 'Script Issue', 'Failed', 'Rejected'].includes(stOf(x)) || (x.review_log || []).length || (at.per[x.id] || []).length);
   if (!items.length) return head + `<div class="empty"><b>没有需要人工审核的镜头</b>自动检查有提示、评委意见不一致、超预算或未通过的镜头会出现在这里。</div>`;
   const rd = S.revDraft || {};
   return head + items.map(x => {
@@ -655,6 +682,7 @@ function reviewHTML() {
     const atts = (x.attempts_video || []).filter(a => a.path);
     const sel = (S.revSel || {})[x.id] ?? (atts.find(a => a.path === x.video) || {}).attempt;
     const reasons = [...(q.l1_failures || []).map(r => '确定性检查未通过：' + r), ...(q.flags || []).map(f => f.message + ((f.times || []).length ? `（${f.times.map(fmtS).join('、')}）` : ''))];
+    reasons.push(...(at.per[x.id] || []));
     if (!reasons.length) reasons.push(...((q.review_reasons || []).length ? q.review_reasons : [q.total_score != null ? `模型评分 ${q.total_score}/100` : '预算停止或无法判断']));
     const pending = ['Needs Review', 'Script Issue', 'Failed'].includes(stOf(x));
     const dx = rd[x.id] || {};
@@ -692,7 +720,7 @@ function overviewHTML() {
   return `<div class="ovw">
     <div class="ovstrip">${sh.map(x => { const q = x.qa_video || {}; const [c] = V2ST[stOf(x)] || ['']; return `<a class="ovshot" href="#" data-x="goShot" data-sid="${x.id}" title="${esc(x.id)} ${esc((V2ST[stOf(x)] || [, ''])[1])}">
       ${x.keyframe ? `<img src="${F(x.keyframe)}" loading="lazy">` : '<i></i>'}<span class="dot ${c}"></span><b>${x.id}</b><em>${q.total_score != null ? Math.round(q.total_score) : '—'}</em></a>`; }).join('')}</div>
-    <div class="ovsum"><span>通过 ${cnt('Passed') + cnt('Approved')}</span><span class="w">待审核 ${cnt('Needs Review')}</span><span class="e">未通过 ${cnt('Failed') + cnt('Rejected')}</span><span>剧本问题 ${cnt('Script Issue')}</span>
+    <div class="ovsum"><span>通过 ${cnt('Passed') + cnt('Approved')}</span><span class="w">待审核 ${cnt('Needs Review')}</span><span class="e">未通过 ${cnt('Failed') + cnt('Rejected')}</span><span>剧本问题 ${cnt('Script Issue')}</span>${attention(p).count ? `<span class="w" id="ov-attn">需留意 ${attention(p).count}</span>` : ''}
       ${cost.spent_cny != null ? `<span>已花费 ¥${(+cost.spent_cny).toFixed(2)} / 上限 ¥${(+cost.limit_cny || 0).toFixed(0)}</span>` : ''}</div>
     ${cur ? `<div class="ovrun"><span class="st running"></span>${runLine(cur)}<button class="btn sm ghost danger" data-x="stopRun">停止</button></div>` : ''}
     ${intr.map(r => `<div class="ovrun warn">${runLine(r)}<button class="btn sm" data-x="resumeRun" data-rid="${r.id}" ${disabled()}>继续</button></div>`).join('')}

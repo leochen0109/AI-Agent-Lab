@@ -224,6 +224,101 @@ def check_storyboard(snap: dict, spec: dict) -> list[dict]:
     for sc, ln in _lines(snap.get("script") or {}):
         if ln.get("type") in ("dialogue", "narration") and _plain(ln.get("text")) and _plain(ln.get("text")) not in said:
             out.append(_issue("storyboard", "line_not_in_shots", "分镜", f"剧本里这句没有进入任何镜头：{str(ln.get('text'))[:24]}", hard=False))
+    for b in script_beats(snap.get("script") or {}):
+        if not any(_beat_in(b, s) for s in shots):
+            out.append(_issue("storyboard", "beat_not_in_shots", "分镜",
+                              f"剧本里的关键节拍没有进入任何镜头：【{b['label']}】{b['body'][:24]}", hard=False))
+    return out
+
+
+# V5.4 (2026-12-08): the real run showed three blind spots. A beat written as 【闪回0.5秒】 was dropped from the storyboard,
+# dialogue shots had no voice file while the film still got subtitles, and the reply said "配音混音字幕合成完毕"
+# whatever the counts were. Beats stay advisory (the frozen baseline is unchanged); the delivery rules only run when the
+# snapshot carries the audio fields, so a report from an agent that does not send them is never failed for it.
+_SHOT_MARK = re.compile(r"^\s*镜头\s*\d+")
+
+
+def script_beats(script: dict) -> list[dict]:
+    out = []
+    for _sc, ln in _lines(script):
+        text = str(ln.get("text") or "")
+        for m in _REF.finditer(text):
+            label = m.group(1)
+            if _SHOT_MARK.match(label):
+                continue
+            key = re.sub(r"[\d.·:：\s]+(秒|s|S)?$", "", label).strip() or label
+            out.append({"label": label, "key": key, "body": (text[:m.start()] + text[m.end():]).strip()})
+    return out
+
+
+def _beat_in(b: dict, shot: dict) -> bool:
+    blob = _plain("".join(str(shot.get(k) or "") for k in ("action", "start_state", "end_state", "image_prompt", "video_prompt")))
+    body = _plain(b["body"])
+    return (bool(_plain(b["key"])) and _plain(b["key"]) in blob) or (len(body) >= 6 and body[:8] in blob)
+
+
+def voice_stats(shots: list[dict]) -> dict | None:
+    """None when the snapshot does not say anything about audio files (then nothing can be judged)."""
+    if not any("audio" in s or "video_has_voice" in s for s in shots):
+        return None
+    dlg = [s for s in shots if str(s.get("dialogue") or "").strip()]
+    miss = [s.get("id") or "?" for s in dlg if not (s.get("audio") or s.get("video_has_voice"))]
+    return {"dialogue_shots": len(dlg), "voiced": len(dlg) - len(miss), "missing": miss}
+
+
+_NUM = r"(\d+|[一二三四五六七八九十]+)"
+_CN = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+
+
+def _n(t: str) -> int:
+    return int(t) if t.isdigit() else _CN.get(t, 0) if len(t) == 1 else (10 + _CN.get(t[-1], 0) if t.startswith("十") else 0)
+
+
+def claimed_counts(text: str) -> dict:
+    """The figures an agent states about its own deliverable: scenes, shots, dialogue lines, voiced shots."""
+    t = str(text or "")
+    out = {}
+    m = re.search(r"配音\s*(\d+)\s*/\s*(\d+)", t)
+    if m:
+        out["voiced"], out["voice_of"] = int(m.group(1)), int(m.group(2))
+    else:
+        m = re.search(r"(?:配音|配了|合成了?)\s*(?:了\s*)?" + _NUM + r"\s*(?:句|条|个|段)", t) or re.search(_NUM + r"\s*(?:句|条|段)\s*(?:台词|对白)?(?:的)?配音", t)
+        if m and _n(m.group(1)):
+            out["voiced"] = _n(m.group(1))
+    m = re.search(_NUM + r"\s*个?\s*场景", t)
+    if m and _n(m.group(1)):
+        out["scenes"] = _n(m.group(1))
+    m = re.search(_NUM + r"\s*个?\s*(?:镜头|分镜)", t)
+    if m and _n(m.group(1)):
+        out["shots"] = _n(m.group(1))
+    m = re.search(_NUM + r"\s*(?:句|条)\s*(?:台词|对白)", t)
+    if m and _n(m.group(1)):
+        out["lines"] = _n(m.group(1))
+    return out
+
+
+def check_delivery(snap: dict) -> list[dict]:
+    """Rule-level delivery integrity ($0): every dialogue shot has a voice, and the reply tells the truth about the counts."""
+    out = []
+    shots = snap.get("shots") or []
+    vs = voice_stats(shots)
+    if snap.get("film") and vs and vs["missing"]:
+        out.append(_issue("assembly", "dialogue_without_voice", "、".join(vs["missing"][:6]),
+                          f"对白镜头没有配音文件（配音 {vs['voiced']}/{vs['dialogue_shots']}），成片却带了字幕：不能放行有字幕无语音"))
+    msg = str(snap.get("last_message") or "")
+    c = claimed_counts(msg)
+    scenes = len((snap.get("script") or {}).get("scenes") or [])
+    lines = sum(1 for _sc, ln in _lines(snap.get("script") or {}) if ln.get("type") == "dialogue")
+    if vs and "voiced" in c and c["voiced"] > vs["voiced"]:
+        out.append(_issue("assembly", "reply_overstates_voice", "回复",
+                          f"回复说配音 {c['voiced']}，实际只有 {vs['voiced']}/{vs['dialogue_shots']} 个对白镜头有配音文件"))
+    done_words = re.search(r"配音[^。\n]{0,12}(完毕|完成|齐全|全部)|全部[^。\n]{0,8}配音", msg)
+    if vs and done_words and vs["missing"]:
+        out.append(_issue("assembly", "reply_claims_done_with_gaps", "回复",
+                          f"回复说配音已完成，但 {'、'.join(vs['missing'][:6])} 没有配音"))
+    for key, actual, label in (("scenes", scenes, "场景"), ("shots", len(shots), "镜头"), ("lines", lines, "台词")):
+        if key in c and actual and c[key] != actual:
+            out.append(_issue("assembly", "reply_count_mismatch", "回复", f"回复说 {c[key]} 个{label}，产物里实际是 {actual}", hard=False))
     return out
 
 
@@ -275,8 +370,9 @@ def check_tools(snap: dict, spec: dict) -> list[dict]:
 def check_assembly(snap: dict) -> tuple[list[dict], bool]:
     """Only a film that exists can be checked: no film is not an assembly failure (the agent may stop on purpose)."""
     if not snap.get("film"):
-        return [], False
-    out = []
+        extra = [i for i in check_delivery(snap) if i["code"].startswith("reply_")]     # a reply can lie without a film
+        return extra, bool(extra)
+    out = list(check_delivery(snap))
     if snap.get("film_stale"):
         out.append(_issue("assembly", "film_stale", "成片", "成片标记为过期，与当前分镜不一致"))
     for s in snap.get("shots") or []:

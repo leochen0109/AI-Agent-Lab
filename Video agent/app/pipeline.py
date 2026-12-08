@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Callable
 
-from . import consistency, llm, media, qa, runs, settings, store, trace, validate
+from . import consistency, llm, media, qa, runs, settings, store, trace, v54, validate
 from .agents import crew
 from .agents import skills as sk
 from .providers.dashscope import DashScope, DashScopeError, VOICES
@@ -337,7 +337,10 @@ def end_frame_plan(shot: dict, s: dict, mode: str = "i2v") -> tuple[bool, str]:
     if not shot.get("state_changes") or not shot.get("end_image_prompt"):
         return False, ""
     why = end_frame_blocked(shot, s, mode)
-    return (False, why) if why else (True, "")
+    if why:
+        return False, why
+    ok, why = v54.end_frame_wanted(shot, s)
+    return (True, "") if ok else (False, why)
 
 
 def needs_new_voice(qa_res: dict, shot: dict, s: dict) -> bool:
@@ -573,6 +576,9 @@ def anchor_prompt(p: dict, a: dict) -> str:
         body = f"场景设定图（空镜，无人物）：【{a['name']}】。{look}。电影感构图，展示完整空间结构与关键陈设。"
     else:
         body = f"道具设定图：【{a['name']}】。{look}。居中特写，干净的浅灰色背景，展示完整造型与材质细节，无文字。"
+        cons = v54.constraints_for(a)
+        if cons and settings.load().get("prop_constraints", True):
+            body += "硬性要求：" + "；".join(cons) + "。"
     return f"{body}\n画风：{pos}" if pos else body
 
 
@@ -761,6 +767,9 @@ def keyframe_prompt(p: dict, shot: dict, anchors: list[dict], fix: str = "", ove
                      "。画面中的角色、场景、道具必须与对应参考图外观保持一致（脸、发型、服装、配色）。")
     core = override_prompt or shot.get("image_prompt") or shot.get("action")
     lines.append(f"画面（{shot.get('shot_size')}，{shot.get('angle')}）：{core}")
+    cons = v54.shot_constraints(shot, anchors) if settings.load().get("prop_constraints", True) else []
+    if cons:
+        lines.append("道具硬性要求：" + "；".join(cons))
     if fix:
         lines.append(f"修正重点：{fix}")
     lines.append(f"画幅 {p['settings']['aspect']}，电影级构图，画面中不要出现字幕和水印。")
@@ -810,6 +819,9 @@ def render_keyframes(pid: str, ids: list[str] | None = None, force: bool = False
         first_new = len(attempts)        # older attempts were made for older inputs (an edit or a forced redo)
         cur_img_prompt = shot_now.get("image_prompt") or shot_now.get("action", "")
         cur_neg = physics_negative(shot_now, base_neg)
+        extra_neg = v54.constraint_negative(v54.shot_constraints(shot_now, anchors)) if settings.load().get("prop_constraints", True) else ""
+        if extra_neg:
+            cur_neg = f"{cur_neg}，{extra_neg}".strip("，")
         chain_ref = _chained_prev_frame(pid, pp, shot_now)
         if chain_ref and chain_ref not in refs:
             refs = [*refs[:8], chain_ref]
@@ -983,6 +995,44 @@ def refit_after_voice(pid: str, before_total: float) -> list[str]:
     return [note]
 
 
+VOICE_MAX_TRIES = 3
+
+
+def _has_audio(pid: str, shot: dict, field: str = "audio") -> bool:
+    rel = shot.get(field)
+    if not rel:
+        return False
+    try:
+        f = store.abspath(pid, rel)
+        return f.exists() and f.stat().st_size >= 1000
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def shot_has_voice(pid: str, shot: dict) -> bool:
+    """A dialogue shot is voiced when its .wav exists and is not empty, or the video model baked the voice in."""
+    return bool(shot.get("video_has_voice")) or _has_audio(pid, shot)
+
+
+def missing_dialogue_voice(p: dict) -> list[str]:
+    pid = p["id"]
+    return [s["id"] for s in p.get("shots") or [] if (s.get("dialogue") or "").strip() and not shot_has_voice(pid, s)]
+
+
+def voice_stats(p: dict) -> dict:
+    """Real numbers for the report: how many dialogue shots have a voice, which ones do not."""
+    pid = p["id"]
+    dlg = [s for s in p.get("shots") or [] if (s.get("dialogue") or "").strip()]
+    miss = [s["id"] for s in dlg if not shot_has_voice(pid, s)]
+    return {"dialogue_shots": len(dlg), "voiced": len(dlg) - len(miss), "missing": miss,
+            "shots": len(p.get("shots") or [])}
+
+
+def voice_summary(st: dict) -> str:
+    base = f"配音 {st['voiced']}/{st['dialogue_shots']}"
+    return base + (f"，缺 {'、'.join(st['missing'])}" if st["missing"] else "")
+
+
 def synth_voices(pid: str, ids: list[str] | None = None, force: bool = False, progress: Progress = _noop) -> dict:
     p = store.get(pid)
     m = Media(pid)
@@ -1006,8 +1056,31 @@ def synth_voices(pid: str, ids: list[str] | None = None, force: bool = False, pr
         voice = _voice_for(p, shot, kind == "narration")
         instr = _tts_instructions(p, shot, kind == "narration")
         out = store.project_dir(pid) / "audio" / f"{shot['id']}_{kind}_{int(time.time()*1000)}.wav"
-        m.tts(text, out, voice, instructions=instr, language=(p.get("settings") or {}).get("language", "zh"))
-        dur = media.wav_duration(out)
+        last_exc: Exception | None = None
+        dur = 0.0
+        for attempt in range(VOICE_MAX_TRIES):
+            _check(pid)
+            try:
+                m.tts(text, out, voice, instructions=instr, language=(p.get("settings") or {}).get("language", "zh"))
+                dur = media.wav_duration(out)
+                if not out.exists() or out.stat().st_size < 1000 or dur <= 0.05:
+                    raise RuntimeError("配音文件为空")
+                last_exc = None
+                break
+            except Cancelled:
+                raise
+            except Exception as e:  # noqa: BLE001
+                last_exc = e
+                out.unlink(missing_ok=True)
+                if attempt + 1 < VOICE_MAX_TRIES:
+                    time.sleep(min(4.0, 0.8 * (2 ** attempt)) if m.mode == "real" else 0)
+        if last_exc is not None:
+            with store.edit(pid) as px:
+                for s in px["shots"]:
+                    if s["id"] == shot["id"]:
+                        _status(s, "audio" if kind == "dialogue" else "narr_audio", "failed",
+                                f"配音失败（已重试 {VOICE_MAX_TRIES} 次）：{str(last_exc)[:120]}")
+            raise RuntimeError(f"{shot['id']} 配音失败：{str(last_exc)[:120]}")
         field = "audio" if kind == "dialogue" else "narr_audio"
         with store.edit(pid) as px:
             for s in px["shots"]:
@@ -1025,7 +1098,8 @@ def synth_voices(pid: str, ids: list[str] | None = None, force: bool = False, pr
 
     errs = _parallel(pid, todo, one, 4, progress, "配音")
     fitted = refit_after_voice(pid, before_total) if todo else []
-    return {"lines": len(todo) - len(errs), "failed": len(errs), "errors": errs[:3], "fitted": fitted}
+    return {"lines": len(todo) - len(errs), "failed": len(errs), "errors": errs[:3], "fitted": fitted,
+            "voice": voice_stats(store.get(pid))}
 
 
 # ====================================================================== 5. video (with V2 multi-frame QA & retry)
@@ -1115,7 +1189,10 @@ def render_videos(pid: str, ids: list[str] | None = None, force: bool = False, p
     aspect = p["settings"]["aspect"]
     pdir = store.project_dir(pid)
 
+    base_mode, base_review, base_tries = mode, model_review, max_tries
+
     def one(shot):
+        mode, model_review, max_tries = base_mode, base_review, base_tries     # per-shot policy below may change them
         _check(pid)
         _set_shot(pid, shot["id"], status={**shot.get("status", {}), "video": "running"}, v2_status="Generating")
         try:
@@ -1133,6 +1210,13 @@ def render_videos(pid: str, ids: list[str] | None = None, force: bool = False, p
         valid_anchors = [a for a in anchors if a.get("image")]
         refs = [store.abspath(pid, a["image"]) for a in valid_anchors]
         ref_names = [a["name"] for a in valid_anchors]
+        drives_lips = bool(shot_now.get("dialogue")) and resolve_dialogue_strategy(shot_now, m.s) in ("wan3_drive", "tts_drive", "post_lipsync", "wan3_native")
+        mode = v54.shot_video_mode(shot_now, base_mode, m.s, len(refs), drives_lips)
+        model_review, max_tries = v54.qa_plan(shot_now, anchors, m.s, base_review, base_tries, real_run)
+        if mode != base_mode:
+            with store.edit(pid) as px:
+                sx = next(x for x in px["shots"] if x["id"] == shot["id"])
+                sx["notes"] = [n for n in sx.get("notes") or [] if "参考图" not in n] + [f"多角色/关键道具镜头，用 {len(refs)} 张参考图生成（r2v）"]
 
         # Fast path for mock / animatic mode (preserves 100% compatibility with offline unit tests)
         if not real_run:
@@ -1171,7 +1255,7 @@ def render_videos(pid: str, ids: list[str] | None = None, force: bool = False, p
                             s["video_has_voice"] = bool(real and has_voice)
                             s["video_line"] = s.get("dialogue", "") if s["video_has_voice"] else ""
                             s.pop("video_voice_stale", None)
-                            s["notes"] = [n for n in s.get("notes") or [] if "尾帧" in n] + m.take_notes()
+                            s["notes"] = [n for n in s.get("notes") or [] if "尾帧" in n or "多角色/关键道具镜头" in n] + m.take_notes()
                             s.setdefault("history_video", []).append(s["video"])
                             s["v2_status"] = qa.PASSED
                             _status(s, "video", "done", fallback_err)
@@ -1296,7 +1380,7 @@ def render_videos(pid: str, ids: list[str] | None = None, force: bool = False, p
                 if rel_vid not in sx["history_video"]:
                     sx["history_video"].append(rel_vid)
                 sx["attempts_video"] = attempts
-                sx["notes"] = [n for n in sx.get("notes") or [] if "尾帧" in n] + notes
+                sx["notes"] = [n for n in sx.get("notes") or [] if "尾帧" in n or "多角色/关键道具镜头" in n] + notes
 
             if qa_res.get("passed") or budget_stopped or needs_new_voice(qa_res, shot_now, m.s):
                 break
@@ -2183,7 +2267,8 @@ def old_line_shots(p: dict) -> list[str]:
     return out
 
 
-def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop, allow_failed: bool = False) -> dict:
+def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop, allow_failed: bool = False,
+             allow_silent: bool | None = None) -> dict:
     s0 = settings.load()
     subtitles = s0.get("burn_subtitles", True) if subtitles is None else subtitles
     p = store.get(pid)
@@ -2206,6 +2291,16 @@ def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop
     if redo:
         synth_voices(pid, redo, progress=progress)
         p = store.get(pid)
+    # dialogue shots without any voice: retry once, then block (no "subtitles but no speech" film)
+    no_voice = missing_dialogue_voice(p)
+    if no_voice:
+        synth_voices(pid, no_voice, force=True, progress=progress)
+        p = store.get(pid)
+        no_voice = missing_dialogue_voice(p)
+    allow_silent = bool(s0.get("allow_silent_assemble", False)) if allow_silent is None else allow_silent
+    if no_voice and not allow_silent:
+        raise RuntimeError(f"对白镜头 {'、'.join(no_voice)} 没有配音（{voice_summary(voice_stats(p))}），已拦截合成。"
+                           "请在镜头上点「重配」后再合成；如确认要无声成片，请开启 allow_silent_assemble")
     size = media.frame_size(p["settings"]["aspect"], int(s0.get("render_height") or 1080))
     crf = int(s0.get("render_crf") or 18)
     d = store.project_dir(pid) / "render"
@@ -2253,13 +2348,13 @@ def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop
         # timed subtitles: dialogue first, then narration (matches the voice track order)
         subs, srt_items = [], []
         cursor = 0.2
-        if shot.get("dialogue"):
+        if shot.get("dialogue") and shot_has_voice(pid, shot):
             dl = shot.get("audio_len") or max(1.5, validate.spoken_units(shot["dialogue"]) / validate.CHARS_PER_S)
             end = cursor + dl if shot.get("narration") else dur - 0.05
             srt_items.append((shot["dialogue"], cursor, end))
             cursor = end + 0.2
         if shot.get("narration"):
-            srt_items.append((shot["narration"], max(cursor if shot.get("dialogue") else 0.2, narr_delay), dur - 0.05))
+            srt_items.append((shot["narration"], max(cursor if (shot.get("dialogue") and shot_has_voice(pid, shot)) else 0.2, narr_delay), dur - 0.05))
         if subtitles:
             for k, (txt, st_, en_) in enumerate(srt_items):
                 subs.append((media.subtitle_png(txt, size, d / f"sub_{shot['id']}_{k}.png"), st_, en_))
@@ -2320,7 +2415,9 @@ def assemble(pid: str, subtitles: bool | None = None, progress: Progress = _noop
                         "upscaled": bool(src_px[0] and min(src_px) < min(size)), "bgm": bgm_kind, "bgm_note": bgm_note,
                         "loudness": loud,
                         "video_track": round(v_len, 2), "audio_track": round(a_len, 2),
-                        "size_mb": round(final.stat().st_size / 1e6, 1)}
+                        "size_mb": round(final.stat().st_size / 1e6, 1),
+                        "voice": {**voice_stats(px), "summary": voice_summary(voice_stats(px)),
+                                  "silent_allowed": bool(no_voice)}}
         return px["output"]
 
 
