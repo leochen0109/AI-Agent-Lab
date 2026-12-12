@@ -60,7 +60,7 @@ function TaskList({ q }: { q: URLSearchParams }) {
             <thead><tr><th>{tr("Task")}</th><th>{tr("Category")}</th><th>{tr("Difficulty")}</th><th>{tr("Source")}</th><th>{tr("Method")}</th><th>{tr("Constraints")}</th><th className="text-right">{tr("Runs")}</th><th>{tr("Created")}</th></tr></thead>
             <tbody>
               {data.map((t) => (
-                <tr key={t.id} className={t.hidden ? "" : "click"} onClick={() => !t.hidden && router.push(`/tasks/?id=${t.id}`)}>
+                <tr key={t.id} className={t.hidden ? "" : "click"} onClick={() => !t.hidden && router.push(`/tasks/?tab=tasks&id=${t.id}`)}>
                   <td className="max-w-[420px]"><div className="truncate" title={t.title}>{t.status && t.status !== "published" && <span className="mr-1.5"><Status s={t.status} /></span>}{maskText(t.title)}</div><div className="faint text-[11.5px] truncate">{t.prompt}</div></td>
                   <td className="text-[12.5px]"><span className="faint">{tr(t.parent_category)} /</span> {tr(t.subcategory)}</td>
                   <td><span className="tag">{tr(t.difficulty)}</span></td>

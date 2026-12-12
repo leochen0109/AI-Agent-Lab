@@ -191,7 +191,7 @@ export function CaseChain({ rid }: { rid: string }) {
       <Step n={3} title={tr("Derived tasks")} testId="chain-tasks">
         {!c.tasks.length ? <div className="faint text-[12.5px]">{tr("No task derived yet.")}</div> : c.tasks.map((t: any) => (
           <div key={t.id} className="text-[12.5px] flex flex-wrap items-center gap-2 mb-1">
-            {t.hidden ? <span>{tr("🔒 hidden")}</span> : <Link className="underline" href={`/tasks/?id=${t.id}`}>{t.title}</Link>}
+            {t.hidden ? <span>{tr("🔒 hidden")}</span> : <Link className="underline" href={`/tasks/?tab=tasks&id=${t.id}`}>{t.title}</Link>}
             <span className="tag">{tr(t.difficulty)}</span>{t.split && <span className="tag">{tr(t.split)}</span>}
             <span className="faint">{t.runs} {tr("runs")}{t.latest_score !== null && t.latest_score !== undefined ? ` · ${tr("latest")} ${pct(t.latest_score, 0)}` : ""}</span>
           </div>

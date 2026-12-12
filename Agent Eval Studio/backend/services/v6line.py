@@ -171,23 +171,72 @@ SOURCE_ZH = {"real": "真实需求", "expert": "专家编写", "synthetic": "派
 def corpus(s: Session) -> dict:
     """Step 1: the request corpus. Real requests are marked; edit commands are listed but excluded from classification."""
     rows = list(s.scalars(select(Requirement).where(Requirement.domain_id == "video_agent").order_by(Requirement.created_at)))
-    items = []
+    items, seen, dup = [], set(), 0
     for r in rows:
         if r.origin == "derived":
             continue
+        key = re.sub(r"\s+", "", r.text or "")
+        if key in seen:                      # V6.2 T8: the same request imported twice is listed once
+            dup += 1
+            continue
+        seen.add(key)
         kind = "edit" if tx.is_edit(r.text) else "create"
         items.append({"id": r.id, "text": r.text, "source": r.source, "source_zh": SOURCE_ZH.get(r.source, r.source),
                       "kind": kind, "language": r.language})
     return {"items": items, "total": len(items), "real": sum(1 for i in items if i["source"] == "real"),
             "create": sum(1 for i in items if i["kind"] == "create"), "edit": sum(1 for i in items if i["kind"] == "edit"),
-            "data_kind": REAL, "note": "需求语料是真实输入：真实需求来自用户，其余为专家编写；编辑指令不参与分类"}
+            "duplicates": dup, "data_kind": REAL,
+            "note": "需求语料是真实输入：真实需求来自用户，其余为专家编写；编辑指令不参与分类" + (f"；重复导入的 {dup} 条只列一次" if dup else "")}
+
+
+def stored_tags(s: Session) -> dict:
+    """Step 3 (read only, V6.2 T4): the stored tax-video-v1 tags of every creation request; a request without a stored tag gets the
+    rules plus any cached model answer, without writing anything."""
+    c = corpus(s)
+    items = [i for i in c["items"] if i["kind"] == "create"]
+    rows = {t.requirement_id: t for t in s.scalars(select(RequirementTag).where(RequirementTag.taxonomy_version == tx.TAXONOMY_VERSION))}
+    missing = [i for i in items if i["id"] not in rows or not rows[i["id"]].primary_node_id]
+    fresh = dict(zip([i["id"] for i in missing], classify_many([i["text"] for i in missing]))) if missing else {}
+    out = []
+    for i in items:
+        r = rows.get(i["id"])
+        if r is not None and r.primary_node_id:
+            k = {"main_sub": _leaf(r.primary_node_id), "secondary": [_leaf(x) for x in r.secondary_node_ids or []],
+                 "form": (r.scores or {}).get("form") or "", "confidence": r.confidence, "status": r.status, "reason": r.reason,
+                 "source": r.source}
+        else:
+            k = fresh[i["id"]]
+        out.append({**i, **_cat_view(k)})
+    return {"items": out, "skill": tx.SKILL_VERSION, "needs_review": sum(1 for x in out if x["status"] == "needs_review"),
+            "by_model": sum(1 for x in out if x["source"] == "model"), "stored": len(items) - len(missing)}
+
+
+def _leaf(node_id: str) -> str:
+    return (node_id or "").replace("tv_", "", 1)
 
 
 def induce(s: Session) -> dict:
-    c = corpus(s)
-    out = tx.induce([i["text"] for i in c["items"] if i["kind"] == "create"])
-    return {**out, "skill": tx.SKILL_VERSION, "taxonomy_version": tx.TAXONOMY_VERSION, "source": tx.load()["source"],
-            "method": "按视频 Taxonomy Skill 的判定线索统计每个叶子命中的需求、高频线索和示例（10 个一级域、56 个叶子）"}
+    """Step 2 (V6.2 T5): domains and leaves summed from the step-3 tags, so steps 2-4 read one source."""
+    tg = stored_tags(s)
+    per = {x["id"]: {"main": 0, "tagged": 0, "examples": []} for x in tx.subs()}
+    for i in tg["items"]:
+        if i["main_sub"]:
+            per[i["main_sub"]]["main"] += 1
+        for lid in {i["main_sub"], *[x["id"] for x in i["secondary"]]} - {""}:
+            per[lid]["tagged"] += 1
+            if len(per[lid]["examples"]) < 2 and (lid == i["main_sub"] or not per[lid]["examples"]):
+                per[lid]["examples"].append(i["text"][:48])
+    dims = []
+    for d, m in tx.dims().items():
+        leaves = [{"id": x["id"], "name": x["name"], "description": x["description"], **per[x["id"]]} for x in tx.subs() if x["dim"] == d]
+        dims.append({"dim": d, "name": m["name"], "description": m["description"], "leaves": leaves,
+                     "main": sum(x["main"] for x in leaves), "tagged": sum(1 for i in tg["items"]
+                     if any(tx.is_leaf(y) and tx.sub(y)["dim"] == d for y in [i["main_sub"], *[x["id"] for x in i["secondary"]]])),
+                     "empty": sum(1 for x in leaves if not x["tagged"])})
+    return {"dimensions": dims, "requests_used": len(tg["items"]), "by_model": tg["by_model"], "skill": tx.SKILL_VERSION,
+            "taxonomy_version": tx.TAXONOMY_VERSION, "source": tx.load()["source"],
+            "method": f"汇总第 3 步的打标结果：{len(tg['items'])} 条创作需求，其中 {tg['by_model']} 条由 qwen4-max 打标；"
+                      "主叶子 = 以这个叶子为主叶子的需求数，带标签 = 主叶子或其他叶子里有这个叶子的需求数"}
 
 
 def tag_all(s: Session, mode: str = "off") -> dict:
@@ -461,7 +510,7 @@ def taxonomy_tree(s: Session) -> dict:
         for x in set(leaves):
             leaf_samples[x] = leaf_samples.get(x, 0) + (t.id in in_set)
             leaf_films[x] = leaf_films.get(x, 0) + (t.id in film_tasks)
-        tasks.append({"id": t.id, "title": t.title, "prompt": t.prompt[:90], "source": t.source, "main": c["main_sub"],
+        tasks.append({"id": t.id, "title": display_title(t), "prompt": t.prompt[:90], "source": t.source, "main": c["main_sub"],
                       "leaves": leaves, "form_zh": tx.form_name(c.get("form") or "plot"), "has_film": t.id in film_tasks,
                       "in_dataset": t.id in in_set, "tag_source": c.get("source") or "rule"})
     rows = {r["id"]: r for r in cov["rows"]}
@@ -481,6 +530,111 @@ def taxonomy_tree(s: Session) -> dict:
                        "tags_per_task": cov["tags_per_task"], "empty_leaves": sum(d["empty"] for d in domains),
                        "films": sum(1 for t in tasks if t["has_film"]), "samples": sum(1 for t in tasks if t["in_dataset"]),
                        "dataset_version": vers[0]["version"] if vers else None}}
+
+
+STATUS_ZH = {"published": "已发布", "draft": "草稿"}
+
+
+def display_title(t: Task) -> str:
+    """V6.2: a readable task name. '[需求] key：' prefixes and the '· real request' suffix go; a 《name》 (closed or cut off by the
+    Video Agent) is kept; a name that is only the brief's first words or only the format ('60秒横屏短片') becomes the brief's first
+    sentence after the format label."""
+    name = re.sub(r"^\[需求\]\s*\S*?：\s*", "", (t.title or "").strip())
+    name = re.sub(r"\s*·\s*real request$", "", name).strip()
+    brief = (t.prompt or "").strip()
+    m = re.search(r"《([^》]{1,24})(》?)", name)
+    if m:
+        return m.group(1) + ("" if m.group(2) else "…")
+    if not name or brief.startswith(name) or re.match(r"^\d+\s*秒", name):
+        m = re.search(r"《([^》]{1,24})》", brief)
+        if m:
+            return m.group(1)
+        head = re.match(r"^[^：]{0,16}秒[^：]{0,12}：", brief)
+        body = brief[head.end():] if head else brief
+        name = re.split(r"[。！？；!?;]|\.\s", body)[0].strip()
+    return (name[:22] + "…") if len(name) > 23 else name
+
+
+def _task_runs(s: Session) -> dict[str, list[Execution]]:
+    out: dict[str, list[Execution]] = {}
+    for e in s.scalars(select(Execution).where(Execution.context == CONTEXT).order_by(Execution.created_at)):
+        out.setdefault(e.task_id, []).append(e)
+    return out
+
+
+def _cat_full(c: dict) -> dict:
+    main = c.get("main_sub") if tx.is_leaf(c.get("main_sub") or "") else ""
+    sec = [x for x in c.get("secondary") or [] if tx.is_leaf(x) and x != main]
+    return {"main": main, "main_zh": tx.leaf_label(main) if main else "信息不足", "main_dim": tx.sub(main)["dim"] if main else "",
+            "main_dim_zh": tx.dim_name(tx.sub(main)["dim"]) if main else "", "leaves": ([main] if main else []) + sec,
+            "secondary": [{"id": x, "name": tx.leaf_label(x)} for x in sec], "form": c.get("form") or "",
+            "form_zh": tx.form_name(c["form"]) if c.get("form") else "—", "confidence": c.get("confidence"),
+            "reason": c.get("reason") or "", "tag_source": c.get("source") or "rule"}
+
+
+def task_list(s: Session) -> dict:
+    """V6.2 任务列表: every video task on tax-video-v1 (published and drafts; edit commands are not tasks of the taxonomy)."""
+    vers = versions(s)
+    split = {x["task_id"]: x["split"] for x in (vers[0]["samples"] if vers else [])}
+    runs = _task_runs(s)
+    exc = excluded_map()
+    rows = []
+    for t in video_tasks(s):
+        if tx.is_edit(t.prompt):
+            continue
+        c = _cat_full(task_category(t))
+        if not c["main"]:
+            continue
+        es = runs.get(t.id, [])
+        real = [e for e in es if not _v6(e).get("demo")]
+        last = real[-1] if real else None          # demo runs never give a task a verdict
+        lv = _v6(last) if last else {}
+        rows.append({"id": t.id, "title": display_title(t), "prompt": t.prompt, "status": t.status, "requirement_id": t.requirement_id,
+                     "status_zh": STATUS_ZH.get(t.status, t.status), "source": t.source,
+                     "source_zh": SOURCE_ZH.get(t.source, t.source), **c,
+                     "runs": len(real), "demo_runs": len(es) - len(real),
+                     "has_film": any(film_path(e) for e in real), "excluded": bool(last and exc.get(lv.get("project_id") or "")),
+                     "verdict": lv.get("verdict"), "score": lv.get("score"), "label_status": lv.get("label_status"),
+                     "in_dataset": t.id in split, "split": split.get(t.id) or "", "created_at": t.created_at})
+    return {"tasks": rows, "dataset_version": vers[0]["version"] if vers else None, "taxonomy_version": tx.TAXONOMY_VERSION,
+            "domains": [{"id": d, "name": m["name"], "leaves": [{"id": x["id"], "name": x["name"]} for x in tx.subs() if x["dim"] == d]}
+                        for d, m in tx.dims().items()],
+            "forms": sorted({r["form_zh"] for r in rows if r["form_zh"] != "—"}),
+            "counts": {"published": sum(1 for r in rows if r["status"] == "published"), "draft": sum(1 for r in rows if r["status"] == "draft")}}
+
+
+def readable_why(why: str) -> str:
+    """Older notes said 'category (A, form) differs from (A, form)' when only the other-leaf domains changed."""
+    m = re.search(r"分类（([^）]*)）与现在的分类（([^）]*)）不同", why)
+    if m and m.group(1) == m.group(2):
+        return f"分类更新：主叶子和内容形式没变（{m.group(1)}），其他叶子涉及的域有变化，按新分类重新生成"
+    return why
+
+
+def task_detail(s: Session, task_id: str) -> dict:
+    """V6.2 the detail drawer: the request, the category and why, the rubric, the runs with their labels, the dataset sample."""
+    t = s.get(Task, task_id)
+    if t is None or t.domain_id != "video_agent":
+        raise KeyError(task_id)
+    c = _cat_full(task_category(t))
+    req = s.get(Requirement, t.requirement_id) if t.requirement_id else None
+    rb = s.scalar(select(Rubric).where(Rubric.task_id == t.id, Rubric.generator.in_(GENERATORS)).order_by(Rubric.version.desc()).limit(1))
+    rubric = None
+    if rb is not None:
+        crit = list(s.scalars(select(RubricCriterion).where(RubricCriterion.rubric_id == rb.id)))
+        n = rubric_note(rb)
+        rubric = {"id": rb.id, "version": rb.version, "generator": rb.generator, "criteria": len(crit),
+                  "hard": sum(1 for x in crit if x.type == "hard"), "soft": sum(1 for x in crit if x.type != "hard"),
+                  "why": readable_why(n.get("why") or ""), "focus": rubric_focus(rb, task_category(t))}
+    vers = versions(s)
+    sample = next((x for x in (vers[0]["samples"] if vers else []) if x["task_id"] == t.id), None)
+    return {"id": t.id, "title": display_title(t), "prompt": t.prompt, "status": t.status, "status_zh": STATUS_ZH.get(t.status, t.status),
+            "source": t.source, "source_zh": SOURCE_ZH.get(t.source, t.source), "origin": t.origin,
+            "generation_method": t.generation_method, "created_at": t.created_at, **c,
+            "requirement": None if req is None else {"id": req.id, "text": req.text, "source_zh": SOURCE_ZH.get(req.source, req.source)},
+            "rubric": rubric, "runs": [_exec_row(s, e) for e in _task_runs(s).get(t.id, [])],
+            "dataset": None if sample is None else {"version": vers[0]["version"], "split": sample["split"], "type": sample["type"],
+                                                    "execution_id": sample["execution_id"], "labels": sample["labels"]}}
 
 
 # ====================================================================== B2 rubric-cat-v6
@@ -551,8 +705,9 @@ def compare_rubric(s: Session, t: Task) -> dict:
         then = (n.get("main_sub") or "", n.get("form") or "plot", _side_domains(n.get("main_sub"), n.get("secondary")))
         now = (cat.get("main_sub") or "", cat.get("form") or "plot", _side_domains(cat.get("main_sub"), cat.get("secondary")))
         if then != now:
-            def say(x):
-                return f"{tx.leaf_label(x[0]) if tx.is_leaf(x[0]) else '无'}，{tx.form_name(x[1])}"
+            def say(x):             # V6.2: name the other-leaf domains too, they are often the only difference
+                side = "、".join(tx.dim_name(d) for d in x[2]) or "无"
+                return f"{tx.leaf_label(x[0]) if tx.is_leaf(x[0]) else '无'}，{tx.form_name(x[1])}，其他叶子的域：{side}"
             return {"keep": False, "rubric": rb, "kind": "分类更新",
                     "reason": f"评分标准生成时的分类（{say(then)}）与现在的分类（{say(now)}）不同"}
         return {"keep": True, "reason": "已按新分类生成，分类没有变化", "rubric": rb}
@@ -1166,7 +1321,7 @@ def _exec_row(s: Session, e: Execution) -> dict:
     v = _v6(e)
     t = s.get(Task, e.task_id)
     c = task_category(t) if t else {}
-    return {"id": e.id, "task_id": e.task_id, "task": t.prompt[:80] if t else "", "title": v.get("title") or (t.title if t else ""),
+    return {"id": e.id, "task_id": e.task_id, "task": t.prompt[:80] if t else "", "title": (v.get("title") or "") if (v.get("demo") or t is None) else display_title(t),   # V6.2: one readable name; demo samples keep theirs
             "data_kind": v.get("data_kind") or (DEMO if v.get("demo") else REAL), "demo": bool(v.get("demo")),
             "label_status": v.get("label_status"), "verdict": v.get("verdict"), "score": v.get("score"),
             "review_kind": v.get("review_kind"), "cost_cny": v.get("cost_cny"), "latency_s": e.latency_s,
@@ -1194,7 +1349,7 @@ def execution_detail(s: Session, exe_id: str) -> dict:
           s.scalars(select(ToolCall).where(ToolCall.execution_id == e.id).order_by(ToolCall.seq))]
     ann = s.get(Annotation, v["annotation_id"]) if v.get("annotation_id") else None
     hr = s.get(HumanReview, v["review_id"]) if v.get("review_id") else None
-    return {**_exec_row(s, e), "events": ev, "tool_calls": tc, "film_url": f"/api/v6/film/{e.id}" if film_path(e) else "",
+    return {**_exec_row(s, e), "events": ev, "tool_calls": tc, "film_url": f"/api/line/film/{e.id}" if film_path(e) else "",
             "annotation": None if ann is None else {"id": ann.id, "results": ann.results, "score": round(ann.weighted_score * 100, 1),
                                                     "hard_pass": ann.hard_pass, "verdict": ann.verdict, "review_reasons": ann.review_reasons,
                                                     "failure_stage": ann.failure_category, "confidence": ann.confidence,

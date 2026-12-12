@@ -5,7 +5,8 @@
 import React, { useMemo, useState } from "react";
 import { Chart, Theme } from "@/components/Chart";
 import { Card, Empty, ErrorBox, Kpi, Loading } from "@/components/ui";
-import { useApi } from "@/lib/api";
+import { setQuery, useApi, useQuery } from "@/lib/api";
+import { TaskDrawer } from "@/components/V6Tasks";
 import { Chip } from "@/components/V6Line";
 
 // one muted hue per domain, in id order (D01 … D10)
@@ -21,6 +22,13 @@ type Pick = { kind: "domain" | "leaf"; id: string } | null;
 export function VideoTaxonomy() {
   const r = useApi<any>("/line/taxonomy/tree");
   const [pick, setPick] = useState<Pick>(null);
+  const q = useQuery();
+  const sel = q.get("id") || "";
+  const resRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = resRef.current;
+    if (pick && el) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight - 120) el.scrollIntoView({ block: "start" }); }
+  }, [pick]);
   const d = r.data;
   const hue = useMemo(() => {
     const m: Record<string, string> = {};
@@ -37,6 +45,12 @@ export function VideoTaxonomy() {
     : d.domains.find((x: any) => x.id === pick.id)?.name;
   const tt = d.totals;
 
+  // V6.2 T7: the picked domain or leaf keeps full colour with an outline, the rest fades
+  const hl = (id: string, kids: string[], parent?: string) => {
+    if (!pick) return {};
+    const on = pick.id === id || (pick.kind === "domain" && parent === pick.id) || (pick.kind === "leaf" && kids.includes(pick.id));
+    return on ? (pick.id === id ? { borderColor: "#111827", borderWidth: 2.5 } : {}) : { opacity: 0.28 };
+  };
   const option = (t: Theme) => ({
     tooltip: {
       confine: true, backgroundColor: t.panel, borderColor: t.line, textStyle: { color: t.ink, fontSize: 12 },
@@ -56,13 +70,13 @@ export function VideoTaxonomy() {
       data: [{
         name: d.root, itemStyle: { color: t["panel-2"] }, label: { color: t.ink, fontSize: 12, fontWeight: 600, formatter: "视频\nTaxonomy", lineHeight: 16 },
         children: d.domains.map((x: any) => ({
-          name: x.name, value: x.leaves.length, itemStyle: { color: hue[x.id] },
+          name: x.name, value: x.leaves.length, itemStyle: { color: hue[x.id], ...hl(x.id, x.leaves.map((l: any) => l.id)) },
           label: { color: "#fff", fontWeight: 600 },
           meta: { kind: "domain", id: x.id, name: x.name, leaves: x.leaves.length, tasks: x.tasks, coverage: x.coverage,
                   films: x.films, samples: x.samples, empty: x.empty },
           children: x.leaves.map((l: any) => ({
             name: l.name, value: 1,
-            itemStyle: { color: l.tagged ? hue[x.id] : tint(hue[x.id], 0.18) },
+            itemStyle: { color: l.tagged ? hue[x.id] : tint(hue[x.id], 0.18), ...hl(l.id, [], x.id) },
             label: { color: l.tagged ? "#fff" : t["ink-3"], formatter: l.tagged ? `${l.name}  ${l.tagged}` : l.name },
             meta: { kind: "leaf", id: l.id, domain: x.name, ...l },
           })),
@@ -97,11 +111,28 @@ export function VideoTaxonomy() {
           }} />
         </Card>
         <div className="space-y-3">
-          <Card title="各域统计" sub="口径与 3DCodeFactory 论文 Table S1 一致：任务数 = 带这个域标签的已发布任务，覆盖率 = 任务数 / 全部任务（多标签，合计超过 100%）"
+          <div ref={resRef} style={{ scrollMarginTop: 16 }}><Card title={pick ? `${pickName}：${tasks.length} 个任务` : "任务"} sub={pick ? "带这个标签的已发布任务（主叶子或其他叶子）；点击任务查看详情" : "点击分类树或下面表格里的域、叶子，在这里查看任务"}
+            right={pick && <button className="btn btn-sm" onClick={() => setPick(null)}>清除</button>} attrs={{ "data-testid": "tax-tasks" }}>
+            {!pick ? <Empty>还没有选择</Empty> : tasks.length === 0 ? <Empty>空叶子：还没有任务，后续按缺口派生补齐</Empty> : (
+              <div className="max-h-[300px] overflow-auto">
+                <table className="tbl" style={{ tableLayout: "fixed" }}><thead><tr><th style={{ width: "58%" }}>任务</th><th style={{ width: "26%" }}>主叶子</th><th style={{ width: "16%" }}>状态</th></tr></thead>
+                  <tbody>{tasks.map((t: any) => (
+                    <tr key={t.id} className="click" onClick={() => setQuery({ id: t.id })} data-testid={`tax-task-${t.id}`}>
+                      <td className="text-[13px]">
+                        <div className="truncate font-medium" title={t.prompt}>{t.source === "real" && <Chip tone="good">真实</Chip>} {t.title}</div>
+                        <div className="truncate text-[11.5px] faint">{t.form_zh}{t.leaves.length > 1 ? ` · 其他叶子：${t.leaves.slice(1).map((x: string) => leafOf[x]?.name).filter(Boolean).join("、")}` : ""}</div>
+                      </td>
+                      <td className="text-[12px]"><div className="truncate">{leafOf[t.main] ? `${leafOf[t.main].domain.name}·${leafOf[t.main].name}` : "—"}</div></td>
+                      <td className="whitespace-nowrap">{t.has_film && <Chip tone="accent">成片</Chip>} {t.in_dataset && <Chip tone="good">入集</Chip>}
+                        {!t.has_film && !t.in_dataset && <span className="text-[11px] faint">—</span>}</td>
+                    </tr>))}</tbody></table>
+              </div>)}
+          </Card></div>
+          <Card title="各域统计" sub="口径与 3DCodeFactory 论文 Table S1 一致：任务、成片、样本都按「带这个域任意标签」的已发布任务计；覆盖率 = 任务 / 全部任务（多标签，合计超过 100%）"
             attrs={{ "data-testid": "tax-table" }}>
             <table className="tbl">
               <thead><tr><th>一级域</th><th className="text-right">叶子</th><th>叶子明细</th><th className="text-right">任务</th>
-                <th className="text-right">覆盖率</th><th className="text-right">成片</th><th className="text-right">样本</th></tr></thead>
+                <th className="text-right">覆盖率</th><th className="text-right" title="带这个域标签、有真实成片的任务">成片</th><th className="text-right" title="带这个域标签、在最新正式数据集里的任务">样本</th></tr></thead>
               <tbody>
                 {d.domains.map((x: any) => (
                   <tr key={x.id} className="cursor-pointer" onClick={() => setPick(pick?.id === x.id ? null : { kind: "domain", id: x.id })}
@@ -127,28 +158,13 @@ export function VideoTaxonomy() {
               </tbody>
             </table>
           </Card>
-          <Card title={pick ? `${pickName}：${tasks.length} 个任务` : "任务"} sub={pick ? "带这个标签的已发布任务（主叶子或其他叶子）" : "点击分类树或表格里的域、叶子查看任务"}
-            right={pick && <button className="btn btn-sm" onClick={() => setPick(null)}>清除</button>} attrs={{ "data-testid": "tax-tasks" }}>
-            {!pick ? <Empty>还没有选择</Empty> : tasks.length === 0 ? <Empty>空叶子：还没有任务，后续按缺口派生补齐</Empty> : (
-              <div className="max-h-[360px] overflow-auto">
-                <table className="tbl"><thead><tr><th>任务</th><th>主叶子</th><th>其他叶子</th><th>形式</th><th /></tr></thead>
-                  <tbody>{tasks.map((t: any) => (
-                    <tr key={t.id}>
-                      <td className="text-[13px] max-w-[280px]"><div className="line-clamp-2">{t.source === "real" && <Chip tone="good">真实</Chip>} {t.prompt}</div></td>
-                      <td className="text-[12px] whitespace-nowrap">{leafOf[t.main] ? `${leafOf[t.main].domain.name}·${leafOf[t.main].name}` : "—"}</td>
-                      <td className="text-[12px]">{t.leaves.slice(1).map((x: string) => leafOf[x]?.name).filter(Boolean).join("、") || "—"}</td>
-                      <td className="text-[12px] whitespace-nowrap">{t.form_zh}</td>
-                      <td className="whitespace-nowrap">{t.has_film && <Chip tone="accent">成片</Chip>} {t.in_dataset && <Chip tone="good">入集</Chip>}
-                        <span className="text-[11px] faint"> {t.tag_source === "model" ? "模型打标" : "规则打标"}</span></td>
-                    </tr>))}</tbody></table>
-              </div>)}
-          </Card>
         </div>
       </div>
       <div className="text-[12px] faint mt-3">
         结构来源：<a className="underline" href={d.source.repo} target="_blank" rel="noreferrer">3DCodeFactory</a> {d.source.file}（提交 <span className="mono">{String(d.source.commit).slice(0, 8)}</span>，{d.source.license}），
         保留 10 个一级域和 56 个叶子的结构与编号；中文名称、说明、判定线索和内容形式是我们的。版本 <span className="mono">{d.version}</span> · {d.skill}
       </div>
+      {sel && <TaskDrawer id={sel} onClose={() => setQuery({ id: null }, true)} />}
     </div>
   );
 }

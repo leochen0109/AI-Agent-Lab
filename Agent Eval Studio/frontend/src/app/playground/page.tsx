@@ -272,7 +272,7 @@ function ClassCard({ o }: { o: any }) {
         ))}
       </div>
       <div className="text-[12px] faint mt-3">
-        {tr("Task")}{" "}<Link className="underline" href={`/tasks/?id=${o.task_id}`}>{o.task_id}</Link>{" "}{o.reused_existing_task ? tr("(same fingerprint as an existing task, reused)") : tr("(new)")}
+        {tr("Task")}{" "}<Link className="underline" href={`/tasks/?tab=tasks&id=${o.task_id}`}>{o.task_id}</Link>{" "}{o.reused_existing_task ? tr("(same fingerprint as an existing task, reused)") : tr("(new)")}
       </div>
     </StageCard>
   );
@@ -423,7 +423,7 @@ function ReportCard({ run, onToast }: { run: any; onToast: (m: string) => void }
       <div className="card-h">
         <div className="card-t"><span className="faint num font-normal mr-2">8</span>{tr("Final Report")}</div>
         <div className="flex gap-2">
-          <Link className="btn btn-sm" href={`/tasks/?id=${rep.task_id}`}>{tr("Task")}</Link>
+          <Link className="btn btn-sm" href={`/tasks/?tab=tasks&id=${rep.task_id}`}>{tr("Task")}</Link>
           <button className="btn btn-sm btn-primary" disabled={adding} onClick={add}>{tr("＋ Add task to dataset")}</button>
         </div>
       </div>

@@ -84,7 +84,7 @@ export default function Rubrics() {
             ))}
           </div>
         )}
-        {taskId && <Link className="btn btn-sm ml-auto" href={`/tasks/?id=${taskId}`}>{tr("Task →")}</Link>}
+        {taskId && <Link className="btn btn-sm ml-auto" href={`/tasks/?tab=tasks&id=${taskId}`}>{tr("Task →")}</Link>}
       </div>
       <ErrorBox error={error || err} />
       {!taskId ? <Empty>{tr("Pick a task.")}</Empty> : !rb ? <Loading /> : (

@@ -283,3 +283,70 @@ def test_a_video_rubric_made_from_an_older_category_is_made_again(va_project):
         r = L.reconcile(s)
         assert any(x["task_id"] == t.id for x in r["rebuilt"]) and L._v6(e)["label_status"] == "pending"
         assert L.compare_rubric(s, t)["keep"]
+
+
+# ---------------------------------------------------------------- V6.2 (Spec 11): /tasks/ fixes
+def test_display_title_reads_like_a_name():
+    T = lambda title, prompt: L.display_title(Task(title=title, prompt=prompt))
+    assert T("[需求] pg:43d2001252：做一个15秒的暖心短片：雨后窗台，一只橘猫", "做一个15秒的暖心短片：雨后窗台，一只橘猫") == "雨后窗台，一只橘猫"
+    assert T("[需求] rel_nw：台风橙色预警快讯：路径、影响范围", "台风橙色预警快讯：路径、影响范围") == "台风橙色预警快讯：路径、影响范围"
+    assert T("60秒纪实短片《六点的菜", "60 秒横屏：清晨六点的菜市场") == "六点的菜…"
+    assert T("60秒横屏短片《悔棋》（", "60 秒横屏：棋社里两个老人") == "悔棋"
+    assert T("60秒横屏短片", "60 秒横屏：暴雨夜，店主们把沙袋搬到老人门口。对白为主") == "暴雨夜，店主们把沙袋搬到老人门口"
+    assert T("《最后的灯》 · real request", "电影短片《最后的灯》。暴风雨之夜") == "最后的灯"
+    assert T("第七晚", "45 秒横屏短片：雨夜，便利店") == "第七晚"
+
+
+def test_corpus_lists_a_repeated_request_once_and_reading_tags_writes_nothing():
+    from backend.models import RequirementTag
+    with session() as s:
+        text = "测试用重复需求：一只白鹭飞过稻田，30 秒横屏"
+        for _ in range(2):
+            s.add(Requirement(id=L.new_id("req"), domain_id="video_agent", text=text, source="expert", origin="seed", language="zh"))
+        s.flush()
+        c = L.corpus(s)
+        assert sum(1 for i in c["items"] if i["text"] == text) == 1 and c["duplicates"] >= 1
+        before = s.scalar(select(L.func.count()).select_from(RequirementTag))
+        tg = L.stored_tags(s)
+        assert s.scalar(select(L.func.count()).select_from(RequirementTag)) == before          # step 3 is read only
+        assert len(tg["items"]) == c["create"]
+        ind = L.induce(s)                                                                      # step 2 sums the step-3 tags
+        assert ind["requests_used"] == len(tg["items"])
+        assert sum(d["main"] for d in ind["dimensions"]) == sum(1 for i in tg["items"] if i["main_sub"])
+
+
+def test_task_list_and_detail_api(va_project):
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    with session() as s:
+        L.import_project(s, va_project)
+    c = TestClient(app)
+    d = c.get("/api/line/tasks").json()
+    assert d["tasks"] and len(d["domains"]) == 10 and d["taxonomy_version"] == "tax-video-v1"
+    assert all(t["main"] and t["main_zh"] and t["title"] and not t["title"].startswith("[需求]") for t in d["tasks"])
+    real = next(t for t in d["tasks"] if t["runs"])
+    det = c.get(f"/api/line/tasks/{real['id']}").json()
+    assert det["id"] == real["id"] and det["runs"] and det["runs"][0]["task_id"] == real["id"]
+    assert det["rubric"] is None or det["rubric"]["criteria"] == det["rubric"]["hard"] + det["rubric"]["soft"]
+    assert c.get("/api/line/tasks/task_nope").status_code == 404
+    assert c.get("/api/line/b1/tags").json()["items"]
+
+
+def test_the_film_url_a_run_gives_actually_serves_the_film(va_project):
+    """V6.2: execution and labelling pages play the film from the run's film_url (it pointed at a route that did not exist)."""
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    with session() as s:
+        exe = L.import_project(s, va_project)["execution_id"]
+    c = TestClient(app)
+    url = c.get(f"/api/line/runs/{exe}").json()["film_url"]
+    assert url.startswith("/api/line/film/")
+    r = c.get(url)
+    assert r.status_code == 200 and r.headers["content-type"] == "video/mp4" and len(r.content) > 1000
+
+
+def test_a_rubric_reason_with_the_same_category_on_both_sides_reads_sensibly():
+    old = "分类更新：评分标准生成时的分类（室内场景·服务场所，剧情）与现在的分类（室内场景·服务场所，剧情）不同"
+    assert "其他叶子涉及的域有变化" in L.readable_why(old)
+    other = "分类更新：评分标准生成时的分类（日常物品·办公用品，剧情）与现在的分类（角色·人类，剧情）不同"
+    assert L.readable_why(other) == other

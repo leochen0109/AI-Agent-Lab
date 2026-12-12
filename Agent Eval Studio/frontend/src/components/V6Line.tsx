@@ -4,7 +4,7 @@
 import Link from "next/link";
 import React, { useState } from "react";
 import { Card, Empty, ErrorBox, Kpi, Loading, PageHead } from "@/components/ui";
-import { API, api, secs, useApi, useQuery, when } from "@/lib/api";
+import { API, api, secs, setQuery, useApi, useQuery, when } from "@/lib/api";
 
 // ------------------------------------------------------------------ small parts
 export function Chip({ children, tone, title }: { children: React.ReactNode; tone?: "good" | "bad" | "warn" | "accent"; title?: string }) {
@@ -123,7 +123,11 @@ const B1_STEPS: [string, string][] = [["真实需求", "一批真实需求语料
   ["数量和缺口", "各叶子的任务数"], ["派生新任务", "针对缺口，先进草稿"]];
 
 export function B1Flow() {
-  const [at, setAt] = useState(0);
+  // V6.2 T3: the step is in the URL (?step=1..5), so reload, tab switches and the back button keep it
+  const q = useQuery();
+  const n = Number(q.get("step") || "1");
+  const at = Number.isInteger(n) && n >= 1 && n <= 5 ? n - 1 : 0;
+  const setAt = (i: number) => setQuery({ step: i === 0 ? null : String(i + 1) }, false);
   return (
     <div data-testid="b1-flow">
       <div className="flex items-center gap-2 mb-3"><SkillTag name="video_taxonomy" /><span className="text-[12px] faint">视频 Taxonomy 采用 3DCodeFactory 的结构：10 个一级域 → 56 个叶子 → 按画面主体多标签打标 → 覆盖度 → 按缺口派生</span></div>
@@ -162,77 +166,105 @@ function B1Corpus() {
 }
 
 function B1Induce() {
+  // V6.2 T5: summed from the step-3 tags (one source for steps 2-4)
   const r = useApi<any>("/line/b1/induce");
+  if (r.error) return <ErrorBox error={r.error} />;
   if (!r.data) return <Loading label="归纳中" />;
   return (
-    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-      {r.data.dimensions.map((d: any) => (
-        <Card key={d.dim} title={`${d.name}（${d.count} 次命中）`} sub={d.description}>
-          {d.subclasses.map((s: any) => (
-            <div key={s.id} className="py-1.5 border-b hair last:border-0">
-              <div className="flex items-center gap-2"><b className="text-[13px]">{s.name}</b><span className="faint text-[12px]">{s.count} 条</span>
-                {s.count === 0 && <Chip tone="warn">语料里没有</Chip>}</div>
-              {s.top_cues.length > 0 && <div className="text-[12px] muted">线索：{s.top_cues.map(([c, n]: any) => `${c}×${n}`).join("、")}</div>}
-              {s.examples[0] && <div className="text-[12px] faint truncate">例：{s.examples[0]}</div>}
-            </div>))}
-        </Card>))}
-      <div className="text-[12px] faint md:col-span-2 xl:col-span-3">{r.data.method} · 用到 {r.data.requests_used} 条创作需求 · {r.data.skill}</div>
+    <div>
+      <div className="text-[12px] faint mb-2">{r.data.method}</div>
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+        {r.data.dimensions.map((d: any) => (
+          <Card key={d.dim} title={d.name} sub={`主叶子 ${d.main} 条 · 带这个域标签的需求 ${d.tagged} 条${d.empty ? ` · 空叶子 ${d.empty} 个` : ""}`} attrs={{ "data-testid": `induce-${d.dim}` }}>
+            {d.leaves.map((s: any) => (
+              <div key={s.id} className="py-1.5 border-b hair last:border-0" style={s.tagged ? undefined : { opacity: 0.55 }}>
+                <div className="flex items-center gap-2 text-[13px]"><b>{s.name}</b>
+                  <span className="ml-auto num text-[12px]">{s.tagged ? <>主叶子 {s.main} · 带标签 {s.tagged}</> : <span className="faint">空叶子</span>}</span></div>
+                {s.examples[0] && <div className="text-[12px] faint truncate">例：{s.examples[0]}</div>}
+              </div>))}
+          </Card>))}
+      </div>
     </div>
   );
 }
 
 function B1Tag() {
-  const [d, setD] = useState<any>();
+  // V6.2 T4: reading the step never writes; 刷新 recomputes from the rules and the cached model answers (no paid call)
+  const r = useApi<any>("/line/b1/tags");
   const [busy, setBusy] = useState(false);
-  const run = async () => { setBusy(true); try { setD(await api("/line/b1/tag", { body: {} })); } finally { setBusy(false); } };
-  React.useEffect(() => { run(); }, []);
-  if (!d) return <Loading label={busy ? "打标中" : "加载中"} />;
+  const [msg, setMsg] = useState("");
+  const refresh = async () => {
+    if (!window.confirm("按判定线索和已缓存的模型结果重新计算打标（不调用模型、不产生费用）。继续吗？")) return;
+    setBusy(true);
+    try { await api("/line/b1/tag", { body: {} }); r.reload(); setMsg("已刷新"); } finally { setBusy(false); }
+  };
+  const d = r.data;
+  if (r.error) return <ErrorBox error={r.error} />;
+  if (!d) return <Loading label="加载中" />;
   return (
-    <Card title={`${d.items.length} 条创作需求的主叶子和其他叶子`} sub={`模型打标 ${d.by_model || 0} 条，其余按判定线索；置信度低于 0.5 标「待确认」，共 ${d.needs_review} 条`}
-      right={<button className="btn btn-sm" onClick={run} disabled={busy}>重新打标</button>}>
+    <Card title={`${d.items.length} 条创作需求的主叶子和其他叶子`}
+      sub={`qwen4-max 打标 ${d.by_model} 条，其余按判定线索；置信度低于 0.5 标「待确认」，共 ${d.needs_review} 条。调用模型重新打标需在本机运行 scripts/v6_line.py --retag --models（会产生费用）`}
+      right={<span className="flex items-center gap-2">{msg && <span className="text-[12px] faint">{msg}</span>}
+        <button className="btn btn-sm" onClick={refresh} disabled={busy} data-testid="b1-tag-refresh">{busy ? "刷新中…" : "刷新（规则与缓存）"}</button></span>}>
       <div className="max-h-[460px] overflow-auto">
         <table className="tbl"><thead><tr><th>需求</th><th>主叶子</th><th>其他叶子</th><th>形式</th><th>置信度</th><th>理由</th></tr></thead>
           <tbody>{d.items.map((x: any) => (
             <tr key={x.id}>
-              <td className="text-[13px] max-w-[280px]">{x.source === "real" && <Chip tone="good">真实</Chip>} {x.text.slice(0, 60)}</td>
-              <td><Chip tone="accent">{x.main_dim_zh}{x.main_sub_zh ? ` · ${x.main_sub_zh}` : ""}</Chip></td>
+              <td className="text-[13px] max-w-[280px]"><div className="line-clamp-2">{x.source === "real" && <Chip tone="good">真实</Chip>} {x.text}</div></td>
+              <td className="whitespace-nowrap"><Chip tone="accent">{x.main_dim_zh}{x.main_sub_zh ? ` · ${x.main_sub_zh}` : ""}</Chip></td>
               <td className="text-[12px]">{x.secondary.map((s: any) => s.name).join("、") || "—"}</td>
               <td className="text-[12px] whitespace-nowrap">{x.form_zh || "—"}</td>
-              <td><Chip tone={x.status === "needs_review" ? "warn" : undefined} title={x.source === "model" ? "qwen4-max 打标" : "判定线索打标"}>{x.confidence}{x.source === "model" ? " · 模型" : ""}</Chip></td>
-              <td className="text-[12px] muted max-w-[360px]">{x.reason}</td></tr>))}</tbody></table>
+              <td className="whitespace-nowrap"><Chip tone={x.status === "needs_review" ? "warn" : undefined} title={x.source === "model" ? "qwen4-max 打标" : "判定线索打标"}>
+                {x.status === "needs_review" ? "待确认 · " : ""}{x.confidence}{x.source === "model" ? " · 模型" : " · 规则"}</Chip></td>
+              <td className="text-[12px] muted max-w-[360px]"><div className="line-clamp-3">{x.reason}</div></td></tr>))}</tbody></table>
       </div>
     </Card>
   );
 }
 
 function B1Coverage({ onDerive }: { onDerive: () => void }) {
+  // V6.2 T6/T8: grouped by domain (click to expand); every number says how it is counted
   const c = useApi<any>("/line/b1/coverage");
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  if (c.error) return <ErrorBox error={c.error} />;
   if (!c.data) return <Loading label="统计中" />;
   const d = c.data;
   const max = Math.max(1, ...d.rows.map((r: any) => r.published + r.draft));
+  const allOpen = d.dims.every((x: any) => open[x.dim]);
   return (
-    <div className="grid lg:grid-cols-[1fr_340px] gap-3">
-      <Card title="各叶子的任务数量" sub={`按主叶子统计；目标：每个叶子至少 ${d.target_per_sub} 个已发布任务；绿色 = 真实执行次数`}>
-        {d.dims.map((dim: any) => (
-          <div key={dim.dim} className="mb-3">
-            <div className="text-[12.5px] font-semibold mb-1">{dim.name}<span className="faint font-normal"> · {dim.leaves} 个叶子 · 主叶子任务 {dim.published} · 带标签任务 {dim.tasks_tagged} · {dim.real_runs} 次真实执行</span></div>
-            {d.rows.filter((r: any) => r.dim === dim.dim).map((r: any) => (
-              <div key={r.id} className="flex items-center gap-2 h-6 text-[12px]" data-testid={`cov-${r.id}`}>
-                <div className="w-[110px] truncate">{r.name}</div>
-                <div className="flex-1 h-3 rounded" style={{ background: "var(--panel-2)" }}>
-                  <div className="h-3 rounded" style={{ width: `${(r.published / max) * 100}%`, background: r.gap ? "var(--warn)" : "var(--accent)" }} />
-                </div>
-                <div className="w-[120px] text-right num">{r.published}{r.draft ? ` + 草稿 ${r.draft}` : ""}{r.real_runs ? <span style={{ color: "var(--good)" }}> · 真 {r.real_runs}</span> : ""}</div>
-              </div>))}
-          </div>))}
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-3">
+      <Card title="各叶子的任务数量" sub={`按主叶子统计已发布任务；目标：每个叶子至少 ${d.target_per_sub} 个；橙色 = 还没到目标；「真实执行」也按主叶子统计`}
+        right={<button className="btn btn-sm" onClick={() => setOpen(allOpen ? {} : Object.fromEntries(d.dims.map((x: any) => [x.dim, true])))}>{allOpen ? "全部收起" : "全部展开"}</button>}>
+        {d.dims.map((dim: any) => {
+          const rows = d.rows.filter((r: any) => r.dim === dim.dim);
+          const gaps = rows.filter((r: any) => r.gap).length;
+          const isOpen = !!open[dim.dim];
+          return (
+            <div key={dim.dim} className="border-b hair last:border-0">
+              <button className="w-full flex items-center gap-2 py-2 text-left" onClick={() => setOpen({ ...open, [dim.dim]: !isOpen })} data-testid={`cov-dim-${dim.dim}`}>
+                <span className="faint w-3">{isOpen ? "▾" : "▸"}</span>
+                <b className="text-[13px] w-[72px]">{dim.name}</b>
+                <span className="text-[12px] muted flex-1">{dim.leaves} 个叶子 · 主叶子任务 {dim.published} · 带这个域标签的任务 {dim.tasks_tagged} · 真实执行 {dim.real_runs}</span>
+                <span className="text-[12px]" style={{ color: gaps ? "var(--warn)" : "var(--good)" }}>{gaps ? `缺口 ${gaps}` : "已达标"}</span>
+              </button>
+              {isOpen && <div className="pb-2 pl-5">{rows.map((r: any) => (
+                <div key={r.id} className="grid grid-cols-[110px_minmax(0,1fr)_150px] items-center gap-2 h-6 text-[12px]" data-testid={`cov-${r.id}`}>
+                  <div className="truncate">{r.name}</div>
+                  <div className="h-2.5 rounded" style={{ background: "var(--panel-2)" }}>
+                    <div className="h-2.5 rounded" style={{ width: `${Math.max(r.published ? 4 : 0, (r.published / max) * 100)}%`, background: r.gap ? "var(--warn)" : "var(--accent)" }} />
+                  </div>
+                  <div className="text-right num whitespace-nowrap">{r.published}/{d.target_per_sub}{r.draft ? ` · 草稿 ${r.draft}` : ""}{r.real_runs ? <span style={{ color: "var(--good)" }}> · 真实执行 {r.real_runs}</span> : ""}</div>
+                </div>))}</div>}
+            </div>);
+        })}
       </Card>
       <Card title={`缺口 ${d.gaps.length} 个`} sub="主叶子上的已发布任务低于目标的叶子，最缺的在前">
-        <div className="max-h-[560px] overflow-auto">
+        <div className="max-h-[520px] overflow-auto pr-1">
         {d.gaps.length === 0 ? <Empty>没有缺口</Empty> : d.gaps.map((g: any) => (
-          <div key={g.id} className="flex items-center justify-between py-1.5 border-b hair last:border-0 text-[13px]">
-            <span>{g.dim_zh} · <b>{g.name}</b></span><span className="faint">{g.published}/{d.target_per_sub}{g.draft ? ` · 草稿 ${g.draft}` : ""}</span></div>))}
+          <div key={g.id} className="flex items-center justify-between gap-2 py-1.5 border-b hair last:border-0 text-[13px]">
+            <span className="truncate">{g.dim_zh} · <b>{g.name}</b></span><span className="faint whitespace-nowrap num">{g.published}/{d.target_per_sub}{g.draft ? ` · 草稿 ${g.draft}` : ""}</span></div>))}
         </div>
-        {d.gaps.length > 0 && <button className="btn btn-sm btn-primary mt-3 w-full justify-center" onClick={onDerive}>针对缺口派生任务 →</button>}
+        {d.gaps.length > 0 && <button className="btn btn-sm btn-primary mt-3 w-full justify-center" onClick={onDerive} data-testid="cov-derive">针对缺口派生任务 →</button>}
       </Card>
     </div>
   );
@@ -257,10 +289,10 @@ function B1Derive() {
     <div className="grid lg:grid-cols-2 gap-3">
       <Card title="针对缺口派生" sub="按视频 Taxonomy Skill 第 3 节：落在缺口叶子、写明主叶子和其他叶子、与已有任务不雷同、在时长/画幅/声音上错开">
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <select className="input h-8" value={pick} onChange={(e) => setSub(e.target.value)} data-testid="derive-sub">
+          <select className="select" style={{ width: 260 }} value={pick} onChange={(e) => setSub(e.target.value)} data-testid="derive-sub">
             {gaps.map((g: any) => <option key={g.id} value={g.id}>{g.dim_zh} · {g.name}（{g.published}/{c.data.target_per_sub}）</option>)}
           </select>
-          <select className="input h-8" value={n} onChange={(e) => setN(+e.target.value)}>{[2, 3, 4].map((k) => <option key={k} value={k}>{k} 条</option>)}</select>
+          <select className="select" style={{ width: 80 }} value={n} onChange={(e) => setN(+e.target.value)}>{[2, 3, 4].map((k) => <option key={k} value={k}>{k} 条</option>)}</select>
           <button className="btn btn-sm btn-primary" onClick={go} disabled={busy || !pick} data-testid="derive-go">{busy ? "派生中…" : "派生"}</button>
         </div>
         <ErrorBox error={err} />
@@ -426,7 +458,8 @@ export function RunDetail({ id, focus }: { id: string; focus?: "label" }) {
   const relabel = async (mode: string) => { setBusy(true); try { await api(`/line/runs/${id}/label`, { body: { mode } }); r.reload(); } finally { setBusy(false); } };
   return (
     <div className={focus === "label" ? "grid gap-3" : "grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3"} data-testid="run-detail" data-demo-target="run-detail">
-      <Card title={d.title} sub={`${d.main_dim_zh} · ${d.main_sub_zh} · 执行 ${d.id}`} right={<Kind k={d.data_kind} />}>
+      <Card title={d.title} sub={`${d.main_dim_zh} · ${d.main_sub_zh} · 执行 ${d.id}`}
+        right={<span className="flex items-center gap-2"><Link className="btn btn-sm" href={`/tasks/?tab=tasks&id=${encodeURIComponent(d.task_id)}`} data-testid="run-open-task">任务详情</Link><Kind k={d.data_kind} /></span>}>
         {d.film_url ? <video src={`${API}${d.film_url}`} controls preload="metadata" className={focus === "label" ? "w-full max-w-[640px] rounded-lg" : "w-full rounded-lg"} style={{ background: "#000" }} />
           : <div className="rounded-lg grid place-items-center h-40 faint text-[13px]" style={{ background: "var(--panel-2)" }}>{d.demo ? "演示数据：没有真实成片" : "没有成片"}</div>}
         <div className="text-[12.5px] muted mt-2">{d.task}</div>

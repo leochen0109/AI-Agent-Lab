@@ -134,3 +134,63 @@ def test_video_taxonomy_page_shows_the_sunburst_the_table_and_filters_tasks(serv
     page.goto(server + "/tasks/?tab=tree", wait_until="networkidle")
     page.wait_for_selector('[data-testid="video-taxonomy"]')
     assert page.errors == []
+
+
+# ---------------------------------------------------------------- V6.2 (Spec 11): /tasks/ fixes T1-T7
+def test_demo_step_is_in_the_url_and_survives_reload_and_back(server, page):
+    page.goto(server + "/tasks/", wait_until="networkidle")
+    page.get_by_test_id("line-step-2").click()
+    page.wait_for_selector('[data-testid="induce-D01"]')
+    assert "step=2" in page.url
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector('[data-testid="induce-D01"]')                      # T3: reload keeps the step
+    page.get_by_test_id("line-step-4").click()
+    page.get_by_test_id("cov-dim-D09").click()
+    page.wait_for_selector('[data-testid^="cov-D09L"]')                      # T8: a domain expands
+    page.go_back()
+    page.wait_for_selector('[data-testid="induce-D01"]')
+    page.goto(server + "/tasks/?tab=reqs", wait_until="networkidle")
+    page.wait_for_selector('[data-testid="b1-flow"]')                        # T9: 需求语料 is step 1 now
+    assert page.errors == []
+
+
+def test_task_list_opens_a_detail_drawer_that_survives_reload(server, page):
+    page.goto(server + "/tasks/", wait_until="networkidle")
+    page.get_by_role("button", name="任务列表").click()
+    page.wait_for_selector('[data-testid="task-table"]')
+    assert "tab=tasks" in page.url
+    text = page.get_by_test_id("task-list-v6").inner_text()
+    assert "[object Object]" not in text and "REAL" not in text and "[需求]" not in text      # T2
+    page.get_by_test_id("task-filter-dom").select_option("D09")
+    page.wait_for_timeout(200)
+    row = page.locator('[data-testid^="task-row-"]').first
+    tid = row.get_attribute("data-testid").replace("task-row-", "")
+    row.click()
+    page.wait_for_selector('[data-testid="task-drawer-title"]')
+    assert f"id={tid}" in page.url and "dom=D09" in page.url                  # T1: the drawer has an address
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector('[data-testid="task-drawer-title"]')
+    page.keyboard.press("Escape")
+    page.wait_for_selector('[data-testid="task-drawer"]', state="detached")
+    assert "id=" not in page.url and "tab=tasks" in page.url
+    page.goto(server + f"/tasks/?id={tid}", wait_until="networkidle")         # an old link
+    page.wait_for_selector('[data-testid="task-drawer-title"]')
+    page.get_by_test_id("task-drawer-close").click()
+    page.wait_for_selector('[data-testid="task-list-v6"]')                   # closing stays on the list
+    assert page.errors == []
+
+
+def test_taxonomy_pick_shows_its_tasks_and_opens_the_drawer(server, page):
+    page.goto(server + "/tasks/?tab=tree", wait_until="networkidle")
+    page.wait_for_selector('[data-testid="tax-sunburst"] svg path')
+    page.locator('[data-testid="tax-row-D09"] td').first.click()
+    page.wait_for_selector('[data-testid^="tax-task-"]')
+    page.wait_for_timeout(300)
+    box = page.get_by_test_id("tax-tasks").bounding_box()
+    assert 0 <= box["y"] < 900                                                  # T7: the result is on screen
+    page.locator('[data-testid^="tax-task-"]').first.click()
+    page.wait_for_selector('[data-testid="task-drawer-title"]')
+    assert "tab=tree" in page.url and "id=" in page.url
+    page.get_by_test_id("task-drawer-close").click()
+    page.wait_for_selector('[data-testid="video-taxonomy"]')
+    assert page.errors == []

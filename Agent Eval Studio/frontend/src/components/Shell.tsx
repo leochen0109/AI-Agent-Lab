@@ -28,12 +28,12 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const pendingReviews = (reviews.data || []).filter((r) => !r.legacy).length;
 
   useEffect(() => {
-    const t = (localStorage.getItem("ldps-theme") as any) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const t = (localStorage.getItem("ldps-theme-v62") as any) || "light";
     setTheme(t);
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("ldps-theme", theme); } catch {}
+    try { localStorage.setItem("ldps-theme-v62", theme); } catch {}
   }, [theme]);
 
   const active = (href: string, also: string[] = []) => (href === "/" ? path === "/"
@@ -45,22 +45,22 @@ function ShellInner({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex">
       {/* below md the sidebar is a drawer opened from a top bar, so a phone-width page keeps its full width */}
       {navOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setNavOpen(false)} data-testid="nav-backdrop" />}
-      <aside className={`w-[232px] shrink-0 border-r hair fixed md:sticky top-0 left-0 z-40 h-screen flex flex-col transition-transform md:translate-x-0 ${navOpen ? "translate-x-0" : "-translate-x-full"}`}
+      <aside className={`w-[240px] shrink-0 border-r hair fixed md:sticky top-0 left-0 z-40 h-screen flex flex-col transition-transform md:translate-x-0 ${navOpen ? "translate-x-0" : "-translate-x-full"}`}
         style={{ background: "var(--panel)" }} data-testid="sidebar">
         <div className="px-4 h-14 flex items-center gap-2.5 border-b hair">
-          <div className="w-7 h-7 rounded-lg grid place-items-center text-white text-[13px] font-bold" style={{ background: "linear-gradient(135deg,var(--accent),var(--s7))" }}>E</div>
+          <div className="w-8 h-8 rounded-lg grid place-items-center text-[14px] font-bold" style={{ background: "var(--accent)", color: "var(--accent-ink)" }}>E</div>
           <div className="leading-tight">
             <div className="text-[13.5px] font-semibold tracking-[-0.01em]">Agent Eval Studio</div>
-            <div className="text-[11px] faint">LLM Data Processing Solution</div>
+            <div className="text-[11.5px] faint">后训练数据闭环</div>
           </div>
         </div>
         <div className="px-2.5 pt-3"><GuidedDemoButton className="btn btn-sm w-full justify-center demo-trigger" testId="demo-open-sidebar" /></div>
         <nav className="flex-1 overflow-y-auto scroll-thin px-2.5 py-3 space-y-4">
           {NAV.map((g) => (
             <div key={g.group}>
-              {g.group && <div className="px-2 mb-1 text-[11px] font-medium uppercase tracking-[.06em] faint">{tr(g.group)}</div>}
+              {g.group && <div className="px-2 mb-1 text-[12px] faint">{tr(g.group)}</div>}
               {g.items.map(([href, label, d, also]) => (
-                <Link key={href} href={href} className="flex items-center gap-2.5 px-2 h-8 rounded-md text-[13px] transition-colors"
+                <Link key={href} href={href} className="flex items-center gap-2.5 px-2.5 h-9 rounded-md text-[13.5px] transition-colors hover:bg-[var(--panel-2)]"
                   data-testid={`nav-${href.replace(/\//g, "") || "overview"}`} data-demo-nav={activeNav === href ? "on" : undefined}
                   style={{ ...(active(href, also) ? { background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 } : { color: "var(--ink-2)" }),
                     ...(activeNav === href ? { boxShadow: "0 0 0 2px var(--accent)" } : {}) }}>

@@ -1,6 +1,6 @@
 # AI Agent Lab V6 Spec: Native Audio-Video Agent + Post-Training Eval Studio
 
-- Status: Revision 6 (2026-12-12 afternoon, V6.1 closing: S1-S11 done and run on real data, video taxonomy added in 4.6; see the change log). Target document: `产品优化方案.txt` (2026-12-11, repo root). It is the final goal and wins over
+- Status: Revision 7 (2026-12-12 evening: V6.1.0 committed as 9373ce9 / e5ab932; V6.2 planned in section 11, previews first). Rev 6: V6.1 closing, S1-S11 done and run on real data, video taxonomy added in 4.6; see the change log. Target document: `产品优化方案.txt` (2026-12-11, repo root). It is the final goal and wins over
   every earlier source; Rev 1-3 were written from the 12-10 requirement summary and are re-mapped in section 9.
 - Owner: Leo (product), Claude (engineering, both sub-projects); review by Leo and Claude only
 - Deadline: defense on 2026-12-13 (Sunday)
@@ -239,7 +239,57 @@ changes in S1-S5 re-check S5 docs; page changes in S8-S10 are folded into S11 at
 | B9 UI | six-page Chinese navigation |
 | B10 datasets | 数据集与交付 page |
 
+## 11. V6.2 (Rev 7, Leo 2026-12-12 16:08): /tasks/ fixes and UI styling
+
+Order: the /tasks/ fixes come first (so the styling lands on fixed pages); previews are made in parallel; no styling code before Leo
+picks a direction. If time is short before the defense, the fixes win.
+
+### 11.1 /tasks/ problems found by clicking through the page (Studio 6.1.0)
+- T1 (bug) The 任务列表 tab embeds the old task page. Clicking a task goes to `/tasks/?id=...`, which drops `tab=tasks`, so the page
+  falls back to the demo flow and no detail ever opens. The same holds for the 8 other links to `/tasks/?id=`, `?category=`,
+  `?requirement_id=` (executions, rubrics, requirements, playground, failures, taxonomy cases).
+- T2 (bug) The embedded old page shows a second sub-navigation (需求 / 任务 / 分类体系), one full-width row per filter, `[object Object]`
+  in the constraints column, tax-v1/v2 categories, 94 tasks against 71 published, an English REAL badge and a link to the hidden
+  /requirements/ page.
+- T3 (bug) The demo-flow step is not in the URL: switching tabs or reloading returns to step 1. `?tab=legacy-tree` highlights the
+  wrong tab.
+- T4 (bug) Entering step 3 rewrites the tags every time (rules + cache, no paid call); the 重新打标 button does not call the model
+  although its name says so.
+- T5 (design) Step 2 counts keyword cues while steps 3-4 use the model tags, so they disagree (大模型 counted as a toy, 命盘 as office
+  supplies, App and APP counted twice).
+- T6 (design) The same domain shows different numbers on step 4 (main leaf) and on the 视频 Taxonomy tab (any tag) without saying which.
+- T7 (design) On the 视频 Taxonomy tab the picked domain or leaf lists its tasks below the fold and the sunburst shows no selection.
+- T8 (design) Step 4 is one 56-row list; the gap list cuts off "0/2"; the corpus on step 1 has duplicate requests.
+- T9 (design) The 需求语料 tab repeats step 1.
+
+### 11.2 Decisions (Leo, 2026-12-12 16:08)
+- The 任务列表 tab is rewritten as a V6 list on tax-video-v1 with an in-page detail drawer (`/tasks/?tab=tasks&id=...`); old links
+  redirect there.
+- Step 2 uses the model tags (same source as steps 3-4).
+- Studio keeps the light/dark switch, light by default.
+- The temporary packs, old builds and screenshots were deleted on Leo's approval (formal archives and database backups kept).
+
+### 11.3 Changes (acceptance in brackets)
+- A V6 task list: filters (domain, leaf, content form, source, has film, in dataset), Chinese only, 71 published tasks, detail drawer
+  with prompt, main and other leaves, rubric version, runs and labels. [clicking any task opens its detail; reload keeps it]
+- One helper builds every link to a task; old `/tasks/?id=` style links redirect. [the 8 old links open the right task]
+- `?step=N` for the demo flow; legacy-tree tab highlight fixed; step 3 reads only; 重新打标 asks before calling the model. [reload keeps the step]
+- One coverage endpoint for step 2, step 4 and the taxonomy tab; every number says main leaf or any tag. [same numbers in all three]
+- Taxonomy tab: results beside the sunburst, selection highlighted; step 4 grouped by domain with collapsible rows; corpus deduplicated;
+  the 需求语料 tab folded into step 1. [E2E for T1-T7]
+- Version: Studio 6.2.0; rubric, scoring and taxonomy ids unchanged.
+
+### 11.4 Styling with ui-ux-pro-max (previews first)
+- Source: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill (MIT), installed in the cloud workspace only; its
+  `search.py --design-system` gives a design system per product (palette, type, components, UX rules).
+- Video Agent: commercial, dark. Two directions, each previewing the project list and the project workspace.
+- Studio: professional, light, same structure, not more complex. Two directions, each previewing 总览 and 任务与分类.
+- Previews are static pages published for Leo; after Leo picks one per product: code, full regression (Video Agent offline tests,
+  Studio unit + integration + E2E, secret scan), then commit V6.2 with separate messages per product.
+
 ## 10. Change log
+
+- 2026-12-12 Rev 7: V6.1.0 committed (9373ce9 Video Agent, e5ab932 Studio); V6.2 plan in section 11 (/tasks/ fixes T1-T9, ui-ux-pro-max previews).
 
 - 2026-12-12 Rev 6 (V6.1 closing): paid runs done on Leo's machine (text-stage eval, S3, S4, A6, N01-N10; reruns of the three
   films with rate-limited anchor pictures). Video Agent: rate-limited anchor pictures are redrawn before the film; empty stage

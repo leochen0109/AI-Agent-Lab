@@ -197,8 +197,8 @@ export function PageHead({ title, sub, right }: { title: string; sub?: React.Rea
   return (
     <div className="flex items-end justify-between gap-4 mb-5">
       <div className="min-w-0">
-        <h1 className="text-[20px] font-semibold tracking-[-0.015em]">{title}</h1>
-        {sub && <div className="muted text-[13px] mt-1">{sub}</div>}
+        <h1 className="text-[26px] font-bold tracking-[-0.02em] leading-tight">{title}</h1>
+        {sub && <div className="muted text-[13.5px] mt-1">{sub}</div>}
       </div>
       {right && <div className="flex items-center gap-2 flex-wrap justify-end">{right}</div>}
     </div>
@@ -209,11 +209,11 @@ export function Kpi({ label, value, sub, href, tone }: { label: string; value: R
   const tr = useT();
   const body = (
     <div className="card p-4 h-full transition-colors hover:border-[var(--line-strong)]">
-      <div className="text-[12px] muted flex items-center justify-between">
+      <div className="text-[13px] font-medium flex items-center justify-between">
         {label}
         {href && <span className="faint text-[11px]">→</span>}
       </div>
-      <div className="text-[26px] font-semibold tracking-[-0.02em] mt-1.5" style={{ color: tone ? `var(--${tone})` : undefined }}>{value}</div>
+      <div className="text-[26px] font-bold tracking-[-0.02em] mt-1.5 num" style={{ color: tone ? `var(--${tone})` : undefined }}>{value}</div>
       {sub && <div className="text-[12px] faint mt-0.5 truncate">{sub}</div>}
     </div>
   );

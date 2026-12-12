@@ -142,7 +142,7 @@ export default function Requirements() {
                     <td className="hidden 2xl:table-cell text-[12.5px] muted max-w-[220px] truncate">{r.hidden ? "" : r.intent}</td>
                     <td className="max-w-[230px]" data-testid="req-tag">{r.tag ? <Link href={`/taxonomy/?node=${encodeURIComponent(r.tag.primary.id)}&case=${r.id}`}><TagChips tag={r.tag} /></Link> : <span className="faint text-[12px]">–</span>}</td>
                     <td className="text-[12.5px]">{tr(r.scenario)}{r.parsed?.task_kind === "multi_turn_edit" && <span className="tag ml-1" data-testid="multi-turn-tag">{tr("{n} turns", { n: r.parsed.conversation?.turns?.length ?? 0 })}</span>}</td>
-                    <td className="text-right num"><Link className="underline" href={`/tasks/?requirement_id=${r.id}`}>{r.task_count}</Link></td>
+                    <td className="text-right num"><Link className="underline" href={`/tasks/?tab=tasks&requirement_id=${r.id}`}>{r.task_count}</Link></td>
                     <td className="faint text-[12px] whitespace-nowrap">{ago(r.created_at)}</td>
                     <td className="text-right"><div className="flex flex-wrap justify-end gap-1.5 min-w-[150px]">
                       {!r.hidden && r.status === "draft" && <><button className="btn btn-sm" onClick={() => setEditing(r)}>{tr("Edit")}</button>
@@ -169,7 +169,7 @@ function Similar({ rows }: { rows?: any[] }) {
   return (
     <div className="text-[12.5px] my-2" style={{ color: "var(--warn)" }} data-testid="similar-tasks">
       <Icon k="warn" size={12} /> {tr("Similar tasks already exist. Keep the new ones only if they test something different:")}
-      {rows.map((x) => <div key={x.task_id} className="pl-4"><Link className="underline" href={`/tasks/?id=${x.task_id}`}>{x.title}</Link> <span className="num faint">{pct(x.similarity, 0)}</span></div>)}
+      {rows.map((x) => <div key={x.task_id} className="pl-4"><Link className="underline" href={`/tasks/?tab=tasks&id=${x.task_id}`}>{x.title}</Link> <span className="num faint">{pct(x.similarity, 0)}</span></div>)}
     </div>
   );
 }
@@ -186,7 +186,7 @@ function GeneratedTask({ task }: { task: any }) {
   return (
     <div className="flex flex-wrap items-center gap-2 py-1 text-[13px]">
       <Origin o={task.origin} />
-      <Link href={`/tasks/?id=${task.id}`} className="hover:underline flex-1 min-w-[200px] truncate">{task.title}</Link>
+      <Link href={`/tasks/?tab=tasks&id=${task.id}`} className="hover:underline flex-1 min-w-[200px] truncate">{task.title}</Link>
       <Status s={status} />
       {status === "draft" && <button className="btn btn-sm btn-primary" onClick={() => set("published")}>{tr("Accept task")}</button>}
       {status !== "rejected" && <button className="btn btn-sm" onClick={() => set("rejected")}>{tr("Reject task")}</button>}

@@ -25,7 +25,7 @@ STAGE_SCORING = "stage-scoring-v1"      # generic Domain Pack scoring: the run f
 
 # spec v4 R3: the platform release. Rule, rubric, scoring and split identifiers above are unchanged on purpose: historical
 # annotations, caches and databases stay comparable. Only the product version moves.
-PLATFORM_VERSION = "6.1.0"   # V6 Rev 4 data line (six-page nav, Skills, funnel, Harbor); 6.0.0: V6 post-training loop (../V6_Spec.md); spec v5.3: 5.3.0 (v5.2: 5.2.0, v5.1: 5.1.0, v5.0: 5.0.0)
+PLATFORM_VERSION = "6.2.0"   # V6.2: /tasks/ fixes (Spec 11); 6.1.0: V6 Rev 4 data line (six-page nav, Skills, funnel, Harbor); 6.0.0: V6 post-training loop (../V6_Spec.md); spec v5.3: 5.3.0 (v5.2: 5.2.0, v5.1: 5.1.0, v5.0: 5.0.0)
 SPEC_DOC = "../V6_Spec.md"   # V6 (monorepo root); the current release's specification, reported by GET /api/meta
 # V6 Rev 4 (产品优化方案 B1-B4, 2026-12-12): new identifiers only, every older one above keeps its meaning
 TAXONOMY_V6 = "tax-v6"                     # five dimensions x 20 sub-classes (backend/skills/taxonomy)

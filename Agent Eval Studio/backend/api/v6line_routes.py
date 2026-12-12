@@ -59,6 +59,28 @@ def b1_induce():
         return v6line.induce(s)
 
 
+@line.get("/b1/tags")
+def b1_tags():
+    """Read only: the stored tags (V6.2 T4)."""
+    with session() as s:
+        return v6line.stored_tags(s)
+
+
+@line.get("/tasks")
+def task_list():
+    with session() as s:
+        return v6line.task_list(s)
+
+
+@line.get("/tasks/{task_id}")
+def task_detail(task_id: str):
+    with session() as s:
+        try:
+            return v6line.task_detail(s, task_id)
+        except KeyError:
+            raise HTTPException(404, "找不到这个任务")
+
+
 @line.post("/b1/tag")
 def b1_tag():
     with session() as s:

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 // set theme before paint to avoid a flash
-const themeScript = `try{var t=localStorage.getItem('ldps-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem('ldps-theme-v62')||'light';document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

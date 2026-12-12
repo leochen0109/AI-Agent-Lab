@@ -19,7 +19,8 @@
 | Runs and spend | 18 real films + 3 demo runs; Studio total ¥1004.68 (today ¥577.56 + ¥128.72) |
 | Taxonomy coverage | 71 formal tasks, 2.63 tags per task; 24 of 56 leaves have a main-leaf task, 15 reach the target of 2, 41 gaps, 15 empty leaves |
 | Regression (local copies) | Video Agent 355 pass; Studio unit 105 + integration 232 pass (14 skipped, need a real key); frontend build + typecheck ok; E2E 21 pass; secret scan: 0 real keys in the 652 files git would commit |
-| Not committed | nothing committed or pushed (Spec rule 8); V6.2 (ui-ux-pro-max styling, previews first) after the V6.1 commit |
+| V6.1.0 committed | 9373ce9 Video Agent, e5ab932 Agent Eval Studio (local, not pushed) |
+| V6.2 ready to commit | Studio 6.2.0: /tasks/ fixes (Spec 11, T1-T9), film URL fix (`/api/line/film`), readable film names, new look (shadcn-admin structure, zinc + ink green #1F4D3F). Video Agent web: direction A after yikeai (black, violet #590BF6, grouped sidebar) + `web/fx.js` particle jellyfish and our own mascot. Tests: Video Agent 355, Studio unit 110 + integration all + E2E 24 pass; secret scan clean. Also: Video Agent `app/fsutil.py` fixes `[WinError 5]` on Windows saves (retry, then overwrite in place). Data in git: `snapshots/ldps_v62_realdata.db.gz`, `snapshots/v6_formal_v4.jsonl` (14 public samples, hidden left out), `Video agent/samples/v6_real_films/` (17 projects: metadata, 480p previews, covers; paths relative); full films as Release `v6.2.0` attachments. Commit, tag and push script `_run/29_commit_v62.bat` |
 
 ## 1. Repository & Topology State
 
