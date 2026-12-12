@@ -112,9 +112,11 @@ def save_new_version(s: Session, rb: Rubric, items: list[dict], editor: str, not
             raise ValueError(f"evaluation_scope must be one of {domains.SCOPES}")
         if scope == domains.SCOPE_ADVISORY:
             it["weight"], it["type"] = 0, "soft"
-        if str(it.get("verification", "")).startswith("vlm:") and str(it.get("verification", "")) != "vlm:custom" \
-                and scope != domains.SCOPE_ADVISORY and _is_workflow_rubric(s, rb):
-            raise ValueError("a workflow rubric cannot score rendered media: mark that row advisory_artifact")
+        # 2026-12-12 (产品优化方案 S7): picture and sound rows may carry weight when they are marked as film rows
+        # (evaluation_scope "film", rubric-cat-v6). The old rule still holds for the old workflow rubrics' own rows.
+        if str(it.get("verification", "")).startswith(("vlm:", "omni:")) and str(it.get("verification", "")) != "vlm:custom" \
+                and scope not in (domains.SCOPE_ADVISORY, domains.SCOPE_FILM) and _is_workflow_rubric(s, rb):
+            raise ValueError("a workflow rubric cannot score rendered media: mark that row advisory_artifact or film")
     version = (s.scalar(select(func.max(Rubric.version)).where(Rubric.task_id == rb.task_id)) or 0) + 1
     new = Rubric(id=new_id("rub"), task_id=rb.task_id, version=version, status="draft", generator=f"edited:{editor}",
                  note=note)

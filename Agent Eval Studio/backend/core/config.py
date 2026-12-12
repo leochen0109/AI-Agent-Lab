@@ -179,3 +179,8 @@ def set_runtime_models(changes: dict) -> dict:
     return cur
 SPOT_REVIEW_SIZE = int(os.getenv("LDPS_SPOT_REVIEW_SIZE", "30"))
 SPOT_REVIEW_TARGET = int(os.getenv("LDPS_SPOT_REVIEW_TARGET", "26"))
+
+# V6 (2026-12-11): Domain Packs listed in the UI. Default: the video agent only (the post-training story);
+# "all" lists every registered pack again (coding_agent, skeletons). Data and APIs of hidden packs stay intact.
+_vd = os.getenv("LDPS_VISIBLE_DOMAINS", "video_agent").strip()
+VISIBLE_DOMAINS: tuple[str, ...] = () if _vd in ("", "all") else tuple(x.strip() for x in _vd.split(",") if x.strip())

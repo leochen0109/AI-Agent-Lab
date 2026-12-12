@@ -117,7 +117,7 @@ def test_workflow_status_shows_the_agent_folder_without_the_host_path(client, ag
 def test_platform_version_is_reported_and_rule_identifiers_are_unchanged(client):
     # v5.1 shipped 5.1.0; the exact current number is pinned by the current release's test (v5.2: test_v52_release_ops.py)
     m = client.get("/api/meta").json()
-    assert m["platform_version"] == PLATFORM_VERSION and m["spec"].startswith("docs/V5.")
+    assert m["platform_version"] == PLATFORM_VERSION and (m["spec"].startswith("docs/V5.") or m["spec"] == "../V6_Spec.md")
     v = m["versions"]
     assert (v["WORKFLOW_RUBRIC"], v["WORKFLOW_SCORING"], v["SPLIT_POLICY"], v["REVIEW_POLICY"], v["STAGE_SCORING"],
             v["TAXONOMY_VERSION"], v["SCORING_VERSION"], v["SCHEMA_VERSION"]) == \

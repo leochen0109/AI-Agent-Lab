@@ -5,6 +5,22 @@
 
 ---
 
+## 0. V6.1 status (2026-12-12, after the final retag; sections below are history)
+
+| Item | State |
+|---|---|
+| Spec | `V6_Spec.md` Rev 6 (target `产品优化方案.txt`); hand-off `V6_交接说明.md` Rev 6; next-session prompt `_run/NEXT_SESSION_PROMPT.md` |
+| Paid runs (Leo's machine) | text-stage eval 2/6, fixed, rerun 5/6; 13 films (¥577.56); 3 reruns after anchor rate limits (¥128.72, all anchors drawn); N04 finished by hand |
+| Video Agent `6.1.0` | closing fixes: rate-limited anchor pictures redrawn before the film; empty stage repairs never taken; project-list time. 355 offline tests pass |
+| Agent Eval Studio `6.1.0` | video taxonomy `tax-video-v1` (3DCodeFactory structure, 10 domains / 56 leaves, sunburst + Table S1 page), `rubric-video-v1` + rubric comparison, exclusion list, film titles, `--retag/--exclude/--titles`. Unit + integration pass; E2E 21 pass (25 failing old E2E deleted, backup `_run/test_ui.before_delete_20261212.py`) |
+| Final retag (Leo's machine) | `_run/v6_paid/retag.bat` ended 15:26, return code 0, 53.1 min: 74 rubrics all consistent with `tax-video-v1` (earlier rounds: 70 kept / 4 regenerated; then 37 regenerated with 7 films relabelled) |
+| Formal dataset | v4 `dv_26121239845a7a`: 15 real-film samples (9 pass / 6 fail; dev 10, val 4, hidden 1); 13 AI-reviewed, 8 overturned; blocked 6 (3 demo, 3 excluded old films) |
+| Harbor | 14 task packages pass the check; the hidden sample (N04) is not exported |
+| Runs and spend | 18 real films + 3 demo runs; Studio total ¥1004.68 (today ¥577.56 + ¥128.72) |
+| Taxonomy coverage | 71 formal tasks, 2.63 tags per task; 24 of 56 leaves have a main-leaf task, 15 reach the target of 2, 41 gaps, 15 empty leaves |
+| Regression (local copies) | Video Agent 355 pass; Studio unit 105 + integration 232 pass (14 skipped, need a real key); frontend build + typecheck ok; E2E 21 pass; secret scan: 0 real keys in the 652 files git would commit |
+| Not committed | nothing committed or pushed (Spec rule 8); V6.2 (ui-ux-pro-max styling, previews first) after the V6.1 commit |
+
 ## 1. Repository & Topology State
 
 | Item | Current Verified State |
@@ -92,3 +108,4 @@
 - 2026-12-07: Studio real-data first: Stage 8 closed loop on the real 54-task WF-LIVE run (imp_2612072e03dea0, $0), hidden review prepared, snapshot ldps_v53_realdata.db.gz; UI lists open on real runs (mock behind a toggle); Guided Demo rewritten as an 11-step real-data walkthrough (GET /api/demo/evidence, cue spotlight + auto-scroll, EN/ZH); benchmark task_ids subsets + scripts/verify_wf_live_subset.py (paid, awaiting Leo's local run); Studio offline 213 + E2E 29.
 - 2026-12-07: Studio snapshot is 100% real for Video Agent: scripts/purge_mock_data.py removed 106 mock executions, 3 mock runs, 4 mock-bound Stage 8 records (kept 214 real executions, 20 human reviews, 70 access logs, frozen Release v1, imp_2612072e03dea0, coding demo); Datasets / Improvements / Executions filter by domain (coding only under its domain); Studio offline 217 + E2E 32.
 - 2026-12-08: Video Agent video SOTA defaults -> happywan-prime (fallback happywan), input.media protocol, wan3.0 stays selectable; dialogue on HappyWan via post lip-sync; Video Agent tests 288 (with 5006646).
+- 2026-12-11: V6 (`V6_Spec.md`, hand-off `V6_交接说明.md`): Video Agent 6.0.0 native audio-video pipeline (HappyWan segments, multi-shot prompts, references, review badges; 338 tests) and Studio 6.0.0 post-training loop (`/posttrain/`: taskgen from tax-v2 leaves, rubric-v6 with reasons, wf-rules-v6 loop, attribution, data validity, Harbor-style export; unit + integration green). Nothing committed yet.

@@ -49,6 +49,7 @@ V3_COLUMNS = [
     ("benchmark_runs", "execution_source_summary", "'{}'"),
     ("model_evals", "data", "'{}'"),                             # 2026-12-08 omni evaluation
     ("dataset_samples", "labels", "'{}'"),                       # 2026-12-08 data labeling
+    ("rubric_criteria", "rationale", "''"), ("rubric_criteria", "weight_source", "''"),   # 2026-12-11 V6 rubric reasons
 ]
 REGRESSION_DATASETS = ("V4 workflow fixtures", "Playground additions")
 

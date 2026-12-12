@@ -108,3 +108,11 @@ def _taxonomy_case(s: Session) -> tuple[str | None, str | None, str | None]:
 
 
 __all__ = ["evidence", "REAL_SOURCES"]
+
+
+
+def v6_line(s):
+    """V6 Rev 4 (S11): the guided demo follows the six-page navigation; its evidence comes from services/v6line.py
+    (GET /api/line/demo-evidence). The older evidence above stays for the routes that are still reachable by URL."""
+    from . import v6line
+    return v6line.demo_evidence(s)

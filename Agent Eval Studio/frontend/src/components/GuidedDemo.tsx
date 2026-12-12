@@ -1,5 +1,5 @@
 "use client";
-/* Guided Demo: an end-to-end walkthrough of the real-data story (requirement to closed-loop improvement).
+/* Guided Demo: an end-to-end walkthrough of the post-training data line (V6 Rev 4: six-page navigation).
    spec v5.0 S5-1 / v5.1 UI51-5, extended 2026-12-07: every step lands on a concrete real record (ids from the read-only
    GET /api/demo/evidence), each step has numbered on-screen cues that ring and scroll to their element
    (data-demo-target="<name>"), and key takeaways. It only navigates and reads: no write, no model call, offline, $0. */
@@ -11,10 +11,8 @@ import { navOf } from "@/lib/nav";
 
 /** Ids of real records for the demo (null when the database has none: the step then opens the page's own default). */
 export type DemoEvidence = {
-  real_run_id?: string | null; compare_ids?: string[] | null; failed_execution_id?: string | null; failure_stage?: string | null;
-  review_execution_id?: string | null; dataset_version_id?: string | null; cycle_id?: string | null; real_task_id?: string | null;
-  coding_run_ids?: string[] | null;
-  taxonomy_node_id?: string | null; taxonomy_case_id?: string | null; taxonomy_task_id?: string | null;
+  real_execution_id?: string | null; reviewed_execution_id?: string | null; real_task_id?: string | null; compare_task_id?: string | null;
+  dataset_version_id?: string | null; gap_sub?: string | null; real_runs?: number; demo_runs?: number;
 };
 export type DemoCue = { text: string; target?: string };
 export type DemoStep = {
@@ -26,261 +24,73 @@ export type DemoStep = {
   evidence?: (e: DemoEvidence) => string | null | undefined;
 };
 
-// 2026-12-08: the walkthrough follows the sidebar from top to bottom (Overview, then Data & labeling, Evaluation &
-// benchmarks, Diagnose & iterate); each step names its sidebar item and the item is ringed while the step is open.
+// 2026-12-12 V6 Rev 4 (产品优化方案 S11): the walkthrough follows the six-page navigation from top to bottom:
+// 总览 → 任务与分类 (B1) → 评分标准 (B2) → 任务执行 (B3 real film) → 数据标注 (B3 labels, review, attribution)
+// → 数据集与交付 (B4). Every step opens a real record from GET /api/line/demo-evidence.
 export const DEMO_STEPS: DemoStep[] = [
   {
-    nav: "/", route: "/", title: "Executive Overview: Real Workflow Evidence First",
-    href: () => "/?milestones=1",
-    points: [
-      "We score the agent's workflow (intake, script, anchors, storyboard, prompts, tools, edits, assembly), not the video model's aesthetics.",
-      "One comparison basis at a time: the Core-14 standard set, the full 54 tasks, the V4 history or simulated data, never mixed into one line.",
-      "The cards answer the headline: the current version against the one before it, on the same tasks.",
-    ],
-    cues: [
-      { text: "Pick the comparison basis: Core-14 by default.", target: "scope-select" },
-      { text: "The current version against the one before it, and what waits for a person.", target: "overview-kpis" },
-      { text: "On the trend card: releases on the same task set.", target: "trend-card" },
-    ],
+    nav: "/", route: "/", title: "后训练闭环总览：任务、环境、评测三样多样性",
+    href: () => "/",
+    points: ["Eval Studio 负责任务和评测，并调度视频 Agent 作为真实执行环境。", "真实数据和演示数据分开统计，演示数据不进入正式数据集。"],
+    cues: [{ text: "四个数字：正式任务、真实成片、已完成标注、最新正式数据集。", target: "v6-kpis" },
+           { text: "闭环五步，从上到下就是接下来的演示顺序。", target: "v6-flow" },
+           { text: "四个 Skill：版本号写进每条产出记录。", target: "v6-skills" }],
   },
   {
-    nav: "/tasks/", route: "/tasks/", title: "From a Real Brief to a Task",
-    href: (e) => (e.real_task_id ? `/tasks/?id=${e.real_task_id}` : "/tasks/?origin=real"),
+    nav: "/tasks/", route: "/tasks/", title: "B1 分类与任务派生：真实需求 → 视频 Taxonomy（10 域 56 叶）→ 主叶子和其他叶子 → 缺口 → 派生",
+    href: () => "/tasks/",
+    evidence: (e) => e.gap_sub,
+    points: ["视频 Taxonomy 采用 3DCodeFactory 的结构：10 个一级域、56 个叶子，叶子编号可以对照开源仓库核对。", "每个任务按画面主体多标签打标，另有一个内容形式决定评分标准的叙事重点。", "派生的任务先进草稿，确认后才能跑成片、进数据集。"],
+    cues: [{ text: "五步按顺序点：先看真实需求语料。", target: "b1-steps" },
+           { text: "第 3 步：每条需求的主类别、辅类别和理由。", target: "b1-steps" },
+           { text: "第 4、5 步：看缺口，现场派生新任务（不雷同、进草稿）。", target: "b1-steps" }],
+  },
+  {
+    nav: "/rubrics/", route: "/rubrics/", title: "B2 评分标准：主类别决定评分重点",
+    href: (e) => (e.real_task_id ? `/rubrics/?task=${e.real_task_id}${e.compare_task_id ? `&cmp=${e.compare_task_id}` : ""}` : "/rubrics/"),
     evidence: (e) => e.real_task_id,
-    points: [
-      "A real user brief is parsed into slots, decomposed into subtasks and placed in the taxonomy (two levels in tax-v1, a third level of sub-classes in tax-v2).",
-      "Requirements, tasks and the category tree are three tabs of the same item in the sidebar.",
-      "One task, many comparable runs: every execution of it across agent versions is listed on the same page.",
-    ],
-    cues: [
-      { text: "Requirement and provenance: a REAL brief and how it was parsed.", target: "task-requirement" },
-      { text: "Subtasks from the decomposition step.", target: "task-subtasks" },
-      { text: "Every run of this task, newest first.", target: "task-executions" },
-    ],
+    points: ["物件类重点查商品外观和卖点，剧情类重点查情节完整和转折。", "每一项都写明为什么查、为什么是这个权重，合计 100；成片项按真实画面和声音计分。"],
+    cues: [{ text: "四步：读取类别 → 决定重点 → 生成评分项 → 权重与理由。", target: "b2-steps" },
+           { text: "逐项看「为什么查」和「为什么是这个权重」。", target: "b2-table" },
+           { text: "下方是另一个主类别的任务，评分重点不同。", target: "b2-compare" }],
   },
   {
-    nav: "/tasks/", route: "/taxonomy/", title: "Sub-classes: Real Briefs Sorted into tax-v2",
-    href: (e) => (e.taxonomy_node_id ? `/taxonomy/?node=${e.taxonomy_node_id}` : "/taxonomy/"),
-    evidence: (e) => e.taxonomy_node_id,
-    points: [
-      "tax-v1 stopped at two levels. tax-v2 adds a third: 18 sub-classes designed from the real corpus (11 for generation briefs, 7 for edits), each with a definition, verbatim examples and boundary rules.",
-      "The distribution chart groups the sub-classes by class and shows how many real briefs each holds; click a bar and the cases below follow.",
-      "One brief gets one primary sub-class (what the film is for), up to two secondary ones, and traits (subject, sound, constraints, clarity). A low-margin tag is flagged for review instead of guessed.",
-    ],
-    cues: [
-      { text: "Sub-class distribution: grouped bars, no overlap. Click a bar to filter the cases.", target: "subclass-chart" },
-      { text: "Filter by trait or by tags that need review.", target: "subclass-filters" },
-      { text: "Definition, boundary rules and verbatim examples of the picked sub-class.", target: "subclass-spec" },
-      { text: "Real cases in that sub-class: original text, primary and secondary tags.", target: "subclass-cases" },
-    ],
+    nav: "/executions/", route: "/executions/", title: "B3 任务执行：视频 Agent 真实执行，产出带声音的成片",
+    href: (e) => (e.real_execution_id ? `/executions/?tab=list&id=${e.real_execution_id}` : "/executions/?tab=list"),
+    evidence: (e) => e.real_execution_id,
+    points: ["真实成片模式需要明确开启：先估算费用，单条超过 ¥100 需要确认。", "成片、执行轨迹和费用都能看到；离线测试仍用模拟媒体。"],
+    cues: [{ text: "执行记录：真实数据与演示数据分开标识。", target: "run-list" },
+           { text: "成片与执行轨迹（每个片段的 HappyWan 调用都有记录）。", target: "run-detail" }],
   },
   {
-    nav: "/labeling/", route: "/labeling/", title: "Calibrating tax-v2 Tags in Task Samples",
-    href: (e) => (e.taxonomy_task_id ? `/labeling/?tab=task&item=task:${e.taxonomy_task_id}` : "/labeling/?tab=task"),
-    evidence: (e) => e.taxonomy_task_id,
-    points: [
-      "The task-sample card labels a sample once: sub-class tags (primary, up to two secondary, traits) next to difficulty, keep and ambiguity.",
-      "The AI pre-label comes with its basis in plain words. Low-confidence tags can be listed first or on their own.",
-      "A person confirms or changes any of the 18 sub-classes and the traits; the save is recorded as calibrated, and agreement with the rule is counted on calibrated tags only. Nothing is saved in the demo.",
-    ],
-    cues: [
-      { text: "Queue switch, state filter and the low-confidence toggle; skip with S.", target: "label-toolbar" },
-      { text: "The AI pre-label for the sample, with its basis.", target: "label-ai" },
-      { text: "Sub-class tags, difficulty, keep and ambiguity in one card; save once (not in the demo).", target: "tax2-section" },
-    ],
+    nav: "/labeling/", route: "/labeling/", title: "B3 数据标注：三层漏斗 + AI 复核",
+    href: (e) => (e.reviewed_execution_id ? `/labeling/?id=${e.reviewed_execution_id}` : "/labeling/"),
+    evidence: (e) => e.reviewed_execution_id,
+    points: ["第一层确定性硬规则零成本；第二层按任务评分标准分模态标注；第三层复核队列与入集门禁。",
+             "每条标注都有结论、带镜头号或时间戳的证据、失败归因环节和置信度。"],
+    cues: [{ text: "第一层：可播放、时长、画幅、音轨、流程、节奏、空泛词。", target: "funnel-l1" },
+           { text: "第二层：qwen4-max 评文本与轨迹，qwen3.8-omni-flash 评成片画面和声音。", target: "funnel-l2" },
+           { text: "第三层：AI 复核给出维持或改判，以及理由。", target: "ai-review" }],
   },
   {
-    nav: "/tasks/", route: "/taxonomy/", title: "Requirement to Rubric: One Case End to End",
-    href: (e) => (e.taxonomy_case_id ? `/taxonomy/?node=${e.taxonomy_node_id || ""}&case=${e.taxonomy_case_id}` : "/taxonomy/"),
-    evidence: (e) => e.taxonomy_case_id,
-    points: [
-      "The chain: original requirement, refined tags (primary and secondary), derived tasks, Rubric review state and criteria.",
-      "The last link is the basis of the latest verdict, criterion by criterion with the evidence.",
-      "The tags are a lens only: tasks, Rubrics and the frozen Core-14 are untouched.",
-    ],
-    cues: [
-      { text: "One case end to end: requirement, tags, derived tasks, Rubric review and the basis of the latest verdict.", target: "case-chain" },
-    ],
+    nav: "/labeling/", route: "/labeling/", title: "失败归因：Agent 流程写坏，还是底层模型没做好",
+    href: () => "/labeling/?tab=attr",
+    points: ["按环节和责任方统计，点击环节筛选到具体失败项和证据。", "真实数据和演示数据分开统计。"],
+    cues: [{ text: "按责任方和环节的统计。", target: "attr-owners" }],
   },
   {
-    nav: "/labeling/", route: "/labeling/", title: "Data Labeling: AI Pre-Labels, People Decide",
-    href: () => "/labeling/?tab=task",
-    points: [
-      "Queues cover task samples (category, difficulty, keep, ambiguity), gold references and stage outputs.",
-      "Every item arrives with an AI suggestion taken from existing data; a person confirms it or corrects it with a reason.",
-      "Labeler and AI agreement are recorded; labels export as JSON or CSV or flow into a new draft dataset version.",
-    ],
-    cues: [
-      { text: "Five kinds of work: task samples, gold references, stage quality, result review, shot spot checks.", target: "labeling-tabs" },
-      { text: "Queue, state (to label, labeled, disputed) and export.", target: "label-toolbar" },
-      { text: "The AI suggestion and the choices; keys 1-9 pick, Enter saves (nothing is saved in the demo).", target: "label-form" },
-    ],
-  },
-  {
-    nav: "/labeling/", route: "/labeling/", title: "Human Review Overrides the AI",
-    href: (e) => (e.review_execution_id ? `/labeling/?tab=review&id=${e.review_execution_id}` : "/labeling/?tab=review"),
-    evidence: (e) => e.review_execution_id,
-    points: [
-      "Routed executions wait in the review queue, real agent runs first.",
-      "A reviewer passes or fails whole stages; the human verdict becomes final (VERIFIED) and the AI record is kept.",
-      "Judge calibration compares AI verdicts with human references on real runs only.",
-    ],
-    cues: [
-      { text: "Judge calibration: agreement, false positives and false negatives.", target: "calibration" },
-      { text: "The queue, real runs first.", target: "review-queue" },
-      { text: "Stage verdicts: confirm or overturn each stage (submitting is not part of the demo).", target: "stage-review" },
-    ],
-  },
-  {
-    nav: "/rubrics/", route: "/rubrics/", title: "Rubrics: What Each Stage Is Scored On",
-    href: (e) => (e.real_task_id ? `/rubrics/?task=${e.real_task_id}` : "/rubrics/"),
-    evidence: (e) => e.real_task_id,
-    points: [
-      "Each task has a versioned rubric: hard rules, weights and the workflow stage each criterion belongs to.",
-      "Saving never changes a rubric that results already reference; it creates a new version that must be approved.",
-      "A workflow rubric cannot score rendered media: visual checks stay advisory.",
-    ],
-    cues: [
-      { text: "The task and its rubric versions.", target: "rubric-versions" },
-      { text: "Criteria grouped by workflow stage, with weights and hard rules.", target: "rubric-card" },
-    ],
-  },
-  {
-    nav: "/datasets/", route: "/datasets/", title: "Dataset Versions and Hidden-Split Governance",
+    nav: "/datasets/", route: "/datasets/", title: "入集门禁与正式数据集版本",
     href: (e) => (e.dataset_version_id ? `/datasets/?v=${e.dataset_version_id}` : "/datasets/"),
     evidence: (e) => e.dataset_version_id,
-    points: [
-      "Splits are leakage-safe: near-duplicates share one split, so the hidden test cannot be learned from dev.",
-      "Hidden content is masked everywhere; opening it goes through hidden review with a name and writes an access log.",
-      "Freezing needs at least 10 hidden samples and 15% of the set, a human-reviewed reference run for each, and a named approver.",
-    ],
-    cues: [
-      { text: "Leakage, duplicate and hidden-set checks.", target: "ds-checks" },
-      { text: "Split, origin and difficulty distribution.", target: "ds-splits" },
-      { text: "Hidden review: queues reference runs for a person (not clicked in the demo).", target: "ds-hidden-review" },
-      { text: "Freeze status: Release v1 is already frozen, with all 12/12 hidden references human-reviewed.", target: "freeze-pill" },
-    ],
+    points: ["没有完成标注和复核的样本不能进入正式版本，也不能导出；演示数据永远不进。", "版本只增不改。"],
+    cues: [{ text: "门禁：每条样本能不能入集、为什么。", target: "gate" }],
   },
   {
-    nav: "/models/", route: "/models/", title: "Model Evaluation: Same Agent, Different Text Models",
-    href: () => "/models/",
-    points: [
-      "Same agent build, same tasks, same judge: only the agent's text model changes, so differences belong to the model.",
-      "The judge is never one of the models under test, and every start shows a cost estimate first.",
-      "Results compare success, quality, stage pass rates, latency P50/P95, tokens and cost, then task by task side by side.",
-    ],
-    cues: [
-      { text: "Pick models, a task set (Core-5 for a quick screen) and the judge.", target: "model-launch" },
-      { text: "The comparison matrix and the task-by-task view.", target: "model-results" },
-    ],
-  },
-  {
-    nav: "/benchmarks/", route: "/benchmarks/", title: "Before and After: Two Real Releases on One Dataset",
-    href: (e) => (e.compare_ids?.length ? `/benchmarks/?ids=${e.compare_ids.join(",")}` : "/benchmarks/"),
-    evidence: (e) => e.compare_ids?.join(" → "),
-    points: [
-      "Same dataset version, rubric, judges and scoring version: the difference is attributable to the agent.",
-      "The stage matrix shows where it improved: pass rate per workflow stage, first-failure counts in brackets.",
-      "Both runs are real Video Agent releases: no simulator data is part of the comparison.",
-    ],
-    cues: [
-      { text: "Compare the KPI cards: success, quality, hard pass and cost.", target: "run-kpis" },
-      { text: "Read the stage matrix from left (oldest release) to right.", target: "stage-matrix" },
-    ],
-  },
-  {
-    nav: "/benchmarks/", route: "/benchmarks/", title: "The Live Release Benchmark: dev, val and hidden",
-    href: (e) => (e.real_run_id ? `/benchmarks/?id=${e.real_run_id}` : "/benchmarks/"),
-    evidence: (e) => e.real_run_id,
-    points: [
-      "A WF-LIVE run: the real agent and a real language model on every task, media mocked per project, cost measured.",
-      "Success is split three ways: dev for improving, val for checking, hidden as the held-out test.",
-      "Hidden rows keep their scores but their titles are masked.",
-    ],
-    cues: [
-      { text: "Headline KPIs of the live run.", target: "run-detail-kpis" },
-      { text: "Success by split: dev, val and hidden.", target: "run-by-split" },
-      { text: "Failure categories of this run.", target: "run-failures" },
-      { text: "Per-task results; hidden titles are masked.", target: "run-results" },
-    ],
-  },
-  {
-    nav: "/benchmarks/", route: "/benchmarks/", title: "Real Workflow Releases and Live-Run Safety",
-    href: () => "/benchmarks/?scope=history",
-    points: [
-      "Agent releases compared stage by stage from the agent's own reports, re-checked with this platform's rules.",
-      "WF-LIVE runs always use project-level mock media; a run stops if the project does not report mock.",
-      "Live runs and the text judge are paid calls: they need explicit confirmation and a cost preview.",
-    ],
-    cues: [{ text: "Stage comparison across real releases.", target: "stage-comparison" }],
-  },
-  {
-    nav: "/playground/", route: "/playground/", title: "Live Debugging: One Requirement Through the Whole Pipeline",
-    href: () => "/playground/",
-    points: [
-      "Type one requirement and watch every step: parse, classify, decompose, rubric, execute, evaluate, report.",
-      "By default it runs offline against the workflow simulator, so trying an idea costs nothing.",
-      "Each run is kept and can be opened again from the recent runs list.",
-    ],
-    cues: [
-      { text: "The requirement and the agent mode (not run in the demo).", target: "playground-input" },
-      { text: "The eight-step pipeline and what each step checks.", target: "pipeline" },
-      { text: "Recent runs.", target: "playground-runs" },
-    ],
-  },
-  {
-    nav: "/executions/", route: "/executions/", title: "One Failed Real Run, Stage by Stage",
-    href: (e) => (e.failed_execution_id ? `/executions/?id=${e.failed_execution_id}&tab=eval` : "/executions/"),
-    evidence: (e) => e.failed_execution_id && (e.failure_stage ? `${e.failed_execution_id} · ${e.failure_stage}` : e.failed_execution_id),
-    points: [
-      "The trace keeps every event, tool call and parameter of the run; raw records are append-only.",
-      "Stage verdicts come from independent rules and the text judge; the agent's own self-check is never authoritative.",
-      "The verdict blames the earliest failing stage, so the fix goes where the problem starts.",
-    ],
-    cues: [
-      { text: "Stage summary: the first failing stage is marked.", target: "exec-stages" },
-      { text: "Evaluation tab: criteria, evidence and pinned judge versions.", target: "exec-detail" },
-      { text: "Timeline of events and tool calls.", target: "exec-timeline" },
-      { text: "Workflow panel: storyboard, prompts and tool contracts.", target: "exec-workflow" },
-    ],
-  },
-  {
-    nav: "/failures/", route: "/failures/", title: "Failure Attribution on Real Runs",
-    href: () => "/failures/",
-    points: [
-      "Only real agent runs are analysed (Real only).",
-      "Each failed run counts once, at its first failing stage: Intake, Script, Anchors, Storyboard, Prompts, Tool Calls, Edit Consistency, Assembly.",
-      "Root causes are clusters of first failing stage and rule code, each with example executions.",
-    ],
-    cues: [
-      { text: "Root causes: first failing stage × rule, with example runs.", target: "failure-clusters" },
-      { text: "The failure taxonomy; click a bar to list its cases.", target: "failure-reasons" },
-    ],
-  },
-  {
-    nav: "/improvements/", route: "/improvements/", title: "Closed-Loop Improvement on the Real Agent",
-    href: (e) => (e.cycle_id ? `/improvements/?cycle=${e.cycle_id}` : "/improvements/"),
-    evidence: (e) => e.cycle_id,
-    points: [
-      "The improver reads dev-split failures only; val and hidden prompts are never shown to it.",
-      "For the real agent the cycle proposes a structured patch; engineering applies it and a new WF-LIVE run verifies it.",
-      "Promotion is gated: dev must rise and no val task may regress, otherwise the candidate is rejected.",
-    ],
-    cues: [
-      { text: "The three steps and the promotion gate.", target: "auto-cycle-steps" },
-      { text: "Cycle timeline: the baseline, then each iteration's decision.", target: "cycle-timeline" },
-      { text: "Open a patch: target stage, rules and rationale.", target: "cycle-patch" },
-    ],
-  },
-  {
-    nav: "/benchmarks/", appendix: true, route: "/benchmarks/", title: "Beyond Video: the Coding Agent Domain Pack",
-    href: (e) => (e.coding_run_ids?.length ? `/benchmarks/?domain=coding_agent&ids=${e.coding_run_ids.join(",")}` : "/benchmarks/?domain=coding_agent"),
-    points: [
-      "The same eight-stage pipeline evaluates a coding agent through its own Domain Pack.",
-      "These runs are deterministic fixtures (MOCK): they show that the platform generalises, not how a real coding agent performs.",
-      "New agent types plug in as Domain Packs without changing the platform.",
-    ],
-    cues: [{ text: "CODE-V1 versus CODE-V2, stage by stage.", target: "stage-matrix" }],
+    nav: "/datasets/", route: "/datasets/", title: "B4 通过 Harbor 交给模型团队",
+    href: () => "/datasets/?tab=harbor",
+    points: ["第 1、2 步是真实数据：入集样本导出为 Harbor 任务包和轨迹，并通过格式与 Mock 运行校验。",
+             "第 3、4 步没有真实训练结果，用演示数据并明确标注。"],
+    cues: [{ text: "四步依次点开：闭环走通 → 导出 → 模型团队使用 → 效果对比。", target: "harbor-steps" }],
   },
 ];
 
@@ -341,7 +151,7 @@ function DemoDrawer({ step, setStep, cue, setCue, onClose }: {
   const tr = useT();
   const router = useRouter();
   const path = usePathname() || "/";
-  const ev = useApi<DemoEvidence>("/demo/evidence");
+  const ev = useApi<DemoEvidence>("/line/demo-evidence");
   const evd: DemoEvidence = ev.data || {};
   const go = (i: number) => {
     setStep(i);

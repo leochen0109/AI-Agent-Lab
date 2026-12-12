@@ -21,7 +21,7 @@ This workspace contains two distinct software products with a strict **System Un
 1. **Video Agent (Wanjing Agent Local)** — *`Video agent/`*
    - An AI video-production Agent (Producer orchestrator + Screenwriter, Anchor Designer, Director, Prompt Engineer, Camera, Voice, Editor, QA).
    - Serves as the **first demonstration scenario** for Agent Eval Studio.
-   - Current specification: `Video agent/docs/V5.2_Spec.md` (on top of `V5.1`, `V5.0` and `V4_Spec.md`); current release `v5.2.2`.
+   - Current specification: `V6_Spec.md` (repo root, Rev 6, target document `产品优化方案.txt`); current release `6.1.0`.
 2. **Agent Eval Studio (LLM Data Processing Solution / LDPS)** — *`Agent Eval Studio/`*
    - A **general-purpose LLM Data Processing and Agent Evaluation Platform** designed to support multiple Agent domains (Video Generation Agents, Coding Agents, Customer Service Agents, Data Analysis Agents) via pluggable Domain Packs.
    - Retains the connected **eight-stage end-to-end data pipeline**:
@@ -33,21 +33,26 @@ This workspace contains two distinct software products with a strict **System Un
      6. Evaluation Dataset Construction
      7. Independent Evaluation & Benchmarking
      8. Improvement & Regression Testing
-   - Current specification: `Agent Eval Studio/docs/V5.2_Spec.md` (platform `5.2.0`, on top of `V5.1`, `V5.0`, `V4_Spec.md` and the `V3_Spec.md` architecture that consolidates `v1.1`, `v2.0`, `v2.1`).
+   - Current specification: `V6_Spec.md` (repo root, Rev 6; platform `6.1.0`; video taxonomy `tax-video-v1`). Older specs under `Agent Eval Studio/docs/` describe history.
 
 ---
 
-## 3. Critical Evaluation Boundary (Non-Negotiable)
+## 3. Evaluation Boundary (upgraded 2026-12-12, 产品优化方案 第三章 / V6_Spec.md Rev 4)
 
-> **Principle:** For the Video Agent, we evaluate **Agent Workflow Quality**, **NOT** the intrinsic stochastic generation quality of the underlying video model.
+> **Principle (current):** Agent Eval Studio serves downstream model teams' post-training data. Evaluation is **end to end**:
+> the Agent workflow **and the real film** (picture and native sound) are scored, with task-specific rubrics (`rubric-cat-v6`).
+> The earlier rule "evaluate the workflow only, never the film picture" is lifted.
 
-- **In-Scope (Agent Responsibility):** User requirement understanding (Intake), task classification & decomposition, script generation, anchor/variant design, storyboard generation, prompt generation, tool selection & invocation, parameter construction & validation, multi-turn edit consistency & stale propagation, error handling, and final output handoff/assembly.
-- **Out-of-Scope (External Service Responsibility):** The underlying video/image diffusion model is treated as an external service. Random generation aesthetics, image fidelity, physics/motion realism, and lip-sync realism are **outside** the Agent's core evaluation score.
-- **Attribution Rule:**
-  - Wrong tool choice, invalid parameters, missing stale marks, or broken stage contracts = **Agent workflow failure**.
-  - Correct tool invocation with valid parameters, but poor random video aesthetics = **NOT an Agent workflow failure**.
-- **Role of Generated Media:** Videos/keyframes may be retained as demonstration artifacts or execution evidence, but **must never directly determine the Agent's core evaluation score**.
-- **Independence Rule:** The system under test must never grade itself. Agent Eval Studio runs its own independent deterministic rules and text judge; imported Agent self-checks are reference-only and clearly labeled.
+- **Scored:** workflow stages (script, anchors, storyboard, segment prompts, tool calls, assembly) through `llm:text` and `rule:*`
+  rows, and the real film through `omni:film` rows (`evaluation_scope: "film"`, weighted). The main / secondary category decides
+  what is checked (backend/skills/rubric). Every row states why it is checked and why it has its weight; weights sum to 100.
+- **Attribution rule (kept):** every failed item names its stage and owner. Prompt or storyboard written wrong or missing =
+  **Agent workflow**; prompt right but the model did not follow it = **base model (video generation)**.
+- **Three-layer funnel:** deterministic rules (free) -> rubric items per modality (qwen4-max for text, qwen3.8-omni-flash for the
+  film in 15-20 s slices) -> review queue with AI review (review_arbiter, Demo stage) and a dataset gate.
+- **Independence rule (kept):** the system under test never grades itself; Studio runs its own rules and models.
+- **Data kinds:** real data and demo data are stored and labelled apart; demo data never enters a formal dataset version.
+- **History:** rubrics `wf-rubric-v1` and `rubric-v6` keep their old meaning (media advisory); only new identifiers carry the new boundary.
 
 ---
 

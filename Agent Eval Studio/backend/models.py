@@ -134,6 +134,9 @@ class RubricCriterion(Entity, Base):
     type: Mapped[str] = mapped_column(String(8))              # hard / soft
     stage_id: Mapped[str] = mapped_column(String(32), default="")                 # spec v3: workflow stage it checks
     evaluation_scope: Mapped[str] = mapped_column(String(20), default="agent_workflow")   # agent_workflow / advisory_artifact
+    # V6 (2026-12-11): why the row exists and where its weight comes from (rubric-v6)
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    weight_source: Mapped[str] = mapped_column(Text, default="")
 
 
 class Agent(Entity, Base):
@@ -440,3 +443,11 @@ class DomainPackRecord(Entity, Base):
     rules_version: Mapped[str] = mapped_column(String(40), default="")
     rubric_template_version: Mapped[str] = mapped_column(String(40), default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class PosttrainRecord(Entity, Base):
+    """V6 post-training loop records (task generation batches, loop runs): append-only JSON documents."""
+    __tablename__ = "posttrain_records"
+    kind: Mapped[str] = mapped_column(String(16), index=True)        # taskgen / loop
+    ref: Mapped[str] = mapped_column(String(40), index=True, default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)

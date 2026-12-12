@@ -11,7 +11,10 @@ from dataclasses import asdict, dataclass, field
 # Every core score is about the agent's workflow. Anything judged from rendered media is advisory evidence only.
 SCOPE_WORKFLOW = "agent_workflow"
 SCOPE_ADVISORY = "advisory_artifact"
-SCOPES = (SCOPE_WORKFLOW, SCOPE_ADVISORY)
+# 2026-12-12 (产品优化方案 S7): the evaluation boundary now includes the real film (picture + native sound); rubric-cat-v6 rows
+# with this scope carry weight. Older rubrics keep their scopes and meaning.
+SCOPE_FILM = "film"
+SCOPES = (SCOPE_WORKFLOW, SCOPE_ADVISORY, SCOPE_FILM)
 
 # The four execution sources (spec v3 §4.3, §5.3) and the provenance badge each one shows.
 EXECUTION_SOURCES = {"live_workflow": "WORKFLOW", "live_full": "REAL", "mock": "MOCK", "imported_report": "IMPORTED", "local_creation": "LOCAL"}

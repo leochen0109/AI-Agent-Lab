@@ -251,7 +251,7 @@ def test_truncated_json_on_a_long_batch_is_judged_in_halves(monkeypatch):
 # ------------------------------------------------------------------ version
 def test_platform_version_is_5_3_0(client):
     m = client.get("/api/meta").json()
-    assert PLATFORM_VERSION == "5.3.0" and m["platform_version"] == "5.3.0" and m["spec"] == "docs/V5.3_Spec.md"
-    assert json.loads((ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))["version"] == "5.3.0"
-    assert client.get("/openapi.json").json()["info"]["version"] == "5.3.0"
+    assert PLATFORM_VERSION == "6.1.0" and m["platform_version"] == "6.1.0" and m["spec"] == "../V6_Spec.md"
+    assert json.loads((ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))["version"] == "6.1.0"
+    assert client.get("/openapi.json").json()["info"]["version"] == "6.1.0"
     assert text_judge.version() == f"text:{text_judge.model()}:pdcadd09c"

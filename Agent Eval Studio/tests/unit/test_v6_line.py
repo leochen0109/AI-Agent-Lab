@@ -1,0 +1,285 @@
+"""V6 Rev 4 data line (产品优化方案 B1-B4): taxonomy Skill, rubric by category, import + funnel + AI review + gate,
+formal version, Harbor export and validation. Offline: no model call; a 6 s film is made with ffmpeg."""
+import json
+import subprocess
+
+import pytest
+from sqlalchemy import select
+
+from backend import skills
+from backend.core import media
+from backend.core.db import session
+from backend.models import Execution, Requirement, Task
+from backend.services import v6harbor, v6line as L
+
+tx = skills.taxonomy
+
+
+def test_classify_main_and_secondary_with_reason():
+    k = tx.classify("一款便携咖啡杯，主打保温12小时、单手开盖")
+    assert k["main_dim"] == "object" and k["main_sub"] == "ob_product" and k["status"] == "auto" and "命中" in k["reason"]
+    k = tx.classify("外卖小哥送错了订单，结果却意外撮合了一对冷战三年的老夫妻")
+    assert k["main_dim"] == "plot" and k["secondary"]
+    assert tx.classify("删掉第3个镜头")["kind"] == "edit"
+    assert tx.classify("做个视频")["status"] == "needs_review"
+
+
+def test_rubric_focus_follows_the_main_category_and_sums_to_100():
+    obj = skills.rubric.build("一款便携咖啡杯，主打保温12小时", "object", "ob_product", [], tx.dim_name, tx.sub)
+    plot = skills.rubric.build("外卖小哥送错了订单，结果撮合了老夫妻", "plot", "pl_twist", ["ch_relation"], tx.dim_name, tx.sub)
+    for rows in (obj, plot):
+        assert round(sum(r["weight"] for r in rows), 1) == 100
+        assert all(r["rationale"] and r["weight_source"] and len(r["code"]) <= 8 for r in rows)
+        assert any(r["evaluation_scope"] == "film" and r["weight"] > 0 for r in rows)
+    assert {"S-LOOK", "S-SELL"} <= {r["code"] for r in obj} and "S-ARC" not in {r["code"] for r in obj}
+    assert {"S-ARC", "S-TURN"} <= {r["code"] for r in plot} and "S-LOOK" not in {r["code"] for r in plot}
+    assert any(r["code"] == "H-NUM1" and "12小时" in r["description"] for r in obj)          # the explicit constraint is hard
+    main = [r for r in plot if r["group"].startswith("主类别")]
+    assert sum(r["weight"] for r in main) > 50                                                # the main category weighs most
+
+
+def _film(path, seconds=6):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([media.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size=320x180:rate=25:duration={seconds}",
+                    "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", str(path)], check=True, capture_output=True)
+
+
+@pytest.fixture
+def va_project(tmp_path, monkeypatch):
+    root = tmp_path / "projects"
+    d = root / "p-test-1"
+    _film(d / "render" / "final.mp4")
+    shots = [{"id": "S01", "segment": "G01", "offset": 0, "duration": 3, "action": "老板把擀面杖拍在案板上", "dialogue": "不拍！",
+              "speaker": "老张", "characters": ["老张"], "shot_size": "全景"},
+             {"id": "S02", "segment": "G01", "offset": 3, "duration": 3, "action": "儿子举着手机后退一步", "characters": ["小张"], "shot_size": "近景"}]
+    p = {"id": "p-test-1", "title": "测试面馆", "brief": "6 秒横屏 16:9：面馆老板固执拒绝拍短视频，结果儿子偷偷拍火了，父子冲突", "created_at": 1.0,
+         "updated_at": 2.0, "settings": {"pipeline": "native", "aspect": "16:9", "target_duration": 6},
+         "segments": [{"id": "G01", "scene": "面馆", "duration": 6, "shot_ids": ["S01", "S02"], "prompt": "第1个镜头[0-3秒] 全景：老板拍案板"}],
+         "shots": shots, "script": {"title": "测试面馆", "scenes": [{"id": "sc1"}]},
+         "output": {"video": "render/final.mp4", "duration": 6.0, "resolution": "320x180"},
+         "cost": {"spent_cny": 4.5, "runs": [{"started_at": 10.0, "ended_at": 70.0}]}, "llm_usage": {}}
+    (d / "project.json").write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
+    (d / "traces").mkdir()
+    (d / "traces" / "1_0001_segments.json").write_text(json.dumps({"stage": "segments", "ts": 11, "model": "qwen4-max", "validation": []}), encoding="utf-8")
+    (d / "traces" / "1_0002_video_call.json").write_text(json.dumps({"stage": "video_call", "ts": 12, "segment": "G01", "real": True,
+                                                                      "duration": 6, "refs": [], "has_audio": True, "prompt": "x"}), encoding="utf-8")
+    (d / "traces" / "1_0003_tool.json").write_text(json.dumps({"stage": "tool", "ts": 13, "name": "assemble_film", "arguments": {},
+                                                                "result": {"ok": True}, "elapsed": 2}), encoding="utf-8")
+    monkeypatch.setenv("LDPS_VA_PROJECTS_DIR", str(root))
+    return "p-test-1"
+
+
+def test_import_label_review_gate_version_and_harbor(va_project):
+    with session() as s:
+        r = L.import_project(s, va_project)
+        e = s.get(Execution, r["execution_id"])
+        assert e.media_mode == "real" and e.context == "v6" and L._v6(e)["label_status"] == "pending"
+        t = s.get(Task, e.task_id)
+        assert t.status == "published" and s.get(Requirement, t.requirement_id).source == "real"
+        assert L.gate(s, e)["ok"] is False                                      # not labelled yet
+        assert L.import_project(s, va_project)["existing"] is True               # never imported twice
+        exe_id = e.id
+    with session() as s:
+        e = s.get(Execution, exe_id)
+        out = L.label(s, e, "off")
+        a = out["annotation"]
+        d = L.execution_detail(s, exe_id)
+        l1 = {x["code"]: x for x in d["annotation"]["results"] if x["layer"] == 1}
+        assert l1["H-PLAY"]["verdict"] == "pass" and l1["H-AUDIO"]["verdict"] == "pass" and l1["H-ASPECT"]["verdict"] == "pass"
+        for x in d["annotation"]["results"]:                                     # four elements on every item
+            assert x["verdict"] in ("pass", "fail", "uncertain") and x["reason"] and 0 <= x["confidence"] <= 1
+            assert x["verdict"] == "pass" or x["failure_stage"] or x["verdict"] == "uncertain"
+        assert a["needs_review"] and out["review"]                                # offline film items are uncertain -> AI review
+        assert d["review"]["reviewer"].startswith("AI 复核") and d["review"]["reason"]
+        assert L._v6(e)["label_status"] == "reviewed" and L.gate(s, e)["ok"]
+    with session() as s:
+        L.create_demo_samples(s)
+    with session() as s:
+        b = L.build_version(s)
+        assert b["created"] and b["included"] == [exe_id]
+        assert all("演示数据" in x["reason"] for x in b["blocked"])              # demo samples never enter a formal version
+    with session() as s:
+        files, manifest = v6harbor.export(s)
+        rep = v6harbor.validate(files)
+        assert rep["ok"], rep["checks"]
+        assert any(c["check"] == "Mock 运行" and c.get("reward") == 1 for c in rep["checks"]) or manifest["hidden_excluded"] == 1
+        st = v6harbor.four_steps(s)
+        assert [x["data_kind"] for x in st["steps"]] == ["真实数据", "真实数据", "演示数据", "演示数据"]
+        assert L.attribution(s)["真实数据"] is not None
+
+
+def test_coverage_gaps_and_derived_drafts_are_not_duplicates():
+    with session() as s:
+        cov = L.coverage(s)
+        assert len(cov["rows"]) == 56 and cov["gaps"] and len(cov["dims"]) == 10           # tax-video-v1: 10 domains, 56 leaves
+        sid = cov["gaps"][0]["id"]
+        r = L.derive(s, sid, 3, "off")
+        assert len(r["drafts"]) == 3 and all(d["status"] == "draft" and d["main_sub"] == sid for d in r["drafts"])
+        texts = [d["prompt"] for d in r["drafts"]]
+        assert all(tx.jaccard(a, b) < tx.DUP_JACCARD for i, a in enumerate(texts) for b in texts[i + 1:])
+        ids = [d["id"] for d in r["drafts"]]
+        assert sorted(L.confirm_drafts(s, ids)["published"]) == sorted(ids)
+        assert s.get(Task, ids[0]).status == "published"
+
+
+def test_rubric_view_and_api_routes():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    c = TestClient(app)
+    with session() as s:
+        t = s.scalar(select(Task).where(Task.status == "published", Task.domain_id == "video_agent"))
+        tid = t.id
+    v = c.get(f"/api/line/b2/rubric/{tid}").json()
+    assert v["rubric"]["generator"] in ("rubric-cat-v6", "rubric-video-v1") and v["total"] == 100 and len(v["steps"]) == 4
+    v2 = c.post(f"/api/line/b2/rubric/{tid}/regenerate", json={}).json()
+    assert v2["rubric"]["version"] == v["rubric"]["version"] + 1                 # versions only ever added
+    assert v2["rubric"]["generator"] == "rubric-video-v1"                          # a new rubric always comes from the video taxonomy
+    assert c.get("/api/line/overview").status_code == 200
+    assert {x["name"] for x in c.get("/api/line/skills").json()["skills"]} == {"video_taxonomy", "taxonomy", "rubric", "annotation", "review_arbiter"}
+    assert c.get("/api/line/demo-evidence").status_code == 200
+    assert c.get("/api/line/b1/induce").json()["dimensions"]
+
+
+def test_an_excluded_film_stays_out_of_new_versions_and_offline_labels_are_not_model_labels(va_project):
+    """2026-12-12 (Leo): films with missing anchor pictures were rerun; the old ones leave the formal dataset."""
+    with session() as s:
+        e = s.get(Execution, L.import_project(s, va_project)["execution_id"])
+        L.label(s, e, "off")
+        assert L.gate(s, e)["ok"] and not L.model_labelled(s, e)
+        exe_id = e.id
+    with session() as s:
+        r = L.exclude_project(s, va_project, "主体设定图缺失，已重跑替换")
+        assert r["executions"] == [exe_id] and L.excluded_map()[va_project].startswith("主体")
+    with session() as s:
+        e = s.get(Execution, exe_id)
+        g = L.gate(s, e)
+        assert not g["ok"] and g["reason"].startswith("已排除")
+        assert next(x for x in L.executions(s) if x["id"] == exe_id)["excluded"]
+        b = L.build_version(s)
+        assert not b["created"] and any(x["execution_id"] == exe_id and "已排除" in x["reason"] for x in b["blocked"])
+
+
+# ---------------------------------------------------------------- V6.1 video taxonomy (3DCodeFactory structure)
+vt = skills.video_taxonomy
+
+
+def test_video_taxonomy_keeps_the_3dcodefactory_structure_and_names_everything_in_chinese():
+    d = vt.load()
+    assert len(d["domains"]) == 10 and len(d["leaves"]) == 56 and d["source"]["commit"].startswith("a4e50136")
+    per = {x["id"]: sum(1 for l in d["leaves"] if l["domain"] == x["id"]) for x in d["domains"]}
+    assert list(per.values()) == [8, 7, 5, 8, 9, 4, 5, 4, 3, 3]                    # Table S1 of the paper
+    assert all(l["id"].startswith(l["domain"] + "L") and len(l["seeds"]) >= 3 and l["cues"] for l in d["leaves"])
+    assert all(not any(c.isascii() and c.isalpha() for c in x["name"]) for x in d["domains"] + d["leaves"])
+    assert set(d["forms"]) == {"plot", "info", "promo", "mv", "doc"}
+
+
+def test_video_taxonomy_maps_a_brief_to_leaves_and_a_form():
+    k = vt.classify("一款便携保温咖啡杯，保温 12 小时、单手开盖，通勤族早高峰的种草短视频。")
+    assert vt.leaf_label(k["main_sub"]) == "日常物品·厨具" and k["form"] == "promo" and vt.legacy_dim(k) == "object"
+    k = vt.classify("50 秒竖屏：一只橘猫偷偷把主人的拖鞋一只只藏进纸箱，主人回家后的反应要有反转")
+    assert vt.leaf_label(k["main_sub"]) == "自然·动物" and k["form"] == "plot"
+    k = vt.classify("渡船船工摆渡了四十年的最后一天，渡船靠岸")
+    assert vt.sub(k["main_sub"])["dim"] == "D08" and vt.legacy_dim(k) is None          # no tax-v6 counterpart
+    assert vt.classify("删掉第3个镜头")["kind"] == "edit"
+    m = vt.from_model({"main_leaf": "D06L01", "leaves": ["D09L01", "X99", "D06L01"], "form": "info", "confidence": 0.9, "reason": "快讯"}, "x")
+    assert m["main_sub"] == "D06L01" and m["secondary"] == ["D09L01"] and m["source"] == "model"
+    assert vt.from_model({"main_leaf": "nope"}, "一只橘猫")["source"] == "rule"
+
+
+def test_rubric_video_v1_follows_form_and_domains_and_sums_to_100():
+    k = vt.classify("渡船船工摆渡了四十年的最后一天，结果在渡船上遇到了当年的恋人")
+    rows = skills.rubric.build_video("渡船船工摆渡了四十年的最后一天", k, vt)
+    codes = {r["code"] for r in rows}
+    assert round(sum(r["weight"] for r in rows), 1) == 100 and all(len(r["code"]) <= 8 for r in rows)
+    assert {"S-ARC", "S-TURN", "S-VEH"} <= codes and all(r["rationale"] and r["weight_source"] for r in rows)
+
+
+def _old_rubric(s, t, main_dim, main_sub):
+    from backend.models import Rubric, RubricCriterion
+    from backend.core.ids import new_id
+    rows = skills.rubric.build(t.prompt, main_dim, main_sub, [], skills.taxonomy.dim_name, skills.taxonomy.sub)
+    from sqlalchemy import func
+    v = (s.scalar(select(func.max(Rubric.version)).where(Rubric.task_id == t.id)) or 0) + 1
+    rb = Rubric(id=new_id("rub"), task_id=t.id, version=v, status="approved", generator="rubric-cat-v6", total_weight=100.0,
+                note=json.dumps({"main_dim": main_dim, "main_sub": main_sub}))
+    s.add(rb)
+    s.flush()
+    for r in rows:
+        s.add(RubricCriterion(id=new_id("crit"), rubric_id=rb.id, code=r["code"], dimension=r["dimension"], description=r["description"],
+                              expected=r["group"], verification=r["verification"], weight=r["weight"], type=r["type"],
+                              evaluation_scope=r["evaluation_scope"], rationale=r["rationale"], weight_source=r["weight_source"]))
+    s.flush()
+    return rb
+
+
+def test_reconcile_keeps_matching_rubrics_and_regenerates_conflicting_or_unmatched_ones(va_project):
+    with session() as s:
+        e = s.get(Execution, L.import_project(s, va_project)["execution_id"])      # 面馆父子冲突：剧情
+        t = s.get(Task, e.task_id)
+        L.set_task_category(t, vt.classify(t.prompt))
+        keep_rb = _old_rubric(s, t, "plot", "pl_conflict")
+        L._set_v6(e, rubric_id=keep_rb.id, label_status="reviewed")
+        boat = L._task(s, L._requirement(s, "渡船船工摆渡了四十年的最后一天", "expert", "expert"), "渡船船工摆渡了四十年的最后一天",
+                       status="published", method="expert", source="expert", cat=L._slim(vt.classify("渡船船工摆渡了四十年的最后一天")))
+        _old_rubric(s, boat, "character", "ch_lead")
+        r = L.reconcile(s)
+        kinds = {x["task_id"]: x["kind"] for x in r["rebuilt"]}
+        assert kinds.get(boat.id) == "无法对照" and t.id not in kinds
+        assert L.rubric_of(s, boat).generator == "rubric-video-v1" and L.rubric_of(s, t).generator == "rubric-cat-v6"
+        assert L._v6(e)["label_status"] == "reviewed"                                    # a matching rubric keeps its labels
+
+
+def test_a_conflicting_rubric_sends_its_film_back_to_labelling(va_project):
+    with session() as s:
+        e = s.get(Execution, L.import_project(s, va_project)["execution_id"])
+        t = s.get(Task, e.task_id)
+        L.set_task_category(t, vt.classify(t.prompt))
+        rb = _old_rubric(s, t, "object", "ob_product")                                  # a product rubric on a family drama
+        L._set_v6(e, rubric_id=rb.id, label_status="reviewed")
+        r = L.reconcile(s)
+        x = next(x for x in r["rebuilt"] if x["task_id"] == t.id)
+        assert x["kind"] == "冲突" and x["relabel"][0]["execution_id"] == e.id
+        assert L._v6(e)["label_status"] == "pending" and L._v6(e)["rubric_id"] == x["new_rubric"]
+        out = L.label(s, e, "off")
+        assert out["annotation"]["score"] is not None
+
+
+def test_retag_tree_and_titles(va_project):
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    with session() as s:
+        L.import_project(s, va_project)
+        r = L.retag_all(s, "off")
+        assert r["tasks"] > 0 and r["requests"] > 0
+    tree = TestClient(app).get("/api/line/taxonomy/tree").json()
+    assert tree["version"] == "tax-video-v1" and tree["totals"]["leaves"] == 56 and len(tree["domains"]) == 10
+    assert tree["source"]["name"] == "3DCodeFactory" and tree["tasks"]
+    assert all({"main", "tagged", "films", "samples"} <= set(x) for d in tree["domains"] for x in d["leaves"])
+    assert L.film_title({"title": "60 秒竖屏（9", "script": {"title": "三十层光"}}) == "三十层光"
+    assert L.film_title({"title": "第七晚"}) == "第七晚"
+    assert L.film_title({"title": "60 秒竖屏（9", "brief": "60 秒竖屏（9:16）产品种草短视频：一款折叠电动滑板车。核心卖点"}) == "一款折叠电动滑板车"
+    assert L.film_title({"title": "60 秒横屏短片《开湖的", "brief": "60 秒横屏短片《开湖的那一天》：牧人"}) == "开湖的那一天"
+
+
+def test_model_tag_answers_are_read_as_a_list_or_under_items():
+    assert L._tag_rows([{"i": 3, "main_leaf": "D06L01"}])[3]["main_leaf"] == "D06L01"           # the numbers the model gave win
+    assert L._tag_rows({"items": [{"i": 1, "main_leaf": "D06L01"}]})[1]["main_leaf"] == "D06L01"
+    assert L._tag_rows([{"main_leaf": "D06L01"}, {"main_leaf": "D03L01"}])[2]["main_leaf"] == "D03L01"
+    assert L._tag_rows("oops") == {}
+
+
+def test_a_video_rubric_made_from_an_older_category_is_made_again(va_project):
+    with session() as s:
+        e = s.get(Execution, L.import_project(s, va_project)["execution_id"])
+        t = s.get(Task, e.task_id)
+        L.set_task_category(t, vt.classify(t.prompt))
+        rb = L.build_rubric(s, t)
+        L._set_v6(e, rubric_id=rb.id, label_status="reviewed")
+        assert L.compare_rubric(s, t)["keep"]
+        L.set_task_category(t, {**vt.classify(t.prompt), "main_sub": "D08L03", "form": "doc"})   # the model tagged it differently
+        c = L.compare_rubric(s, t)
+        assert not c["keep"] and c["kind"] == "分类更新"
+        r = L.reconcile(s)
+        assert any(x["task_id"] == t.id for x in r["rebuilt"]) and L._v6(e)["label_status"] == "pending"
+        assert L.compare_rubric(s, t)["keep"]

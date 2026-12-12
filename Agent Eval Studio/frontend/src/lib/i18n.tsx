@@ -14,28 +14,26 @@ import { EN_PATTERNS, ZH, ZH_PATTERNS } from "./zh";
 export type Lang = "en" | "zh";
 
 // current language for plain helpers outside React (e.g. relative times in lib/api.ts)
-let CURRENT: Lang = "en";
+let CURRENT: Lang = "zh";      // 2026-12-12: the Studio UI is Chinese only
 export const currentLang = () => CURRENT;
 
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: "en", setLang: () => {} });
 
 export function LangProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("en");
+  const [lang, setLangState] = useState<Lang>("zh");
   useEffect(() => {
-    let l: Lang = "en";
-    try {
-      const saved = localStorage.getItem("ldps-lang");
-      l = saved === "zh" || saved === "en" ? saved : "zh";        // 2026-12-08: Chinese by default, English on request
-    } catch {}
+    // 2026-12-12: the UI is Chinese only and has no language switch. The legacy English copy is still reachable for the
+    // automated regression suite only (localStorage ldps-lang = "en", set by tests/e2e); nobody can switch to it from the UI.
+    let l: Lang = "zh";
+    try { if (localStorage.getItem("ldps-lang") === "en") l = "en"; } catch {}
     setLangState(l);
   }, []);
   CURRENT = lang;
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   }, [lang]);
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l);
-    try { localStorage.setItem("ldps-lang", l); } catch {}
+  const setLang = useCallback((_l: Lang) => {
+    setLangState("zh");
   }, []);
   return <Ctx.Provider value={{ lang, setLang }}>{children}</Ctx.Provider>;
 }

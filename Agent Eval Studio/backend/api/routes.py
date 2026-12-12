@@ -66,6 +66,8 @@ def domain_list():
     with session() as s:
         out = []
         for p in domains.all_packs():
+            if config.VISIBLE_DOMAINS and p.id not in config.VISIBLE_DOMAINS:
+                continue          # V6: the defense shows one scenario; LDPS_VISIBLE_DOMAINS=all brings the others back
             d = p.describe()
             d["tasks"] = s.scalar(select(func.count()).select_from(Task).where(Task.domain_id == p.id))
             d["datasets"] = s.scalar(select(func.count()).select_from(Dataset).where(Dataset.domain_id == p.id))

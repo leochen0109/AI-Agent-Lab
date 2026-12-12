@@ -8,6 +8,7 @@ _TMP = tempfile.mkdtemp(prefix="ldps_test_")
 os.environ["LDPS_DATA_DIR"] = _TMP
 os.environ["LDPS_FAST"] = "1"
 os.environ["LDPS_OFFLINE"] = "1"
+os.environ["LDPS_VISIBLE_DOMAINS"] = "all"     # the suites cover every Domain Pack; the V6 default shows video only
 os.environ.pop("DATABASE_URL", None)
 os.environ["VIDEO_AGENT_URL"] = "http://127.0.0.1:9"   # tests never reach a real agent, even if one is running
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

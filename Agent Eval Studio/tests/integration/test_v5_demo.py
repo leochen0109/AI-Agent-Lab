@@ -136,7 +136,7 @@ def test_human_review_refreshes_finished_benchmark_and_keeps_annotation(client):
 def test_platform_version_is_reported_and_rule_identifiers_are_unchanged(client):
     # v5.0 shipped 5.0.0; the exact current number is pinned by the current release's test (v5.1: test_v51_ui.py)
     m = client.get("/api/meta").json()
-    assert m["platform_version"] == PLATFORM_VERSION and PLATFORM_VERSION.startswith("5.")
+    assert m["platform_version"] == PLATFORM_VERSION and PLATFORM_VERSION.startswith(("5.", "6."))
     v = m["versions"]
     assert (v["WORKFLOW_RUBRIC"], v["WORKFLOW_SCORING"], v["SPLIT_POLICY"], v["REVIEW_POLICY"], v["STAGE_SCORING"],
             v["TAXONOMY_VERSION"], v["SCORING_VERSION"], v["SCHEMA_VERSION"]) == \

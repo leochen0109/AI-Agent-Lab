@@ -2,7 +2,7 @@
 them into the domain_packs table so records can reference them and the UI can list them."""
 from __future__ import annotations
 
-from .base import (COST_STATUSES, EVIDENCE_ROLES, EXECUTION_SOURCES, MEDIA_MODES, SCOPE_ADVISORY, SCOPE_WORKFLOW, SCOPES,
+from .base import (COST_STATUSES, EVIDENCE_ROLES, EXECUTION_SOURCES, MEDIA_MODES, SCOPE_ADVISORY, SCOPE_FILM, SCOPE_WORKFLOW, SCOPES,
                    TIERS, TOOL_VALIDATION, DomainPack, StageDefinition)
 
 DEFAULT_DOMAIN = "video_agent"
@@ -59,5 +59,5 @@ def provenance_badge(execution_source: str) -> str:
 
 
 __all__ = ["DEFAULT_DOMAIN", "DomainPack", "StageDefinition", "register", "get", "all_packs", "exists", "sync",
-           "provenance_badge", "SCOPE_WORKFLOW", "SCOPE_ADVISORY", "SCOPES", "EXECUTION_SOURCES", "MEDIA_MODES",
+           "provenance_badge", "SCOPE_WORKFLOW", "SCOPE_ADVISORY", "SCOPE_FILM", "SCOPES", "EXECUTION_SOURCES", "MEDIA_MODES",
            "COST_STATUSES", "TIERS", "EVIDENCE_ROLES", "TOOL_VALIDATION"]

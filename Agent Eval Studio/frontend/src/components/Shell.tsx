@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
-import { LangProvider, useLang, useT } from "@/lib/i18n";
+import { LangProvider, useT } from "@/lib/i18n";
 import { GuidedDemoButton, GuidedDemoProvider, useGuidedDemo } from "@/components/GuidedDemo";
 import { NAV } from "@/lib/nav";
 
@@ -16,7 +16,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function ShellInner({ children }: { children: React.ReactNode }) {
-  const { lang, setLang } = useLang();
   const tr = useT();
   const path = usePathname() || "/";
   const { activeNav } = useGuidedDemo();
@@ -67,7 +66,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
                     ...(activeNav === href ? { boxShadow: "0 0 0 2px var(--accent)" } : {}) }}>
                   <NavIcon d={d} />
                   <span className="flex-1">{tr(label)}</span>
-                  {label === "Data labeling" && pendingReviews > 0 && (
+                  {label === "数据标注" && pendingReviews > 0 && (
                     <span className="text-[11px] num px-1.5 rounded-full" data-testid="nav-review-count" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>{pendingReviews}</span>
                   )}
                 </Link>
@@ -93,9 +92,6 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between pt-1">
             <span className="faint mono text-[11px]">{m?.platform_version ? `v${m.platform_version}` : ""} · {m?.database ?? ""}</span>
             <span className="flex items-center gap-1">
-              <button className="btn btn-sm btn-ghost" onClick={() => setLang(lang === "zh" ? "en" : "zh")} title={tr("Language")} aria-label={tr("Language")}>
-                {lang === "zh" ? "EN" : "中文"}
-              </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title={tr("Toggle theme")} aria-label={tr("Toggle theme")}>
               {theme === "dark" ? "☀" : "☾"}
             </button>
