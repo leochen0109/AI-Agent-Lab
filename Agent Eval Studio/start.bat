@@ -31,6 +31,10 @@ if not exist "web\index.html" (
 )
 
 if not exist "data\ldps.db" (
+  rem V6.3: a fresh clone starts from the latest real-data snapshot; the demo seed is only the fallback
+  %VPY% scripts\restore_snapshot.py
+)
+if not exist "data\ldps.db" (
   echo [LDPS] seeding sample data and preset benchmarks ^(first run, about 3 minutes^) ...
   set LDPS_FAST=1
   %VPY% -m backend.seed || goto :fail

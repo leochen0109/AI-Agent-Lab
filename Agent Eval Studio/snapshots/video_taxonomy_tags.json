@@ -1,0 +1,918 @@
+{
+ "version": "tax-video-v1",
+ "items": {
+  "5095f3b18fbe972235999056776ba7dd4170e99c379f8a7f719b7f754a98197c": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L02",
+   "secondary": [
+    "D06L01",
+    "D03L02"
+   ],
+   "form": "plot",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「角色·机器人」，内容形式「剧情」：「园丁机器人第一次看见真正开花的种子」以机器人角色为主体，废弃城市为场景、开花种子为植物元素",
+   "source": "model"
+  },
+  "d10e769a1fc6b14e5a3a379d4e7b1a781d33bc96ebd43a5ba9dafdecd3be8b80": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L01",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "doc",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「室外场景·城市」，内容形式「纪实」：「城市马拉松赛事回顾…赛道亮点」以城市街道赛道为主场景，纪实回顾形式",
+   "source": "model"
+  },
+  "44fe588013830f88c3dc87d1f55533f64991b2c65960783066a61ffae9d16b11": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L01",
+   "secondary": [],
+   "form": "promo",
+   "confidence": 0.95,
+   "status": "auto",
+   "reason": "主叶子「设备器械·家用电器」，内容形式「商品推广」：「一台静音空气净化器，主打睡眠模式只有22分贝」明确推广家用电器产品",
+   "source": "model"
+  },
+  "93625e462ce68c6e21e1263a23cc1882d7027815575e4a7dec2b3303659fec6a": {
+   "kind": "create",
+   "main_dim": "D01",
+   "main_sub": "D01L07",
+   "secondary": [],
+   "form": "promo",
+   "confidence": 0.95,
+   "status": "auto",
+   "reason": "主叶子「日常物品·服装」，内容形式「商品推广」：「一双越野跑鞋，抓地力强…重量只有260克」推广鞋履属服装类",
+   "source": "model"
+  },
+  "bc0001c96c55db915bb15fc187d10630c26834f44be02d11d9be414c9454ab92": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [
+    "D02L07"
+   ],
+   "form": "promo",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「商品推广」：「一款指纹智能门锁，三秒开锁」为电子数码产品推广，门锁亦属建筑构件",
+   "source": "model"
+  },
+  "e82712aa988ac8374c644134d1a60c33e04da5de8b50e72a1175a9ff3e0bf206": {
+   "kind": "create",
+   "main_dim": "D10",
+   "main_sub": "D10L03",
+   "secondary": [
+    "D01L02"
+   ],
+   "form": "promo",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「食物·饮品」，内容形式「商品推广」：「一盒中秋茶礼，六款原产地茶叶」主体为茶叶饮品，「包装可做收纳盒」涉及家居用品",
+   "source": "model"
+  },
+  "e37ba7c9f079b84478e8b8bb70cb31bde1b256bcc9f5e1ce57e0f8191bcc44f6": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "promo",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「商品推广」：「一款AI口语陪练APP」属电子产品与App，虚拟外教对话涉及人类形象",
+   "source": "model"
+  },
+  "cce1875b513d70c1305309ccf2dd19f9a5dd71f9af4ef13469741efc4097ba2e": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [
+    "D03L02"
+   ],
+   "form": "promo",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「商品推广」：「拍照识别植物病害并给出养护方案的APP」主体为App，植物为识别对象",
+   "source": "model"
+  },
+  "197adca4000a35cffd34c493a6ac4b46f9801f34be678f665b9ed354d3a89701": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "promo",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「商品推广」：「全家共享日程的日历APP」为App推广，提及老人和孩子涉及人类",
+   "source": "model"
+  },
+  "a73db5ad0f4d98d0e95bc4026b88f4fa47f1f01c001e00f79598210915e53e44": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [],
+   "form": "promo",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「商品推广」：「帮你规划穷游路线、比价机票酒店的旅行APP」主体为旅行类App",
+   "source": "model"
+  },
+  "04dc5e13c6fde1259cf5fbe67e37cd608d30a3a13044b69dac022984df0a8601": {
+   "kind": "create",
+   "main_dim": "D08",
+   "main_sub": "D08L01",
+   "secondary": [
+    "D09L01",
+    "D06L01"
+   ],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「交通工具·道路交通」，内容形式「剧情」：「爷爷修了四十年的旧自行车，终于载着孙女去上了第一天学」自行车为叙事核心物件，人物与小区街道为辅",
+   "source": "model"
+  },
+  "f0b0f714b2e04b6953f706920f1ef2a24d1984704f980ab1221f8707036cff0c": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D05L05",
+    "D10L02"
+   ],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「夜班护士和每晚准点来送热汤的保安之间的小故事」人物关系为主体，诊所/医院为服务场所，热汤为菜品",
+   "source": "model"
+  },
+  "613f7ff296f7564237d8195da9588aa775be977caad9c47100a8c20b04981ef5": {
+   "kind": "create",
+   "main_dim": "D03",
+   "main_sub": "D03L01",
+   "secondary": [
+    "D09L01",
+    "D06L01"
+   ],
+   "form": "plot",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「自然·动物」，内容形式「剧情」：「小区里的流浪猫走丢了，整栋楼的邻居一起帮忙找」流浪猫为叙事核心动物，邻居与小区为辅",
+   "source": "model"
+  },
+  "9c822bcbea087a8bc114000136e6a921c046856ab2e6413a6d1acf848ebb3f96": {
+   "kind": "create",
+   "main_dim": "D01",
+   "main_sub": "D01L06",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "plot",
+   "confidence": 0.75,
+   "status": "auto",
+   "reason": "主叶子「日常物品·办公用品」，内容形式「剧情」：「母亲把女儿每年写给自己的生日信装订成了一本书」信件与书为办公/文具用品，母女情感为叙事线",
+   "source": "model"
+  },
+  "00ffcc4894f8e45660d4b266246cf2a247fc16bf421e6e1efcde3ac0b6c94637": {
+   "kind": "create",
+   "main_dim": "D07",
+   "main_sub": "D07L05",
+   "secondary": [
+    "D06L01"
+   ],
+   "form": "plot",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「娱乐·艺术品」，内容形式「剧情」：「一张折纸在风中展开，变成一座会呼吸的城市」折纸为手工艺品/艺术品，变形后的城市为视觉场景",
+   "source": "model"
+  },
+  "1b3276a1b7189bb9474e5b066a690e222f53d98c3d09d1a31a3a85110919f0d3": {
+   "kind": "create",
+   "main_dim": "D01",
+   "main_sub": "D01L02",
+   "secondary": [
+    "D06L03",
+    "D03L01"
+   ],
+   "form": "plot",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「日常物品·家居用品」，内容形式「剧情」：「停摆的钟表齿轮沉入海底，长成一片珊瑚」钟表为家居小物，海底为自然景观，珊瑚为动物",
+   "source": "model"
+  },
+  "04f89258e211768782dc1ab9b87116e9482a2114512611896dfc67762f034efd": {
+   "kind": "create",
+   "main_dim": "D03",
+   "main_sub": "D03L02",
+   "secondary": [
+    "D09L01",
+    "D06L02",
+    "D01L03"
+   ],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「自然·植物」，内容形式「剧情」：「农民在夜里收割发光的麦田，把光装进陶罐」发光麦田（作物）为核心意象，农民、乡村田野、陶罐为辅",
+   "source": "model"
+  },
+  "a1515c14e89c513d44e418f9dab1552f2bc1eba4cf1188b7b6355fdcbf80b337": {
+   "kind": "create",
+   "main_dim": "D02",
+   "main_sub": "D02L06",
+   "secondary": [
+    "D09L01",
+    "D08L03",
+    "D06L03",
+    "D02L07",
+    "D01L02"
+   ],
+   "form": "plot",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「建筑·基础设施」，内容形式「剧情」：片名《最后的灯》，核心主体是「海边悬崖上的老灯塔」（基础设施），渔船、螺旋楼梯、煤油灯与祖孙二人为同画面主体",
+   "source": "model"
+  },
+  "3035969f8ed08497b52c107c37cb381e618de4f3f7c097e798d3a0a04a21d0f9": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L03",
+   "secondary": [
+    "D09L01",
+    "D03L05"
+   ],
+   "form": "mv",
+   "confidence": 0.5,
+   "status": "auto",
+   "reason": "主叶子「室外场景·自然景观」，内容形式「音乐 MV」：「a person running on a beach at sunset」以海滩日落自然景观为主体，人物为陪衬，无叙事情节按氛围影像记 mv",
+   "source": "model"
+  },
+  "b59379fe6a39710830180e35a94f8478e230b1b42edb193cbabaafc7ae0be9b5": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「霸总误把女主当成小偷…失散多年的妹妹」是人物关系冲突，人物本身即主体，属剧情",
+   "source": "model"
+  },
+  "37e433e9880f25d548c687eced7e8ef3a551306d3472ea42b3fd3b0c461fed53": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L03",
+   "secondary": [
+    "D09L01",
+    "D01L08",
+    "D06L01"
+   ],
+   "form": "plot",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「角色·奇幻角色」，内容形式「剧情」：「雨夜狐仙借伞」以奇幻角色狐仙为主体，含借伞的人类、随身雨伞与雨夜街巷，属剧情",
+   "source": "model"
+  },
+  "1b11080993a6524cc474e110cef2f4ff2c7f376049c54a9f5ff28dddeeae9f9d": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [],
+   "form": "info",
+   "confidence": 0.75,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「讲解资讯」：「用45秒讲清楚什么是大模型Agent」讲解数码/AI 概念，电子产品叶子含 App 与软件，形式为讲解资讯",
+   "source": "model"
+  },
+  "5013f3225e70df5234a5655d029c7ca36ae87bbcb38d319c177e59a063069e6f": {
+   "kind": "create",
+   "main_dim": "D01",
+   "main_sub": "D01L03",
+   "secondary": [
+    "D10L03"
+   ],
+   "form": "promo",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「日常物品·厨具」，内容形式「商品推广」：「一款便携咖啡杯，主打保温12小时、单手开盖」杯具属厨具，卖点展示属商品推广，可带咖啡饮品画面",
+   "source": "model"
+  },
+  "b0d2ec0bc00ea54cad474a7e38f16dd7356e7829b18ae93228df24a3262ab5e7": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "promo",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「商品推广」：「一款帮你记账的AI助手APP」App 归电子产品叶子，产品功能推介属商品推广，可有使用者出镜",
+   "source": "model"
+  },
+  "73c29273adebc7cded2a69c1637e84af5b36ea7faca1bc9b31684416795e8289": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L01",
+   "secondary": [
+    "D09L01",
+    "D05L01"
+   ],
+   "form": "plot",
+   "confidence": 0.55,
+   "status": "auto",
+   "reason": "主叶子「设备器械·家用电器」，内容形式「剧情」：「外婆的旧收音机」以收音机家电为核心物件，围绕外婆与居家空间展开怀旧叙事，按剧情处理",
+   "source": "model"
+  },
+  "a4b0af12cc49569e9938b7b12f78bb31b4bce04a9dfe9912fdcd537f4d3dc99c": {
+   "kind": "create",
+   "main_dim": "D07",
+   "main_sub": "D07L05",
+   "secondary": [
+    "D06L03"
+   ],
+   "form": "mv",
+   "confidence": 0.5,
+   "status": "auto",
+   "reason": "主叶子「娱乐·艺术品」，内容形式「音乐 MV」：「一滴墨在水中化作山河」是水墨艺术意象创作，归艺术品，化出的山河景观为次要画面，无叙事按氛围影像记 mv",
+   "source": "model"
+  },
+  "eb7c85c9ad7f4064bf64fb559b3ab7d7860e181e2bcda24bfb6b0ee027cf8cbf": {
+   "kind": "create",
+   "main_dim": "D01",
+   "main_sub": "D01L05",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "promo",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「日常物品·个人护理」，内容形式「商品推广」：「一支口红的高级感广告」口红属个人护理化妆用品，明确为广告即商品推广，可有模特出镜",
+   "source": "model"
+  },
+  "27f53349d41b16f25b860df257e36020855becb49b4e934869612f2058910fb9": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L03",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "plot",
+   "confidence": 0.75,
+   "status": "auto",
+   "reason": "主叶子「室外场景·自然景观」，内容形式「剧情」：「夏日海边的青春回忆」以海边自然景观为主体空间，人物承载青春回忆叙事",
+   "source": "model"
+  },
+  "43d2001252462a88faadcf61dd114f89e4fc35917eace854dc06b0645145d5ad": {
+   "kind": "create",
+   "main_dim": "D03",
+   "main_sub": "D03L01",
+   "secondary": [
+    "D05L01",
+    "D03L05"
+   ],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「自然·动物」，内容形式「剧情」：「一只橘猫看着窗外彩虹」动物为画面主体，窗台属居家空间，彩虹为天象",
+   "source": "model"
+  },
+  "3466417e60779399ee0950387227f8c818814d2505d6114a09d224e6a43be76f": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [],
+   "form": "plot",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「外卖小哥送错订单撮合老夫妻」是人物关系剧情，人类作主叶子，未明确其他具体物件或空间",
+   "source": "model"
+  },
+  "2199c388196f19f239fb50da6f32d2de8f852c1c8196770425f34d66c0496ece": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D05L02"
+   ],
+   "form": "plot",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「面试官刁难求职者」以人物关系反转为核心，面试场景对应办公与会议空间",
+   "source": "model"
+  },
+  "dd91a47d1179b0eff150203689f5db3cb7bd02c33910bafe86611703d1e24e23": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D02L01"
+   ],
+   "form": "plot",
+   "confidence": 0.6,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「天台上的告白」以人物情感事件为主体，天台按住宅建筑外部局部归入住宅建筑",
+   "source": "model"
+  },
+  "f3caad920d5a6f771dba9c7c8110f8d4f6f23d4e5de5bbee7c61f19fce63236a": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D05L05"
+   ],
+   "form": "plot",
+   "confidence": 0.65,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「双胞胎互换身份去相亲」是人物关系剧情，相亲通常发生在餐厅等服务场所（弱推断）",
+   "source": "model"
+  },
+  "81e5aae0e1dbf52059b3eadc90215a7e4990946056e8661a51f43c409a014c9f": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D06L03",
+    "D04L02",
+    "D02L03"
+   ],
+   "form": "plot",
+   "confidence": 0.65,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「站长独自去寻找信号源」以人物行动为主线，沙漠属自然景观，无线电设备归电子产品，科考站为公共建筑",
+   "source": "model"
+  },
+  "ffee21a75bf696cc841fb510666d637d0485ab417c54a311a34b02de2d844cc5": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D08L02"
+   ],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「老人和逃课少年聊终点站」人物对话为主体，「末班地铁」对应轨道交通",
+   "source": "model"
+  },
+  "389808ee423d00a96e0a5028b391b2458a0cb6f5730d4298df0a73a1e96f9095": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D05L05",
+    "D06L03",
+    "D01L06"
+   ],
+   "form": "plot",
+   "confidence": 0.65,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「掌柜发现客人带同一张旧地图」悬疑围绕人物展开，客栈为服务场所，大雪封山属自然景观，旧地图归纸质办公小物",
+   "source": "model"
+  },
+  "d79dcca8a4c1123c36525f90d5d946c2c45514b7aefeebaad4f3ab55b86570f8": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L01",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "info",
+   "confidence": 0.55,
+   "status": "auto",
+   "reason": "主叶子「室外场景·城市」，内容形式「讲解资讯」：「碳排放交易市场是怎么运作的」为讲解资讯，无具体实物主体，以城市经济活动空间作最近映射",
+   "source": "model"
+  },
+  "0b098c5c080da81294ee95e524686844bf974db4e25e05d859481e93aec88093": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L03",
+   "secondary": [
+    "D06L01",
+    "D08L01"
+   ],
+   "form": "info",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「室外场景·自然景观」，内容形式「讲解资讯」：「台风橙色预警…路径、影响范围与出行建议」涉及自然景观灾害及城市出行",
+   "source": "model"
+  },
+  "5a6fed820dc3643e4e1b5052928711b02fa20d1fb2f3256d7a701578abff003b": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "info",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「讲解资讯」：「芯片出口管制新规对普通消费者的影响」核心主体为芯片/电子产品",
+   "source": "model"
+  },
+  "00310c94bc68c0fe9b8cd8267a862c6c2f76475e33d28b748bcf5c2cff6fd215": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L03",
+   "secondary": [
+    "D06L01",
+    "D01L02"
+   ],
+   "form": "plot",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「角色·奇幻角色」，内容形式「剧情」：「影子挣脱主人…独舞」影子拟人化为奇幻角色，场景为空无一人的广场",
+   "source": "model"
+  },
+  "aa0480feda99a4b8cd0f455c9a7f7e10d3a8a04914df26219890386db14b6419": {
+   "kind": "create",
+   "main_dim": "D01",
+   "main_sub": "D01L08",
+   "secondary": [],
+   "form": "promo",
+   "confidence": 0.95,
+   "status": "auto",
+   "reason": "主叶子「日常物品·配饰」，内容形式「商品推广」：「机械腕表的高级感展示，强调陀飞轮与蓝钢指针」腕表属随身配饰，商品推广",
+   "source": "model"
+  },
+  "f62e7dde22840f68a927c22f628f8fd7eb536982e02fd6da565dc89c335e3471": {
+   "kind": "create",
+   "main_dim": "D01",
+   "main_sub": "D01L05",
+   "secondary": [
+    "D03L02"
+   ],
+   "form": "promo",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「日常物品·个人护理」，内容形式「商品推广」：「雨后青草香调香水的意境广告」香水属个人护理用品，画面含雨后青草意象",
+   "source": "model"
+  },
+  "0badadf7cedd2b50c3e93ca83e32c206775af4a02b7e0bdccbbb8cdaab9f83da": {
+   "kind": "create",
+   "main_dim": "D07",
+   "main_sub": "D07L05",
+   "secondary": [
+    "D05L06",
+    "D09L01"
+   ],
+   "form": "promo",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「娱乐·艺术品」，内容形式「商品推广」：「手工青瓷花瓶的质感展示，从拉坯到开窑」青瓷花瓶为手工艺品，制作场景在工坊内",
+   "source": "model"
+  },
+  "186519963b9068c090b01cb7bb34c190328de9251c79762c2cd403e3fe012e8e": {
+   "kind": "create",
+   "main_dim": "D08",
+   "main_sub": "D08L01",
+   "secondary": [
+    "D01L01"
+   ],
+   "form": "promo",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「交通工具·道路交通」，内容形式「商品推广」：「电动车座舱的科技感展示，环抱座椅与全景天幕」主体为电动车（道路交通），座椅为家具元素",
+   "source": "model"
+  },
+  "7a678d1da793dc160f96bbac40b888677176a2fdcdb29aa3b2e149156e5f26bc": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L01",
+   "secondary": [
+    "D08L01",
+    "D09L01"
+   ],
+   "form": "mv",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「室外场景·城市」，内容形式「音乐 MV」：「城市霓虹下骑行穿梭的夜晚…电子乐MV」主场景为城市夜景，含自行车骑行",
+   "source": "model"
+  },
+  "d16ae22928cf6906beca394102e25aeb64e0a1d3d44bee6708eca6cadba90037": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L03",
+   "secondary": [
+    "D09L01",
+    "D07L01"
+   ],
+   "form": "mv",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「室外场景·自然景观」，内容形式「音乐 MV」：「草原上奔跑的少年与风筝，民谣风MV」主场景为草原自然景观，风筝属玩具",
+   "source": "model"
+  },
+  "a284d228aacc2a659f50e1d5a104eaaafc76e8efd4ed96edfa2b07be775aca93": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D05L01",
+    "D07L03"
+   ],
+   "form": "mv",
+   "confidence": 0.82,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「音乐 MV」：「雨天窗边写信的女孩」以人物为画面主体，居家空间与钢琴抒情配乐为辅助元素",
+   "source": "model"
+  },
+  "87d118539bdf83906db64a6b66405289d8b8115d0c3462af731cd7f80b3f3f70": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L01",
+   "secondary": [
+    "D09L01",
+    "D02L01"
+   ],
+   "form": "mv",
+   "confidence": 0.72,
+   "status": "auto",
+   "reason": "主叶子「室外场景·城市」，内容形式「音乐 MV」：「宿舍楼下的告别」核心场景是校园室外空间，宿舍楼外观与毕业人群共同构成青春MV画面",
+   "source": "model"
+  },
+  "a7856978199c46fa577569527d4e3e84a2b78089fdcfc49de2a943c8426f5199": {
+   "kind": "create",
+   "main_dim": "D07",
+   "main_sub": "D07L05",
+   "secondary": [
+    "D06L01"
+   ],
+   "form": "promo",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「娱乐·艺术品」，内容形式「商品推广」：「品牌开屏动画」属商品推广；纸鹤为手工艺品（艺术品），晨光城市背景为辅助场景",
+   "source": "model"
+  },
+  "a559dec3b04f7045bd9e28628498159f1842c629500cd8ca1eef97676f3e0f5a": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L01",
+   "secondary": [
+    "D02L01",
+    "D02L02"
+   ],
+   "form": "doc",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「室外场景·城市」，内容形式「纪实」：「城市纪录短片」「老城从清晨到深夜」明确以城市户外空间为主体，纪实形式",
+   "source": "model"
+  },
+  "f9f41ece779d53dd671acd42a1dc1897fe4724f30525fd8a628fcd2151641012": {
+   "kind": "create",
+   "main_dim": "D04",
+   "main_sub": "D04L02",
+   "secondary": [],
+   "form": "promo",
+   "confidence": 0.88,
+   "status": "auto",
+   "reason": "主叶子「设备器械·电子产品」，内容形式「商品推广」：「介绍一款蓝牙耳机」主体为电子产品，竖屏/横屏为画幅编辑指令不影响分类",
+   "source": "model"
+  },
+  "0600d033eeca0a64453aa06164df9cfca9e5d2b40c9601ccf98b403c8bfe9bd2": {
+   "kind": "create",
+   "main_dim": "D05",
+   "main_sub": "D05L05",
+   "secondary": [
+    "D10L02",
+    "D09L01"
+   ],
+   "form": "promo",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「室内场景·服务场所」，内容形式「商品推广」：「promo for a neighbourhood bakery」面包店属服务场所，烘焙成品与店员为辅助画面元素",
+   "source": "model"
+  },
+  "3294dae6032935d24835e3b1792ba5083fc287069957faa452c06b9e44d0be79": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D04L08",
+    "D05L03"
+   ],
+   "form": "info",
+   "confidence": 0.72,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「讲解资讯」：「第一人称讲述」「新闻故事」以人物叙述为核心，地震演练涉及防护装备与教学空间，讲解资讯形式",
+   "source": "model"
+  },
+  "d822b0abc4118ac04a7f1e43f63d3de91bfc64b3f4c5b3c0ce53eeba893ed8f3": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D06L01",
+    "D01L06"
+   ],
+   "form": "plot",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「剧情」：「半仙在街头摆摊算命」「年轻公子前来问姻缘」，人物关系与身份反转是核心，场景为街头（城市），命盘推演图为文具纸品。",
+   "source": "model"
+  },
+  "5ca087b39c2dbafd87cfc5c4079f20bff8ee46fafa1dea699bcd01b8ca011bd4": {
+   "kind": "create",
+   "main_dim": "D05",
+   "main_sub": "D05L05",
+   "secondary": [
+    "D09L01",
+    "D10L02",
+    "D04L02"
+   ],
+   "form": "plot",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「室内场景·服务场所」，内容形式「剧情」：「传统手工面馆」内父子两代经营冲突，服务场所为主场景，面条菜品、AI工具/短视频设备为画面元素。",
+   "source": "model"
+  },
+  "9d47ad1c3f6739fad2abe5996d1d787289b444c0b76bd83084e85389d9f3e51b": {
+   "kind": "create",
+   "main_dim": "D05",
+   "main_sub": "D05L04",
+   "secondary": [
+    "D09L01",
+    "D03L01",
+    "D10L03",
+    "D06L01"
+   ],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「室内场景·零售店铺」，内容形式「剧情」：「便利店夜班店员发现每晚十一点都有一位老人来买同一盒牛奶」，故事发生在便利店内的对白剧情",
+   "source": "model"
+  },
+  "693788e47ea5facfceb73247407ba3c4f8e8373ac92769532140106a3cf89453": {
+   "kind": "create",
+   "main_dim": "D05",
+   "main_sub": "D05L05",
+   "secondary": [
+    "D09L01",
+    "D04L02"
+   ],
+   "form": "plot",
+   "confidence": 0.8,
+   "status": "auto",
+   "reason": "主叶子「室内场景·服务场所」，内容形式「剧情」：「民国上海的老照相馆里」学徒打碎底片后重拍全家福，照相馆属服务场所，相机/玻璃底片为电子产品类道具。",
+   "source": "model"
+  },
+  "fa286974e379deb2de74948ed964a3401b53d67c601250775fa37252f63148b8": {
+   "kind": "create",
+   "main_dim": "D03",
+   "main_sub": "D03L01",
+   "secondary": [
+    "D09L01",
+    "D01L07",
+    "D05L01"
+   ],
+   "form": "plot",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「自然·动物」，内容形式「剧情」：「一只橘猫偷偷把主人的拖鞋一只只藏进纸箱」，猫是绝对主体，拖鞋属服装鞋履，主人回家后反应发生在居家空间。",
+   "source": "model"
+  },
+  "54a99808ed999795e07bb538fc84acda994c7cd6572b9621baefc7901408580b": {
+   "kind": "create",
+   "main_dim": "D08",
+   "main_sub": "D08L01",
+   "secondary": [
+    "D09L01",
+    "D06L01"
+   ],
+   "form": "promo",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「交通工具·道路交通」，内容形式「商品推广」：「一款折叠电动滑板车，主打 12 公斤可单手拎、续航 30 公里…旁白讲卖点」，电动车为推广主体",
+   "source": "model"
+  },
+  "3a4fb7d2818fa451e62c464f1fb6a279c8eea7e338592ff0890fc4d459ab49f3": {
+   "kind": "create",
+   "main_dim": "D07",
+   "main_sub": "D07L05",
+   "secondary": [
+    "D05L06"
+   ],
+   "form": "doc",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「娱乐·艺术品」，内容形式「纪实」：「一只手工大漆茶盘从刷第一层底漆到第三十层推光的过程」，手工艺品制作纪实，工坊内部为制作场景。",
+   "source": "model"
+  },
+  "5797835b9f2873f340d76b6784a01587f8e4d490d8bc2f8b9babddf92276c01c": {
+   "kind": "create",
+   "main_dim": "D03",
+   "main_sub": "D03L02",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "info",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「自然·植物」，内容形式「讲解资讯」：「用一盆不断分盆的绿萝讲清楚什么是复利」，绿萝（植物）是核心视觉教具，主播出镜讲解三个要点。",
+   "source": "model"
+  },
+  "318aaf02604b54efe3515d5e0f4687928031cac1a468cb1d9366c6313c899914": {
+   "kind": "create",
+   "main_dim": "D05",
+   "main_sub": "D05L09",
+   "secondary": [
+    "D09L01",
+    "D07L02"
+   ],
+   "form": "plot",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「室内场景·休闲场所」，内容形式「剧情」：「棋社里两个八十岁的老人为一步悔棋争了三十年」，棋社属休闲场所，棋局为游戏棋牌，人物情感反转为叙事核心。",
+   "source": "model"
+  },
+  "4cc84d3562a5bff204ac34268347fb2d08d9ae162ccb8e3465e1c18a7385b794": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L02",
+   "secondary": [
+    "D09L01",
+    "D02L03"
+   ],
+   "form": "plot",
+   "confidence": 0.6,
+   "status": "auto",
+   "reason": "主叶子「室外场景·乡村」，内容形式「剧情」：「山村钟楼每天多敲一下，小学老师调查后发现，敲钟的是失明的老守钟人」，山村空间中的悬念剧情",
+   "source": "model"
+  },
+  "e6044d64af12a46cce2fe1dcd1ee637f21ec662c582e500b95e7594857b52f55": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L01",
+   "secondary": [
+    "D09L01"
+   ],
+   "form": "plot",
+   "confidence": 0.85,
+   "status": "auto",
+   "reason": "主叶子「室外场景·城市」，内容形式「剧情」：「整条街的店主自发把沙袋搬到一位独居老人的门口」，主体是暴雨夜的街道空间与群像剧情",
+   "source": "model"
+  },
+  "aad96307e7222360c01f0f2d517c47c91b2f0e8568937ac008bc40c5833956c1": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L01",
+   "secondary": [
+    "D09L01",
+    "D10L01"
+   ],
+   "form": "doc",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「室外场景·城市」，内容形式「纪实」：「清晨六点的菜市场从卷帘门拉开到人声鼎沸，只用环境声和轻音乐」，纪实记录市场空间与生鲜摊位",
+   "source": "model"
+  },
+  "c9de73177da94f7ee372ccb76d9ed7d43cec11f90b52c226a0322bf80562407e": {
+   "kind": "create",
+   "main_dim": "D06",
+   "main_sub": "D06L03",
+   "secondary": [
+    "D03L01",
+    "D09L01"
+   ],
+   "form": "doc",
+   "confidence": 0.75,
+   "status": "auto",
+   "reason": "主叶子「室外场景·自然景观」，内容形式「纪实」：「高原湖面从结冰到开裂的那个清晨，一位牧民赶着羊群绕过湖岸」，主体是自然景观，配第一人称旁白纪实",
+   "source": "model"
+  },
+  "bd30bfc61c5e1ecba737068f47f4d13333f47fa343fe72452e3e9de8b348b92d": {
+   "kind": "create",
+   "main_dim": "D07",
+   "main_sub": "D07L03",
+   "secondary": [
+    "D09L01",
+    "D06L01"
+   ],
+   "form": "mv",
+   "confidence": 0.9,
+   "status": "auto",
+   "reason": "主叶子「娱乐·乐器」，内容形式「音乐 MV」：「夏夜屋顶乐队排练，鼓点和城市灯光同步明灭，摇滚风格，有一段主唱的歌声」，乐器演奏为核心的 MV",
+   "source": "model"
+  },
+  "9a8aaef2016f38bdf13a22b28201e656395b33f7e6e877812401b331129106b2": {
+   "kind": "create",
+   "main_dim": "D09",
+   "main_sub": "D09L01",
+   "secondary": [
+    "D06L01"
+   ],
+   "form": "info",
+   "confidence": 0.7,
+   "status": "auto",
+   "reason": "主叶子「角色·人类」，内容形式「讲解资讯」：「主播在演播室出镜播报降温幅度、影响区域和出行提醒」，人物出镜播报的资讯快讯",
+   "source": "model"
+  }
+ }
+}

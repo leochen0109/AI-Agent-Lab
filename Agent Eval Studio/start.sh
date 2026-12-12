@@ -11,8 +11,11 @@ if [ ! -f web/index.html ]; then
   else echo "[LDPS] web/ missing and npm not installed: API only (/docs)"; fi
 fi
 if [ ! -f data/ldps.db ] && [ -z "${DATABASE_URL:-}" ]; then
-  echo "[LDPS] seeding sample data and preset benchmarks (first run, ~3 min)"
-  LDPS_FAST=1 .venv/bin/python -m backend.seed
+  # V6.3: a fresh clone starts from the latest real-data snapshot; the demo seed is only the fallback
+  if ! .venv/bin/python scripts/restore_snapshot.py; then
+    echo "[LDPS] seeding sample data and preset benchmarks (first run, ~3 min)"
+    LDPS_FAST=1 .venv/bin/python -m backend.seed
+  fi
 fi
 echo "[LDPS] http://127.0.0.1:${PORT}"
 exec .venv/bin/python -m uvicorn backend.main:app --host "${LDPS_HOST:-127.0.0.1}" --port "$PORT"

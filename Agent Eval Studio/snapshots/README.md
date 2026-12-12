@@ -2,6 +2,13 @@
 
 This folder stores clean, sanitized, gzip-compressed SQLite snapshots (`0` API keys / secrets verified) so you can sync verified benchmark runs across machines without re-running paid LLM evaluations or committing live WAL files under `data/`.
 
+## Update 2026-12-13 (V6.3, formal dataset v5) · restored automatically on first start
+
+- `ldps_v63_realdata.db.gz` (about 0.69 MB): the live database after V6.3, integrity check ok, 0 keys by the `sk-` / `Bearer` / `AKIA` / `ghp_` scan, local user folders replaced by `<HOME>` (19 cells; paths under the repo made relative). It holds the formal version v5 (15 real samples relabelled with `rubric-video-v2`), 72 published tasks with their `tax-video-v1` categories, 19 real film runs including the derived ramen task, the annotations, AI reviews and the first human category label.
+- `v6_excluded.json` and `video_taxonomy_tags.json`: side files the data line reads (films kept out of new versions, cached qwen4-max tags). They are copied into `data/` when missing.
+- **A fresh clone needs no manual step**: `start.bat` / `start.sh` run `scripts/restore_snapshot.py` when `data/ldps.db` does not exist, which restores the newest `ldps_v*_realdata.db.gz`. The offline demo seed is only used when no snapshot is present. To replace an existing local database with the snapshot: stop Studio, then `python scripts/restore_snapshot.py --force` (the old file is kept as `data/ldps.db.before-restore`).
+- Films are not in git. Records, rubrics, labels and datasets show without them; playing a film needs it in `Video agent/data/projects/<id>/render/`.
+
 ## Update 2026-12-12 (V6.2, formal dataset v4)
 
 - `ldps_v62_realdata.db.gz` (about 0.55 MB): the live database after V6.1 and V6.2, integrity check ok, 0 keys by the `sk-` scan. Local absolute paths were made relative to the repo root (13 cells; the user folder reads `<HOME>`). It holds the formal version v4 `dv_26121239845a7a` (15 real samples: dev 10, val 4, hidden 1; 9 pass, 6 fail), the 71-task taxonomy tags, the 18 real film runs and the reviews. Hidden samples stay masked in the UI as before.
