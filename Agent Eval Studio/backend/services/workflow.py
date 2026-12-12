@@ -454,7 +454,7 @@ def stage_metrics(s: Session, execution_ids: list[str]) -> dict:
 
     def human_stages(eid: str) -> dict:
         hr = s.scalar(select(HumanReview).where(HumanReview.execution_id == eid).order_by(HumanReview.created_at.desc()).limit(1))
-        return {o["stage"]: o.get("to") == 1.0 for o in (hr.overrides if hr else []) or [] if o.get("stage")}
+        return {o["stage"]: o.get("to") == 1.0 for o in (hr.changes if hr else []) or [] if o.get("stage")}
     stages: dict[str, list] = {}
     first: dict[str, int] = {}
     first_ids: dict[str, int] = {}

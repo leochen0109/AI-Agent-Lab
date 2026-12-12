@@ -25,6 +25,26 @@ def server(tmp_path_factory):
         port = so.getsockname()[1]
     data = tmp_path_factory.mktemp("v6ui")
     env = {**os.environ, "LDPS_DATA_DIR": str(data), "LDPS_OFFLINE": "1", "LDPS_FAST": "1"}
+    env["LDPS_VA_PROJECTS_DIR"] = str(data / "projects")
+    subprocess.run([sys.executable, "-c", """
+import json, os
+from pathlib import Path
+from backend.core.db import session,init_db
+from backend.services import v6line as l
+from backend.core import media
+init_db()
+for pid in ("seed-film","new-film"):
+    d = Path(os.environ["LDPS_VA_PROJECTS_DIR"])/pid
+    d.mkdir(parents=True)
+    media.run(["-f","lavfi","-i","testsrc=size=160x90:duration=2","-pix_fmt","yuv420p",d/"film.mp4"])
+    (d/"project.json").write_text(json.dumps(dict(id=pid,brief="竖屏美食广告"+pid,media_mode="real",
+        settings={}, output=dict(video="film.mp4",duration=2))),encoding="utf8")
+with session() as s:
+    item=l.import_project(s,"seed-film")
+    l.label(s,s.get(l.Execution,item["execution_id"]),"off")
+    for _ in range(4):
+        l.build_version(s)
+"""], check=True, env=env, cwd=ROOT)
     p = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.main:app", "--port", str(port)], cwd=ROOT, env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
@@ -43,7 +63,7 @@ def server(tmp_path_factory):
 def page(server):
     with pw.sync_playwright() as p:
         try:
-            b = p.chromium.launch()
+            b = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL") or None)
         except Exception as e:  # browser not installed
             pytest.skip(f"no chromium: {e}")
         pg = b.new_page(viewport={"width": 1440, "height": 900})
@@ -194,3 +214,33 @@ def test_taxonomy_pick_shows_its_tasks_and_opens_the_drawer(server, page):
     page.get_by_test_id("task-drawer-close").click()
     page.wait_for_selector('[data-testid="video-taxonomy"]')
     assert page.errors == []
+
+
+def test_v63_manual_tabs_and_create(server,page):
+    page.goto(server+"/labeling/?tab=manual",wait_until="networkidle")
+    queue = page.get_by_test_id("label-queue")
+    queue.wait_for()
+    assert page.get_by_test_id("labeling-tabs").count()==0
+    assert len(queue.locator("option").all_text_contents())>=2
+    queue.select_option(index=1)
+    page.wait_for_url("**/*queue=*")
+    page.goto(server+"/labeling/?tab=manual",wait_until="networkidle")
+    page.get_by_test_id("label-new-queue").click()
+    page.wait_for_function("""() => document.querySelector('[data-testid="label-new-queue-source"]')?.selectedOptions[0]?.text.includes('v4')""")
+    with page.expect_response(lambda r:r.url.endswith("/labeling/queues") and r.request.method=="POST") as resp:
+        page.get_by_test_id("label-new-queue-create").click()
+    assert resp.value.ok
+    page.goto(server+"/labeling/?tab=xxx")
+    page.get_by_test_id("label-panel").wait_for()
+
+
+def test_v63_candidate_import_and_all(server,page):
+    page.goto(server+"/labeling/",wait_until="networkidle")
+    page.get_by_test_id("label-all").click()
+    page.get_by_text("没有待标注样本；有 1 条新成片尚未导入").wait_for()
+    page.get_by_role("button",name="导入",exact=True).click()
+    page.get_by_text("已导入 1 条，待标注").wait_for()
+    page.get_by_test_id("label-all").click()
+    page.get_by_text("已标注 1 条").wait_for()
+    page.get_by_test_id("label-all").click()
+    page.get_by_text("没有待标注样本",exact=True).wait_for()

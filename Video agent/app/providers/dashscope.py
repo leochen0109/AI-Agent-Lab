@@ -271,7 +271,10 @@ class DashScope:
     def _create(self, endpoint: str, payload: dict, extra_headers: dict | None = None) -> str:
         model = str(payload.get("model") or "")
         try:
+            from . import limiter
+            limiter.acquire(model, self.s)
             r = requests.post(f"{self.base}{endpoint}", headers=self._headers(True, extra_headers), json=payload, timeout=120)
+            limiter.feedback(model, r)
         except requests.RequestException as e:
             raise DashScopeError(f"{model} 请求异常: {e}", category=classify_error(exc=e), model=model) from e
         if r.status_code != 200:
@@ -408,8 +411,11 @@ class DashScope:
                 params["seed"] = int(seed)
             payload = {"model": model, "input": {"messages": [{"role": "user", "content": content}]}, "parameters": params}
             try:
+                from . import limiter
+                limiter.acquire(model, self.s)
                 r = requests.post(f"{self.base}/api/v1/services/aigc/multimodal-generation/generation",
                                   headers=self._headers(False), json=payload, timeout=300)
+                limiter.feedback(model, r)
             except requests.RequestException as e:
                 raise DashScopeError(f"{model} 请求异常: {e}", category=classify_error(exc=e), model=model) from e
             try:

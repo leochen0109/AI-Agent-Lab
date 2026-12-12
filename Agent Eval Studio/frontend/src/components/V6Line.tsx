@@ -4,6 +4,7 @@
 import Link from "next/link";
 import React, { useState } from "react";
 import { Card, Empty, ErrorBox, Kpi, Loading, PageHead } from "@/components/ui";
+import { LocalCreationCard } from "@/components/LocalCreation";
 import { API, api, secs, setQuery, useApi, useQuery, when } from "@/lib/api";
 
 // ------------------------------------------------------------------ small parts
@@ -93,7 +94,7 @@ export function OverviewV6() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" data-demo-target="v6-kpis">
         <Kpi label="正式任务" value={d.tasks.published} sub={`草稿 ${d.tasks.draft} · ${d.tasks.subclasses} 个叶子中 ${d.tasks.gaps} 个有缺口`} href="/tasks/" />
         <Kpi label="真实成片" value={d.runs.real_films} sub={`真实执行 ${d.runs.real} 次 · 花费 ¥${d.runs.spent_cny} · 演示样本 ${d.runs.demo}`} href="/executions/" />
-        <Kpi label="已完成标注与复核" value={d.labels.reviewed} sub={`待标注 ${d.labels.pending} · 复核中 ${d.labels.needs_review}`} href="/labeling/" />
+        <Kpi label="已完成标注与复核" value={d.labels.reviewed} sub={`待标注 ${d.labels.pending} · 待导入 ${d.labels.candidates} · 复核中 ${d.labels.needs_review}`} href="/labeling/" />
         <Kpi label="最新正式数据集" value={d.dataset ? `v${d.dataset.version}` : "—"} sub={d.dataset ? `${d.dataset.samples.length} 条样本 · ${d.harbor ? (d.harbor.ok ? "Harbor 校验通过" : "Harbor 校验未通过") : "尚未导出"}` : "完成标注与复核后建版"} href="/datasets/" />
       </div>
       <Card title="闭环五步" sub="从上到下就是演示顺序" attrs={{ "data-demo-target": "v6-flow" }}>
@@ -284,10 +285,12 @@ function B1Derive() {
     setBusy(true); setErr(undefined);
     try { setRes(await api("/line/b1/derive", { body: { sub: pick, n } })); dr.reload(); c.reload(); } catch (e) { setErr(e); } finally { setBusy(false); }
   };
-  const confirm = async (ids: string[]) => { await api("/line/b1/confirm", { body: { ids } }); dr.reload(); c.reload(); };
+  const [published,setPublished] = useState<string[]>([]);
+  const confirm = async (ids: string[]) => { await api("/line/b1/confirm", { body: { ids } }); setPublished(ids); dr.reload(); c.reload(); };
   return (
     <div className="grid lg:grid-cols-2 gap-3">
       <Card title="针对缺口派生" sub="按视频 Taxonomy Skill 第 3 节：落在缺口叶子、写明主叶子和其他叶子、与已有任务不雷同、在时长/画幅/声音上错开">
+        {published.map(id => <a className="btn btn-sm" key={id} href={"/executions/?tab=start&task="+id}>去跑成片 · {id}</a>)}
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <select className="select" style={{ width: 260 }} value={pick} onChange={(e) => setSub(e.target.value)} data-testid="derive-sub">
             {gaps.map((g: any) => <option key={g.id} value={g.id}>{g.dim_zh} · {g.name}（{g.published}/{c.data.target_per_sub}）</option>)}
@@ -383,9 +386,13 @@ function RubricCard({ v, compact }: { v: any; compact?: boolean }) {
 
 // ================================================================== B3 任务执行
 export function RunStart() {
-  const ex = useApi<any>("/line/b2/examples");
+  const ex = useApi<any>("/line/tasks/runnable");
+  const films = useApi<any>("/line/runs/candidates");
+  const requested = useQuery().get("task");
+  const [search,setSearch] = useState("");
+  const options = (ex.data?.tasks || []).filter((t:any) => [t.id,t.prompt,t.source,t.main_dim_zh].join(" ").includes(search.trim()));
   const [tid, setTid] = useState("");
-  const pick = tid || ex.data?.tasks?.[0]?.id || "";
+  const pick = options.find((t:any) => t.id === (tid || requested))?.id || options[0]?.id || "";
   const est = useApi<any>(pick ? `/line/estimate/${pick}` : null);
   const [res, setRes] = useState<any>();
   const [err, setErr] = useState<any>();
@@ -395,23 +402,28 @@ export function RunStart() {
     setErr(undefined);
     try { setRes(await api("/line/runs/real", { body: { task_id: pick, confirm_cost: confirm } })); } catch (e) { setErr(e); }
   };
-  const imp = async () => { setErr(undefined); try { setRes({ imported: await api("/line/runs/import", { body: { project_id: pid.trim() } }) }); } catch (e) { setErr(e); } };
+  const imp = async () => { setErr(undefined); try { setRes({ imported: await api("/line/runs/import", { body: { project_id: pid.trim() } }) }); films.reload(); } catch (e) { setErr(e); } };
   return (
     <div className="grid lg:grid-cols-2 gap-3">
       <Card title="发起真实成片运行" sub="明确开启的真实模式：先估算费用，单条超过上限需要确认；默认离线测试仍用模拟媒体">
+        <input className="input w-full mb-2" placeholder="搜索任务、来源或主叶子" value={search} onChange={e=>setSearch(e.target.value)} />
         <select className="input h-8 w-full mb-2" value={pick} onChange={(e) => setTid(e.target.value)} data-testid="run-task">
-          {(ex.data?.tasks || []).map((t: any) => <option key={t.id} value={t.id}>[{t.main_dim_zh}] {t.prompt}</option>)}
+          {options.map((t: any) => <option key={t.id} value={t.id}>[{t.source} · {t.main_dim_zh} · {t.has_real?"已执行":"未执行"}] {t.prompt}</option>)}
         </select>
         {est.data && <div className="text-[13px] mb-3" data-testid="run-estimate">预计 <b>¥{est.data.total_cny}</b>（视频 ¥{est.data.video_cny}，{est.data.resolution} ¥{est.data.rate_cny_per_s}/秒 × 约 {est.data.target_s} 秒；图像 ¥{est.data.image_cny}；文本 ¥{est.data.llm_cny}）· 单条上限 ¥{est.data.cap_cny}</div>}
-        <button className="btn btn-primary btn-sm" onClick={() => start(false)} data-testid="run-start">开始真实运行</button>
+        <button className="btn btn-primary btn-sm" disabled={!pick} onClick={() => start(false)} data-testid="run-start">开始真实运行</button>
         <ErrorBox error={err} />
         {res?.needs_confirm && <div className="mt-2 text-[13px]" style={{ color: "var(--warn)" }}>{res.reason} <button className="btn btn-sm" onClick={() => start(true)}>确认并开始</button></div>}
         {res && res.started === false && !res.needs_confirm && <div className="mt-2 text-[13px]" style={{ color: "var(--bad)" }}>{res.reason}</div>}
+        {ex.data?.recent?.filter((x:any)=>["running","interrupted"].includes(x.status) && x.id!==res?.run_id).map((x:any)=><p key={x.id}>{x.task_id} · {x.status} {x.error}</p>)}
         {st.data && <div className="mt-2 text-[13px]">运行状态：{st.data.status}{st.data.execution_id ? ` · 已导入执行 ${st.data.execution_id}` : ""}{st.data.error ? ` · ${st.data.error}` : ""}</div>}
       </Card>
       <Card title="导入已完成的成片" sub="把视频 Agent 里已经跑完的项目作为正式任务的真实执行导入（不走「本地创建」同步，那类记录不进数据集）">
+        <select className="input w-full mb-2" value={pid} onChange={e=>setPid(e.target.value)}><option value="">选择待导入成片，或手填 ID</option>
+          {films.data?.candidates.map((x:any)=><option key={x.id} value={x.id}>{x.title} · {x.duration_s} 秒 · {x.id}</option>)}</select>
         <div className="flex gap-2"><input className="input h-8 flex-1" placeholder="视频 Agent 项目 id，如 20261212-011926-aaf3" value={pid} onChange={(e) => setPid(e.target.value)} data-testid="import-pid" />
           <button className="btn btn-sm" onClick={imp} disabled={!pid.trim()}>导入</button></div>
+        <details className="my-3"><summary>本地创建 · 仅手动同步观测，不进入数据集。入库请导入 V6</summary><LocalCreationCard /></details>
         {res?.imported && <div className="text-[13px] mt-2">{res.imported.existing ? "已经导入过：" : "已导入："}执行 {res.imported.execution_id}，状态待标注</div>}
       </Card>
     </div>
@@ -455,7 +467,12 @@ export function RunDetail({ id, focus }: { id: string; focus?: "label" }) {
   if (r.error) return <ErrorBox error={r.error} />;
   if (!r.data) return <Loading label="加载中" />;
   const d = r.data;
-  const relabel = async (mode: string) => { setBusy(true); try { await api(`/line/runs/${id}/label`, { body: { mode } }); r.reload(); } finally { setBusy(false); } };
+  const relabel = async (mode: string) => {
+    if (d.online && !d.demo) {
+      const slices = Math.max(1, Math.ceil((d.duration_s || 0)/18));
+      if (!window.confirm("成片约 "+slices+" 片，含文本与复核预计 ¥"+(.18 + .02*slices).toFixed(2)+"，按实际用量计费。继续？")) return;
+    }
+    setBusy(true); try { await api(`/line/runs/${id}/label`, { body: { mode } }); r.reload(); } finally { setBusy(false); } };
   return (
     <div className={focus === "label" ? "grid gap-3" : "grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3"} data-testid="run-detail" data-demo-target="run-detail">
       <Card title={d.title} sub={`${d.main_dim_zh} · ${d.main_sub_zh} · 执行 ${d.id}`}
@@ -503,7 +520,9 @@ function AnnotationView({ d }: { d: any }) {
         {a.board && <div className="text-[12px] muted mt-1">分镜字段：{a.board.ok === true ? "每镜一个事件、起止状态齐全" : a.board.reason}</div>}
       </div>
       <div data-demo-target="funnel-l2">
-        <div className="font-semibold mb-1">第二层 · 按任务评分标准分模态标注</div>
+        <div className="font-semibold mb-1">第二层 · 按任务评分标准分模态标注 · 本条 {l2.filter((x:any)=>x.source==="offline").length} 项未使用模型</div>
+        {(a.calls || []).filter((c:any)=>c.error).map((c:any,i:number)=><p key={i}>{c.model} {c.slice} · {c.error}</p>)}
+        {!a.models && <p>离线模式或演示数据</p>}
         <div className="text-[12px] faint mb-1">文本与轨迹 → qwen4-max；真实成片（画面 + 原生声音）→ qwen3.8-omni-flash，1-2 分钟整片按 15-20 秒切片送检后汇总</div>
         <Items rows={l2} />
       </div>
@@ -512,7 +531,7 @@ function AnnotationView({ d }: { d: any }) {
         {a.review_reasons?.length ? <div className="text-[12px] muted mb-1">进入复核：{a.review_reasons.join("；")}</div> : <div className="text-[12px] muted mb-1">置信度、规则一致性和分数都没有触发复核</div>}
         {d.review && (
           <div className="rounded-lg p-2.5" style={{ background: "var(--panel-2)" }} data-testid="ai-review" data-demo-target="ai-review">
-            <div className="flex items-center gap-2"><Chip tone="accent">AI 复核</Chip><span className="text-[12px] faint">{d.review.reviewer}</span>
+            <div className="flex items-center gap-2"><Chip tone="accent">AI 复核</Chip><span className="text-[12px] faint">{d.review.reviewer} · {d.review.source || "历史记录"} {d.review.fallback_reason}</span>
               <span>{d.review.decision === "confirm" ? "维持" : "改判"} → <V v={d.review.final_success ? "pass" : "fail"} /> <span className="num">{d.review.final_score}</span></span></div>
             <div className="mt-1">{d.review.reason}</div>
             {(d.review.changes || []).map((c: any, i: number) => <div key={i} className="text-[12px] muted">· {c.code}：{c.from} → {c.to}，{c.why}</div>)}
@@ -544,14 +563,42 @@ export function LabelPanel() {
   const [sel, setSel] = useState("");
   React.useEffect(() => { if (q.get("id")) setSel(q.get("id") || ""); }, [q.get("id")]);
   const [busy, setBusy] = useState(false);
-  const all = async () => { setBusy(true); try { await api("/line/label/all", { body: {} }); r.reload(); } finally { setBusy(false); } };
+  const films = useApi<any>("/line/runs/candidates", 30000);
+  const candidates = films.data?.candidates || [];
+  const [msg,setMsg] = useState("");
+  const run = async (items?:any[]) => {
+    const pending = (r.data?.runs || []).filter((x:any)=>!x.demo && (!x.label_status || x.label_status==="pending"));
+    if (!items && r.data?.online && pending.length) {
+      const slices = pending.reduce((n:number,x:any)=>n + Math.max(1,Math.ceil((x.duration_s||0)/18)),0);
+      const estimate = pending.length*.18 + slices*.02;
+      if (!window.confirm("将标注 "+pending.length+" 条，约 "+slices+" 片，预计 ¥"+estimate.toFixed(2)+"，按实际用量计费。继续？")) return;
+    }
+    setBusy(true); setMsg("");
+    try {
+      if (items) {
+        for (const item of items) await api("/line/runs/import",{body:{project_id:item.id}});
+        setMsg("已导入 " + items.length + " 条，待标注");
+      } else {
+        const out = await api("/line/label/all",{body:{}});
+        setMsg(out.skipped_reason || "已标注 " + out.labelled.length + " 条");
+      }
+    } catch(e:any) { setMsg(e.message); }
+    finally { r.reload(); films.reload(); setBusy(false); }
+  };
   if (!r.data) return <Loading label="加载中" />;
   const rows = r.data.runs;
   const pick = sel || rows[0]?.id || "";
   return (
     <div data-testid="label-panel">
+      <ErrorBox error={films.error} />
+      {!!candidates.length && <Card title={"视频 Agent 有 "+candidates.length+" 条新成片尚未导入"} sub="导入 V6 后待标注。在线打标和标注会产生模型费用。">
+        <button className="btn btn-sm" disabled={busy} onClick={()=>run(candidates)}>全部导入</button>
+        <div className="max-h-48 overflow-auto">{candidates.map((x:any)=><div key={x.id} className="flex items-center gap-3 py-1">
+          <button className="btn btn-sm" disabled={busy} onClick={()=>run([x])}>导入</button>{x.title} · {x.duration_s} 秒 · ¥{x.cost_cny ?? "—"} · {when(x.finished_at)}
+        </div>)}</div></Card>}
+      {msg && <p role="status" className="my-2">{msg}</p>}
       <div className="flex items-center gap-2 mb-3"><SkillTag name="annotation" /><SkillTag name="review_arbiter" />
-        <button className="btn btn-sm btn-primary ml-auto" onClick={all} disabled={busy} data-testid="label-all">{busy ? "标注中…" : "标注全部待标注样本"}</button></div>
+        <button className="btn btn-sm btn-primary ml-auto" onClick={()=>run()} disabled={busy} data-testid="label-all">{busy ? "标注中…" : "标注全部待标注样本"}</button></div>
       <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] gap-3">
         <Card title="样本" pad={false}>
           {rows.map((x: any) => (
@@ -619,7 +666,7 @@ export function DatasetPanel() {
           <div key={v.id} className="py-2 border-b hair last:border-0">
             <div className="flex items-center gap-2"><b>v{v.version}</b><Chip tone="good">{v.status}</Chip><span className="faint text-[12px]">{when(v.created_at)} · {v.rubric_version}</span></div>
             <div className="text-[12.5px] muted">{v.changelog}</div>
-            {v.samples.map((s: any) => <div key={s.id} className="text-[12px] faint">· [{s.split === "hidden" ? "隐藏测试" : s.split}] {s.task} · {s.labels?.verdict} {s.labels?.score} · {s.labels?.review}</div>)}
+            {v.samples.map((s: any) => s.split==="hidden" ? <div key={s.id}>隐藏测试 · 1 条 · {s.id}</div> : <div key={s.id} className="text-[12px] faint">· [{s.split === "hidden" ? "隐藏测试" : s.split}] {s.task} · {s.labels?.verdict} {s.labels?.score} · {s.labels?.review}</div>)}
           </div>))}
       </Card>
     </div>

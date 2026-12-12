@@ -809,3 +809,34 @@ def check_prompts(shots: list[dict], anchors: list[dict], states: bool = True) -
         if states and s.get("state_change") and not (s.get("end_image_prompt") or "").strip():
             out.append(issue("prompt_end_missing", sid, "本镜头有状态变化，缺少 end_image_prompt"))
     return out
+
+
+def requirements(brief):
+    text = brief or ""
+    claims = re.findall(r"\d+(?:\.\d+)?\s*(?:小时|分贝|克|公里|公斤|款|天)", text)
+    for group in re.findall(r"(?:必须出现|必须包含|必须展示|务必出现)[：:\s]*([^，。；！？\n]+)", text):
+        claims.extend(x.strip("「」《》 ") for x in re.split("[、和]", group))
+    return list(dict.fromkeys(c for c in claims if c))
+
+
+def requirement_issues(brief, lines):
+    brief = brief or ""
+    text = "。".join(str(x.get("text") or "") for x in lines)
+    kinds = {x.get("type") for x in lines if x.get("text")}
+    missing = [c for c in requirements(brief) if not contains_claim(text, c)]
+    if "旁白" in brief and "对白" in brief and re.search(r"旁白[或/]对白|对白[或/]旁白", brief):
+        if not kinds.intersection({"dialogue", "narration"}):
+            missing.append("旁白或对白")
+        brief = re.sub(r"旁白[或/]对白|对白[或/]旁白","",brief)
+    for name, kind in (("旁白", "narration"), ("对白", "dialogue")):
+        forbidden = any(k in brief for k in ("不要"+name, "无"+name, "没有"+name, "只用音乐", "不要台词"))
+        if forbidden and kind in kinds:
+            missing.append("不要"+name)
+        elif not forbidden and name in brief and kind not in kinds:
+            missing.append(name)
+    return [issue("requirement_missing", "需求约束", "请落实：" + c) for c in missing]
+
+
+def contains_claim(text, c):
+    compact = re.sub(r"\s+", "", c)
+    return bool(re.search((r"(?<![\d.])" if compact[0].isdigit() else "") + re.escape(compact), re.sub(r"\s+", "", text)))

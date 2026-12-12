@@ -331,6 +331,8 @@ def judge(snap: dict, skill: str = "") -> dict:
         for _attempt in range(2):
             try:
                 cand = llm.chat_json(PROMPT, payload, model=model())
+                if isinstance(cand,list):
+                    cand = {"shots":cand}
                 got = [j for j in (cand.get("shots") or []) if isinstance(j, dict)]
                 reply = cand
                 last_err = None

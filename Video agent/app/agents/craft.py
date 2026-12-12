@@ -45,8 +45,10 @@ G. 片段转场优先用动作匹配、图形匹配、声音桥、遮挡转场�
 PROMPT_RULES_VERSION = "happywan-pe-guide-2026-12-12"
 
 # filler the HappyWan guide tells us never to write: these say nothing the model can draw
-SLOP_WORDS = ("氛围感", "电影感", "有张力", "张力十足", "唯美", "震撼", "高级感", "情绪饱满", "史诗感", "质感拉满",
-              "充满故事感", "意境深远", "美轮美奂", "大片感")
+import json as _json
+from pathlib import Path as _Path
+_vocab = _Path(__file__).resolve().parents[3] / "Shared/slop.json"
+SLOP_WORDS = tuple(_json.loads(_vocab.read_text("utf8"))) if _vocab.exists() else ('氛围感', '电影感', '有张力', '张力十足', '唯美', '震撼', '高级感', '情绪饱满', '史诗感', '质感拉满', '充满故事感', '意境深远', '美轮美奂', '大片感')
 
 _SLOP_RE = re.compile("|".join(map(re.escape, SLOP_WORDS)))
 

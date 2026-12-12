@@ -1617,3 +1617,21 @@ Object.assign(ZH, {
   "The AI pre-label for the sample, with its basis.": "该样本的 AI 预标及其判定依据。",
   "Sub-class tags, difficulty, keep and ambiguity in one card; save once (not in the demo).": "子类标签、难度、是否保留、是否有歧义在同一张卡里，一次保存（演示中不保存）。",
 });
+
+// V6.3: manual labeling uses tax-video-v1
+Object.assign(ZH, {
+  "Main leaf": "主分类",
+  "Content form": "内容形态",
+  "Other leaves": "其他分类",
+  "Add another leaf": "添加其他分类",
+  "At most {n} other leaves": "最多 {n} 个其他分类",
+  "Not enough information": "信息不足",
+  "Person": "人工",
+  "Rules": "规则",
+  "{s} · confidence {c}": "{s} · 置信度 {c}",
+  "Category (tax-video-v1)": "分类（tax-video-v1）",
+  "Labeled by": "标注人",
+  "Category agreement {p} · {n} labeled": "分类人机一致率 {p} · 已标 {n} 条",
+  "Share of human-labeled tasks whose main leaf matches the model (tax-video-v1)": "人工标过的任务里，主分类和模型一致的比例（tax-video-v1）",
+  "Show only tasks whose category the model gave with low confidence": "只看模型分类置信度低的任务",
+});

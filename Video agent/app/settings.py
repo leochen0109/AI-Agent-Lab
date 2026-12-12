@@ -67,6 +67,9 @@ DEFAULTS: dict = {
     "lipsync_model": "videoretalk",
     "chain_last_frame": False,   # V3 (§3.3): optional last-frame continuity reference across same-scene shots
     "keyframe_review": True,     # QA agent checks keyframes against anchors with a VL model
+    "film_cap_cny": 100.0,
+    "segment_review": True,
+    "model_rpm": {"qwen-image-3.0-pro": 12, "happywan-prime": 10},
     "video_review": False,       # optional model review of generated videos; workflow checks always run (V4 W8)
     "video_max_attempts": 1,     # video generations per shot in a run (image retries use max_retries)
     # V5.3 (VA53-2): False = only the models the user picked are called; a failure is reported, never
@@ -91,7 +94,7 @@ DEFAULTS: dict = {
     "kf2v_policy": "always",          # V5.4: always (today) | smart | off (when a planned end frame is used)
     "video_qa_mode": "off",           # V5.4: off (video_review / video_max_attempts decide) | spot | full
     "prop_constraints": True,         # V5.4: put a prop's "never drawn as" rules into its anchor and keyframe prompts
-    "studio_report": True,            # tell Agent Eval Studio when a film is made / QA blocks / a run fails (silent if Studio is off)
+    "studio_report": False,            # deprecated, Studio sync is manual only
     "studio_url": "http://127.0.0.1:8790",
     "allow_silent_assemble": False,   # True: let a film go out with dialogue shots that have no voice (default: block)
     "render_height": 1080,       # final film short side: 720 or 1080
@@ -115,9 +118,10 @@ SECRET_KEYS = ("dashscope_api_key", "llm_api_key")
 KNOWN_UNAVAILABLE = {"qwen-vl-max", "qwen3-vl-max", "qwen-vl-max-latest", "fun-music-v1", "fun-music-preview",
                      "qwen3-tts-instruct-flash"}   # 404 on 2026-12-07
 # V6 (方案 S1): the four core models. vl_model follows llm_model (qwen4-max thinks and looks).
-MODEL_KEYS = ("llm_model", "vl_model", "image_model", "video_model", "omni_model")
+MODEL_KEYS = ("llm_model", "image_model", "video_model", "omni_model")
 # classic V5 slots: never shown, never called by the native pipeline, kept only so old code paths read a value
-CLASSIC_MODEL_KEYS = ("video_fallback_model", "r2v_model", "tts_model", "lipsync_model", "asr_model", "music_model")
+# Deprecated settings for classic project compatibility only.
+CLASSIC_MODEL_KEYS = ("state_confirm_models", "video_fallback_model", "r2v_model", "tts_model", "lipsync_model", "asr_model", "music_model")
 CAPABILITIES_FILE = DATA_DIR / "model_capabilities.json"
 DEMO = False   # set by `python run.py --demo`
 _lock = threading.Lock()
@@ -156,6 +160,10 @@ def save(patch: dict) -> dict:
             # The UI sends masked secrets back unchanged; ignore those.
             if k in SECRET_KEYS and isinstance(v, str) and v.startswith("****"):
                 continue
+            if k in ("film_cap_cny","budget_limit_cny","run_cap_cny"):
+                import math
+                if not isinstance(v,(int,float)) or not math.isfinite(v) or v <= 0:
+                    raise ValueError("预算上限必须是正数")
             current[k] = v
         if "llm_model" in patch and "vl_model" not in patch:
             current["vl_model"] = patch["llm_model"]   # one thinking-and-seeing model
@@ -165,7 +173,7 @@ def save(patch: dict) -> dict:
 
 def public_view() -> dict:
     s = load()
-    out = dict(s)
+    out = {k:v for k,v in s.items() if k not in CLASSIC_MODEL_KEYS}
     for k in SECRET_KEYS:
         v = s.get(k) or ""
         out[k] = ("****" + v[-4:]) if v else ""
@@ -245,7 +253,7 @@ def model_warnings(s: dict | None = None) -> list[str]:
     s = s or load()
     bad = KNOWN_UNAVAILABLE | probed_unavailable()
     out = []
-    for k in MODEL_KEYS:
+    for k in (*MODEL_KEYS, "vl_model"):  # also diagnose legacy overrides
         if s.get(k) in bad:
             out.append(f"{k} = {s[k]} 在当前 Key 上不可用")
     for k in ("llm_fallback_models", "vl_fallback_models", "omni_fallback_models", "state_confirm_models"):

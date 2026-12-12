@@ -90,7 +90,12 @@ def run_one(b: dict, offline: bool) -> dict:
     hard = [i for i in issues if not str(i.get("code", "")).startswith("review_")]
     a2 = [s for s in shots if s.get("start_state") and s.get("end_state") and int(s.get("action_count") or 0) == 1]
     board_text = " ".join(str(s.get(k) or "") for s in shots for k in ("action", "intent", "start_state", "end_state"))
-    prompts = [g.get("prompt") or "" for g in p.get("segments") or []]
+    # This evaluation stops before image generation. Validate planned anchor bindings with all images available.
+    prompts, prompt_issues = [], []
+    for seg in p.get("segments") or []:
+        prompt, sent = native.compose_prompt(p, seg)
+        prompts.append(prompt)
+        prompt_issues.extend(native.check_prompt(p, seg, prompt, sent))
     structure = all(pr.split("\n")[0].count("片段") and "第1个镜头[" in pr and pr.rstrip().endswith("。")
                     and "不要：无字幕" in pr for pr in prompts)
     lo, _t, hi = native.seg_limits(p)
@@ -102,7 +107,7 @@ def run_one(b: dict, offline: bool) -> dict:
         film_seconds=sum(int(g.get("duration") or 0) for g in p.get("segments") or []),
         hard_issues=[f"{i['code']}@{i['where']}" for i in hard],
         review_issues=sorted({i["code"] for i in issues if str(i.get("code", "")).startswith("review_")}),
-        prompt_issues=[f"{i['code']}@{i['where']}" for i in (p.get("checks") or {}).get("prompts") or []],
+        prompt_issues=[f"{i['code']}@{i['where']}" for i in prompt_issues],
         a2_complete=round(len(a2) / max(1, len(shots)), 3),
         slop_in_board=craft.slop_hits(board_text),
         slop_in_prompts=craft.slop_hits(" ".join(prompts)),

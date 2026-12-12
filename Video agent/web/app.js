@@ -861,6 +861,12 @@ function filmHTML() {
   const real = p.shots.filter(s => s.video_real).length;
   return `<div class="film">
     ${o.video && o.stale ? `<div class="warnbox">分镜或素材有更新，当前成片不是最新版本，建议重新合成。</div>` : ''}
+    ${Object.entries(o.segment_qc || {}).map(([gid, attempts]) => {
+      const last = attempts.at(-1);
+      if (!last) return "";
+      const reason = [...last.issues, last.warning, last.retry_error].filter(Boolean).join(" · ");
+      return '<div class="stat">' + esc(gid + ' · 质检 ' + attempts.length + ' 次 · ' + (reason || '通过')) + '</div>';
+    }).join("")}
     ${o.bgm_note ? `<div class="warnbox">${esc(o.bgm_note)}</div>` : ''}
     ${o.video ? `<video src="${F(o.video)}" controls ${o.cover ? `poster="${F(o.cover)}"` : ''}></video>
       <div class="info"><span class="stat">时长 ${o.duration}s${o.source_resolution ? ` · 生成 ${o.source_resolution} → 成片 ${o.resolution}${o.upscaled ? '（放大）' : ''}` : (o.resolution ? ' · 成片 ' + o.resolution : '')}${o.size_mb ? ' · ' + o.size_mb + ' MB' : ''}${o.bgm ? ' · 配乐：' + ({ uploaded: '已上传', ai: 'AI 生成' }[o.bgm] || '程序合成') : ''}${o.loudness && o.loudness.lufs != null ? ` · 响度 ${o.loudness.lufs} LUFS` : ''}</span><span class="stat">${o.shots} 个镜头 · ${o.real_shots} 个为 AI 生成视频${o.real_shots < o.shots ? '，其余为动态分镜' : ''}</span>
@@ -1116,7 +1122,7 @@ async function renderSettings() {
     <div class="notice">只调用你选的模型，失败时直接报错，不会悄悄换模型。</div></div>`;
   $('#main').innerHTML = `<div class="page"><h2>设置</h2><div class="desc">所有配置保存在本地 data/settings.json。Key 只保存在你的电脑上。</div>${sotaBox}<div class="form">
     <h3>阿里云百炼 · DashScope</h3>
-    ${row('dashscope_api_key', 'DashScope API Key', '在 百炼控制台 → API-KEY 获取。填写后图片/视频/配音使用真实模型；不填则为免费的模拟模式。', 'password')}
+    ${row('dashscope_api_key', 'DashScope API Key', '在 百炼控制台 → API-KEY 获取。填写后图片、视频和质检使用真实模型；不填则为免费的模拟模式。', 'password')}
     ${row('dashscope_region', '地域', '', 'text', [['cn', '中国内地（北京）dashscope.aliyuncs.com'], ['intl', '国际（新加坡）dashscope-intl.aliyuncs.com']])}
     ${row('dashscope_base_url', '自定义 Base URL', '可选，留空按地域自动选择')}
     <h3>四个核心模型</h3>
@@ -1130,6 +1136,9 @@ async function renderSettings() {
     ${row('segment_seconds', '每段一次生成（秒）', '一次 HappyWan 调用的片段长度，5-45 秒（默认 10），约每 3 秒一个镜头；越长同一次生成里的镜头越连贯，重做一个片段的成本也越高', 'number')}
     ${row('video_resolution', '视频分辨率', 'HappyWan 按秒计费：约 ¥0.36/s（480P）、¥0.72/s（720P）、¥1.44/s（1080P）', 'text', [['1080P', '1080P'], ['720P', '720P'], ['480P', '480P']])}
     <h3>行为</h3>
+    ${row('segment_review', '片段模型质检', '每段使用 omni 对照主体参考图，失败最多重做一次，费用计入预算', 'checkbox')}
+    ${row('film_cap_cny', '单条成片累计硬上限（元）', '默认 100。确认超预算时可改为 150、200 等，保存后继续', 'number')}
+    ${row('budget_limit_cny', '项目预算（元）', '与成片上限同时生效，取较小值', 'number')}
     ${row('media_mode', '生成模式', '', 'text', [['auto', '自动（有 Key 用真实模型）'], ['real', '真实模型'], ['mock', '模拟（不花钱，用于调试流程）']])}
     ${row('burn_subtitles', '烧录字幕', '', 'checkbox')}
     ${row('run_cap_cny', '单次运行上限（元）', '每次质检或修复运行最多花费', 'number')}

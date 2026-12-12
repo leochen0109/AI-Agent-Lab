@@ -141,6 +141,7 @@ def plan_segments(p: dict, instruction: str = "") -> dict:
     target = crew._target(p, instruction)
     parts = [
         f"剧本：{crew._compact(p.get('script'))}",
+        f"原始需求：{p.get('brief','')}。数字、指定主体和声音形式都要落实到镜头。",
         f"锚点：{crew._compact(crew.anchor_briefs(p))}",
         f"叙事方式：{crew.NARRATIVE.get(st.get('narrative_mode', 'dialogue'))}；目标总时长约 {st.get('target_duration', 60)} 秒；"
         f"画幅 {st.get('aspect')}",
@@ -157,8 +158,12 @@ def plan_segments(p: dict, instruction: str = "") -> dict:
     def check(d):
         segs = normalize(d)
         d["_fitted"] = fit(segs, anchors)
+        d["_fitted"] += fit_duration(segs, target, seg_limits(p), p.get("brief"))
         d["segments"] = segs
-        return check_board(segs, anchors, p.get("script"), target, coverage, seg_limits(p))
+        issues = check_board(segs, anchors, p.get("script"), target, coverage, seg_limits(p))
+        lines = [{"type": key, "text": sh.get(key)} for g in segs for sh in g["shots"]
+                 for key in ("dialogue","narration","action","subtitle","start_state","end_state")]
+        return issues + validate.requirement_issues(p.get("brief"), lines)
 
     system, user = director_system(p), "\n\n".join(x for x in parts if x)
     data, issues = crew._ask("segments", p, system, user, 0.6, check, attempt=1)
@@ -268,7 +273,12 @@ def prop_core(name: str) -> str:
 
 
 def _shot_text(s: dict) -> str:
-    return "".join(str(s.get(k) or "") for k in ("action", "dialogue", "narration"))
+    return "".join(str(s.get(k) or "") for k in ("action", "dialogue", "narration", "start_state", "end_state", "prop_states", "subtitle"))
+
+
+def mentions(shot, anchors, kind):
+    text = _shot_text(shot)
+    return [a["name"] for a in anchors if a.get("type") == kind and a.get("name") and a["name"] in text]
 
 
 def mentioned_props(s: dict, anchors: list[dict]) -> list[str]:
@@ -370,8 +380,71 @@ def fit(segs: list[dict], anchors: list[dict]) -> list[str]:
                 g["scene"] = sc
         if (g.get("transition") or "切") not in validate.TRANSITIONS:
             g["transition"] = "切"
+    for g in segs:
+        for sh in g["shots"]:
+            for key, extra in (("characters", mentions(sh, anchors, "character")), ("props", mentioned_props(sh, anchors))):
+                for name in extra:
+                    if name not in sh[key]:
+                        sh[key].append(name)
+                        notes.append(f"补全 {key}：{name}")
+            scenes = mentions(sh, anchors, "scene")
+            if len(scenes) == 1 and not sh.get("scene"):
+                sh["scene"] = scenes[0]
     notes += carry_prop_states([s for g in segs for s in g["shots"]], anchors)
     return notes
+
+
+def fit_duration(segs, target, limits, brief=""):
+    """Trim optional inserts first, then combine compatible action cuts or shorten spare holds."""
+    import math
+    if not target:
+        return []
+    low, _, high = limits
+    lower, upper = math.ceil(target * .85), math.floor(target * 1.15)
+    def duration(g):
+        return sum(s["duration"] for s in g["shots"])
+    total = before = sum(map(duration, segs))
+    def silent(s):
+        return not (s.get("dialogue") or s.get("narration"))
+    claims = validate.requirements(brief)
+    for g in segs:
+        for s in list(g["shots"][1:-1]):
+            if total <= upper:
+                break
+            if (silent(s) and not any(s.get(k) for k in ("intent","key","key_event","subtitle","prop_states"))
+                    and not any(validate.contains_claim(_shot_text(s), c) for c in claims)
+                    and duration(g)-s["duration"] >= low and total-s["duration"] >= lower):
+                g["shots"].remove(s)
+                total -= s["duration"]
+    for g in segs:
+        shots = g["shots"]
+        for i in reversed(range(1,len(shots))):
+            if total <= upper or len(shots) <= 2:
+                break
+            a,b = shots[i-1:i+1]
+            if not (silent(a) and silent(b) and a.get("action") and a["action"] == b.get("action")
+                    and a.get("scene")==b.get("scene") and not b.get("intent")):
+                continue
+            combined = max(a["duration"], b["duration"])
+            saving = min(a["duration"], b["duration"])
+            if duration(g)-saving >= low and total-saving >= lower:
+                a.update(duration=combined, end_state=b.get("end_state"))
+                shots.pop(i)
+                total -= saving
+    while total > upper or total < lower:
+        previous = total
+        for g in segs:
+            for sh in sorted(g["shots"], key=lambda x:x["duration"], reverse=total>upper):
+                spoken = sum(validate.spoken_units(sh.get(k) or "") for k in ("dialogue","narration"))
+                if total > upper and duration(g)>low and sh["duration"]>max(1, math.ceil(spoken/CHARS_PER_S+.5)):
+                    sh["duration"] -= 1
+                    total -= 1
+                elif total < lower and duration(g)<high and sh["duration"] < (STATIC_MAX_S if silent(sh) else CUT_MAX_S):
+                    sh["duration"] += 1
+                    total += 1
+        if previous == total:
+            break
+    return [f"按取整后镜头时长调整：{before} → {total} 秒"] if before != total else []
 
 
 def check_board(segs: list[dict], anchors: list[dict], script: dict | None, target_s: float | None,
@@ -405,6 +478,10 @@ def check_board(segs: list[dict], anchors: list[dict], script: dict | None, targ
         for s in shots:
             n += 1
             sid = f"S{n:02d}"
+            bound = set(s.get("characters") or []) | set(s.get("props") or []) | {s.get("scene"), sc}
+            for name in [*mentions(s, anchors, "character"), *mentions(s, anchors, "scene"), *mentioned_props(s, anchors)]:
+                if name not in bound:
+                    out.append(issue("unbound_anchor", sid, f"镜头提到{name}，请绑定对应主体"))
             dur = _num(s.get("duration"))
             act = (s.get("action") or "").strip()
             dlg, sp = (s.get("dialogue") or "").strip(), (s.get("speaker") or "").strip()
@@ -488,7 +565,7 @@ def apply_board(pid: str, data: dict) -> dict:
                    "ambience": g.get("ambience") or "", "transition": g.get("transition") or "切",
                    "transition_note": g.get("transition_note") or "", "shot_ids": []}
             if keep:
-                for k in ("video", "video_fp", "real", "usage", "status", "rendered_at", "error"):
+                for k in ("video", "video_fp", "real", "usage", "sent_refs", "qc", "status", "rendered_at", "error"):
                     if k in keep:
                         seg[k] = keep[k]
             offset = 0.0
@@ -578,7 +655,7 @@ def segment_refs(p: dict, seg: dict) -> list[dict]:
         scenes.append(seg["scene"])
     for sid in seg.get("shot_ids") or []:
         s = shots.get(sid) or {}
-        chars += [c for c in s.get("characters") or [] if c not in chars]
+        chars += [c for c in [*(s.get("characters") or []), *mentions(s, p.get("anchors", []), "character")] if c not in chars]
         if s.get("speaker") and validate.base_name(s["speaker"]) not in validate.NARRATORS and s["speaker"] not in chars:
             chars.append(s["speaker"])
         if s.get("scene") and s["scene"] not in scenes:
@@ -660,7 +737,7 @@ def compose_prompt(p: dict, seg: dict, with_images: set[str] | None = None) -> t
                 extra.append(f"声音：{vd}，{'英语' if english else '普通话'}")
         name = tag(a["name"]) if a["name"] in idx else validate.base_name(a["name"])
         cast.append(f"{_KIND.get(a['type'], '')}「{name}」" + (f"（{'；'.join(extra)}）" if extra else ""))
-    style = st.get("style_prompt") or st.get("style_name") or ""
+    style = craft.strip_slop(st.get("style_prompt") or st.get("style_name") or "")
     setting = f"全局设定：{'；'.join(cast)}。" if cast else "全局设定："
     lines.append(setting + (f"画风：{style.rstrip('。')}。" if style else "") + f"画幅 {st.get('aspect', '16:9')}，镜头之间硬切。")
     # 4. shot design
@@ -733,12 +810,22 @@ def check_prompt(p: dict, seg: dict, prompt: str, sent: list[dict]) -> list[dict
     if len(prompt) > PROMPT_LIMIT:
         out.append(issue("prompt_too_long", seg["id"], f"提示词 {len(prompt)} 字，超过 {PROMPT_LIMIT}"))
     cited = {int(x) for x in re.findall(r"@?图(\d+)", prompt)}
+    bound = {x["id"] for i, x in enumerate(sent, 1) if re.search(rf"@图{i}(?!\d)", prompt)}
+    for a in p.get("anchors") or []:
+        name = a.get("name")
+        if name and name in prompt and a["id"] not in bound:
+            out.append(issue("unbound_anchor", seg["id"], f"{name} 没有对应参考图"))
+    if craft.slop_hits(prompt):
+        out.append(issue("prompt_slop", seg["id"], "空泛词：" + "、".join(craft.slop_hits(prompt))))
     if cited and max(cited) > len(sent):
         out.append(issue("prompt_ref_outside", seg["id"], f"提示词引用了图{max(cited)}，但只发送了 {len(sent)} 张参考图"))
     shots = {s["id"]: s for s in p.get("shots") or []}
     flat = validate.norm(prompt)
     for sid in seg.get("shot_ids") or []:
         s = shots.get(sid) or {}
+        for claim in validate.requirements(p.get("brief")):
+            if validate.contains_claim(_shot_text(s), claim) and not validate.contains_claim(prompt, claim):
+                out.append(issue("prompt_claim_missing", sid, f"提示词缺少{claim}"))
         for key in ("dialogue", "narration"):
             if s.get(key) and validate.norm(s[key]) not in flat:
                 out.append(issue("prompt_line_dropped", sid, f"{key} 没有原文写进片段提示词"))
@@ -798,13 +885,15 @@ def ensure_style(pid: str) -> str:
     from .agents import skills as sk
     with store.edit(pid) as p:
         st = p["settings"]
+        if st.get("style_prompt"):
+            st["style_prompt"] = craft.strip_slop(st["style_prompt"])
         if st.get("style_prompt") or st.get("style_name"):
             return st.get("style_name") or "自定义"
         sug = str((p.get("script") or {}).get("style_suggestion") or "").split("(")[0].strip()
         preset = (sk.style(sug) if sug else None) or sk.style(DEFAULT_STYLE)
         if not preset:
             return ""
-        st.update(style_id=preset["id"], style_name=preset["name_zh"], style_prompt=preset["positive_prompt"],
+        st.update(style_id=preset["id"], style_name=preset["name_zh"], style_prompt=craft.strip_slop(preset["positive_prompt"]),
                   negative_prompt=preset["negative_prompt"])
         p.setdefault("auto_fixes", []).append(f"项目没有指定画风，统一为「{preset['name_zh']}」，避免不同片段画风不一致")
         return preset["name_zh"]
@@ -852,6 +941,11 @@ def render_segments(pid: str, ids: list[str] | None = None, force: bool = False,
         return {"rendered": [], "skipped": [g["id"] for g in want], "note": "片段视频都已是最新"}
     m = Media(pid)
     s = m.s
+    if m.ds:
+        estimate = sum(g["duration"] * happywan_rate(s.get("video_resolution")) for g in want if g["id"] in todo)
+        if s.get("segment_review", True):
+            estimate += len(todo) * qa.UNIT_COST_CNY["omni_qa"]
+        qa.check_budget(pid, estimate, s)
     d = store.project_dir(pid) / "videos"
     d.mkdir(exist_ok=True)
 
@@ -861,13 +955,21 @@ def render_segments(pid: str, ids: list[str] | None = None, force: bool = False,
         seg = next(g for g in px["segments"] if g["id"] == gid)
         anchors = {a["id"]: a for a in px.get("anchors") or []}
         refs = [store.abspath(pid, anchors[i]["image"]) for i in seg.get("refs") or [] if i in anchors and anchors[i].get("image")]
-        out = d / f"{gid}_{int(time.time() * 1000)}.mp4"
+        from . import segment_qc
+        sent = [i for i in seg.get("refs", []) if i in anchors and anchors[i].get("image")]
+        def generate(index):
+            _check(pid)
+            out = d / f"{gid}_{int(time.time() * 1000)}_{index}.mp4"
+            return m.video_native(seg["prompt"], out, refs=refs, duration=int(seg["duration"]),
+                                  aspect=px["settings"].get("aspect", "16:9"), seg_id=gid,
+                                  mock=lambda o: _mock_video(pid, px, seg, o))
+
+        def inspect(path):
+            return segment_qc.check(pid, path, refs, [anchors[i]["name"] for i in sent], s, bool(m.ds))
         _mark(pid, gid, status="running", error="")
         t0 = time.time()
         try:
-            path, info = m.video_native(seg["prompt"], out, refs=refs, duration=int(seg["duration"]),
-                                        aspect=px["settings"].get("aspect", "16:9"), seg_id=gid,
-                                        mock=lambda o: _mock_video(pid, px, seg, o))
+            (path, info), checks = segment_qc.generate_checked(generate, inspect)
         except Exception as e:  # noqa: BLE001
             why = policy_reason(str(e))
             _mark(pid, gid, status="failed", error=(why or str(e))[:400], policy_block=bool(why))
@@ -884,7 +986,7 @@ def render_segments(pid: str, ids: list[str] | None = None, force: bool = False,
             g = next(x for x in pe["segments"] if x["id"] == gid)
             if g.get("video"):
                 g.setdefault("history", []).append(g["video"])   # earlier takes stay on disk
-            g.update(video=store.rel(pid, path), video_fp=g.get("fingerprint"), status="done", real=real,
+            g.update(sent_refs=sent, qc=checks, video=store.rel(pid, path), video_fp=g.get("fingerprint"), status="done", real=real,
                      usage=info.get("usage") or {}, rendered_at=time.time(), error="",
                      has_audio=bool(actual.get("has_audio")), video_duration=actual.get("duration"))
             for sx in pe["shots"]:
@@ -1017,7 +1119,8 @@ def assemble(pid: str, subtitles: bool | None = None, progress=None, allow_faile
                  missing=missing, video_track=round(v_len, 2), audio_track=round(a_len, 2))
     with store.edit(pid) as px:
         real = sum(1 for g in px["segments"] if g.get("real"))
-        px["output"] = {"video": store.rel(pid, final), "srt": store.rel(pid, srt_path),
+        px["output"] = {"segment_qc": {g["id"]:g.get("qc",[]) for g in px["segments"]},
+                        "video": store.rel(pid, final), "srt": store.rel(pid, srt_path),
                         "cover": store.rel(pid, cover) if cover else "", "duration": round(t, 1), "stale": False,
                         "made_at": time.time(), "pipeline": NATIVE, "segments": len(px["segments"]),
                         "real_segments": real, "real_shots": sum(len(g.get("shot_ids") or []) for g in px["segments"] if g.get("real")),

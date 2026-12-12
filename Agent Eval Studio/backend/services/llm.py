@@ -60,7 +60,21 @@ def _post(payload: dict, timeout: int = 90) -> dict:
     raise RuntimeError("unreachable")
 
 
-def parse_json(text: str) -> dict:
+def report_usage(model, usage):
+    import logging
+    logging.getLogger(__name__).info("usage model=%s input=%s output=%s", model,
+                                     usage.get("prompt_tokens"), usage.get("completion_tokens"))
+
+
+def single_object(data):
+    if isinstance(data, list) and len(data) == 1:
+        data = data[0]
+    if not isinstance(data, dict):
+        raise ValueError("expected one JSON object")
+    return data
+
+
+def parse_json(text: str) -> dict | list:
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
     try:
         return json.loads(t)
@@ -98,7 +112,7 @@ def thinking_required(err: Exception) -> bool:
     return "HTTP 400" in s and "enable_thinking" in s
 
 
-def chat_json(system: str, user: str, model: str | None = None, max_tokens: int = 4096) -> dict:
+def chat_json(system: str, user: str, model: str | None = None, max_tokens: int = 4096) -> dict | list:
     # max_tokens is sent explicitly: without it qwen-max cut long JSON replies short (Gemini QA, WF·v5_0)
     # spec v5.3 E53-2: the caller's model, else the explicitly selected one (data/runtime_models.json), else .env
     body = {"model": model or config.active_model("llm_model"), "temperature": 0, "max_tokens": max_tokens,
@@ -111,6 +125,7 @@ def chat_json(system: str, user: str, model: str | None = None, max_tokens: int 
         if not thinking_required(e):
             raise
         out = post_t({**body, "enable_thinking": True})
+    report_usage(body["model"], out.get("usage") or {})
     return parse_json(out["choices"][0]["message"]["content"])
 
 

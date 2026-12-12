@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..core.ids import new_id
 from ..models import (Annotation, BenchmarkRun, Dataset, DatasetSample, DatasetVersion, EvaluationResult, Execution,
                       Label, LabelQueue, Requirement, Task)
-from . import annotation, subsets, taxonomy_v2, visibility
+from . import annotation, subsets, visibility
 
 TARGETS = ("task", "reference", "stage")
 STAGES = ("script", "anchors", "storyboard", "prompts")
@@ -35,7 +35,19 @@ RELEASE = subsets.SUBSETS[subsets.CORE]["dataset_version_id"]
 
 # ------------------------------------------------------------------ queues
 def ensure_default_queues(s: Session) -> None:
-    if s.scalar(select(LabelQueue.id).where(LabelQueue.builtin.is_(True)).limit(1)):
+    from ..models import Dataset
+    from .v6line import DATASET_NAME
+    latest = s.scalar(select(DatasetVersion).join(Dataset, Dataset.id == DatasetVersion.dataset_id)
+                      .where(Dataset.name == DATASET_NAME, DatasetVersion.status == "published")
+                      .order_by(DatasetVersion.version.desc()).limit(1))
+    if latest:
+        for kind in ("task","reference"):
+            key = f"v6-{kind}-{latest.id}"
+            if not s.get(LabelQueue, key):
+                s.add(LabelQueue(id=key, name=f"{DATASET_NAME} · v{latest.version}", target_type=kind,
+                                 filter={"dataset_version_id": latest.id}, created_by="system", builtin=True))
+        s.flush()
+    if s.scalar(select(LabelQueue.id).where(LabelQueue.builtin.is_(True), ~LabelQueue.id.like("v6-%")).limit(1)):
         return
     has_release = s.get(DatasetVersion, RELEASE) is not None
     core_run = _latest_core_run(s)
@@ -237,6 +249,7 @@ def items(s: Session, queue_id: str, state: str | None = None) -> list[dict]:
     seeds = _seeded(s)
     flt = q.filter or {}
     out = []
+    from .v6line import category_view
     if q.target_type in ("task", "reference"):
         for smp in _samples(s, flt):
             t = s.get(Task, smp.task_id)
@@ -253,10 +266,10 @@ def items(s: Session, queue_id: str, state: str | None = None) -> list[dict]:
                 hum = _human(s, "reference", smp.id)
                 tid = smp.id
             st, human, who = _state(ai, hum)
-            tax2 = taxonomy_v2.label_view(s, t.requirement_id) if q.target_type == "task" else None
-            if st == "done" and tax2 and tax2["human"] and not all((tax2["agree"] or {}).values()):
-                st = "disputed"                                   # a person changed the rule's sub-class tags
-            out.append({"key": f"{q.target_type}:{tid}", "target_type": q.target_type, "target_id": tid, "stage": "", "tax2": tax2,
+            vcat = category_view(t) if q.target_type == "task" else None   # V6.3: tax-video-v1, the taxonomy the line uses
+            if st == "done" and vcat and vcat["human"] and not all((vcat["agree"] or {}).values()):
+                st = "disputed"                                   # a person changed the model's category
+            out.append({"key": f"{q.target_type}:{tid}", "target_type": q.target_type, "target_id": tid, "stage": "", "vcat": vcat,
                         "task_id": t.id, "title": t.title, "split": smp.split, "category": t.subcategory,
                         "difficulty": t.difficulty, "ai": ai, "ai_reason": why, "human": human, "labelers": who,
                         "state": st, "execution_id": ref if q.target_type == "reference" else None})
@@ -293,6 +306,36 @@ def items(s: Session, queue_id: str, state: str | None = None) -> list[dict]:
     return [i for i in out if not state or i["state"] == state]
 
 
+_CONSTRAINT_NAMES = {"duration_s": "目标时长", "aspect_ratio": "画幅", "aspect": "画幅", "resolution": "分辨率", "language": "语言",
+                     "style": "风格", "constraints": "原文约束"}
+_SKIP = {"video_category_ai", "v6_category", "skill", "taxonomy_version"}      # shown elsewhere or superseded
+
+
+def readable_constraints(c: dict) -> str:
+    """One line per constraint in words, instead of raw dicts (V6.3). The category is written as main leaf · form · others."""
+    from .v6line import _cat_view
+    lines = []
+    for k, v in c.items():
+        if k in _SKIP or v in (None, "", [], {}):
+            continue
+        if k == "video_category" and isinstance(v, dict):
+            x = _cat_view(v)
+            main = f"{x['main_dim_zh']}·{x['main_sub_zh']}" if x["main_sub"] else "信息不足"
+            other = "、".join(y["name"] for y in x["secondary"]) or "无"
+            who = f"人工（{v.get('reviewer')}）" if v.get("source") == "human" else ("模型" if v.get("source") == "model" else "规则")
+            lines.append(f"分类（{x['taxonomy_version']}）：主分类 {main} · 形态 {x['form_zh'] or '未定'} · 其他 {other} · 来源 {who}")
+            continue
+        name = _CONSTRAINT_NAMES.get(k, k)
+        if k == "duration_s":
+            v = f"{v} 秒"
+        elif isinstance(v, (list, tuple)):
+            v = "；".join(str(i) if not isinstance(i, dict) else "，".join(f"{a}={b}" for a, b in i.items()) for i in v)
+        elif isinstance(v, dict):
+            v = "，".join(f"{a}={b}" for a, b in v.items())
+        lines.append(f"{name}：{v}")
+    return "\n".join(lines) or "无"
+
+
 def item_context(s: Session, target_type: str, target_id: str, stage: str = "") -> dict:
     """What the labeler looks at. Hidden tasks are refused here as everywhere else outside hidden review."""
     hidden = visibility.hidden_task_ids(s)
@@ -302,7 +345,7 @@ def item_context(s: Session, target_type: str, target_id: str, stage: str = "") 
             raise PermissionError("hidden or unknown task")
         req = s.get(Requirement, t.requirement_id) if t.requirement_id else None
         return {"blocks": [{"title": "Prompt", "text": t.prompt},
-                           {"title": "Constraints", "text": ", ".join(f"{k}: {v}" for k, v in (t.constraints or {}).items())},
+                           {"title": "Constraints", "text": readable_constraints(t.constraints or {})},
                            *([{"title": "Ambiguities found by the parser", "text": "\n".join(map(str, req.ambiguities))}] if req and req.ambiguities else [])]}
     if target_type == "reference":
         smp = s.get(DatasetSample, target_id)

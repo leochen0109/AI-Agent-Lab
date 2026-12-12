@@ -101,8 +101,8 @@ def _toml(task: Task, split: str, rubric: dict) -> str:
         "[environment]", "build_timeout_sec = 600.0", "cpus = 2", "memory_mb = 4096", "storage_mb = 10240", ""])
 
 
-def task_package(s: Session, task: Task, split: str) -> dict[str, str]:
-    view = v6line.rubric_view(s, task.id)
+def task_package(s: Session, task: Task, split: str, rubric_id: str = "") -> dict[str, str]:
+    view = v6line.rubric_view(s, task.id, rubric_id=rubric_id)
     rb = view["rubric"]
     want = (task.expected_deliverables or {}).get("film") or {}
     files = {
@@ -123,8 +123,10 @@ def task_package(s: Session, task: Task, split: str) -> dict[str, str]:
     return {k: rollout_export.scrub_text(v, secrets) for k, v in files.items()}
 
 
-def trajectory_lines(s: Session, e: Execution) -> list[dict]:
+def trajectory_lines(s: Session, e: Execution, labels=None) -> list[dict]:
     v = v6line._v6(e)
+    if labels:
+        v.update(verdict=labels.get("verdict"),score=labels.get("score"),review_kind=labels.get("review"))
     out = [{"type": "task", "execution_id": e.id, "task_id": e.task_id, "agent": "wanjing-native@6", "media_mode": e.media_mode}]
     for x in s.scalars(select(ExecutionEvent).where(ExecutionEvent.execution_id == e.id).order_by(ExecutionEvent.seq)):
         out.append({"type": "step", "seq": x.seq, "ts": x.ts, "stage": x.stage, "message": x.message})
@@ -148,10 +150,10 @@ def export(s: Session, version_id: str = "") -> tuple[dict[str, str], dict]:
             hidden.append(smp["task_id"])
             continue
         t = s.get(Task, smp["task_id"])
-        for k, v in task_package(s, t, smp["split"]).items():
+        for k, v in task_package(s, t, smp["split"], smp.get("rubric_id")).items():
             files[f"{t.id}/{k}"] = v
         e = s.get(Execution, smp["execution_id"])
-        files[f"trajectories/{e.id}.jsonl"] = "\n".join(json.dumps(x, ensure_ascii=False) for x in trajectory_lines(s, e)) + "\n"
+        files[f"trajectories/{e.id}.jsonl"] = "\n".join(json.dumps(x, ensure_ascii=False) for x in trajectory_lines(s, e, smp["labels"])) + "\n"
         tasks.append({"task_id": t.id, "execution_id": e.id, "split": smp["split"]})
     manifest = {"schema": "studio-harbor-delivery/1", "task_toml_schema_version": SCHEMA, "dataset_version": ver["id"],
                 "version": ver["version"], "tasks": tasks, "hidden_excluded": len(hidden), "data_kind": v6line.REAL}
@@ -257,7 +259,8 @@ def four_steps(s: Session, version_id: str = "") -> dict:
     vers = v6line.versions(s)
     ver = (next((v for v in vers if v["id"] == version_id), None) if version_id else None) or (vers[0] if vers else None)
     step1 = {"title": "闭环走通", "data_kind": v6line.REAL, "version": ver,
-             "rows": [v6line._exec_row(s, s.get(Execution, x["execution_id"])) for x in (ver or {}).get("samples", [])]}
+             "rows": [v6line._exec_row(s, s.get(Execution, x["execution_id"])) for x in (ver or {}).get("samples", [])
+                      if x.get("split") != "hidden" and x.get("execution_id")]}
     if not ver:
         return {"steps": [step1], "ready": False, "reason": "还没有正式数据集版本"}
     files, manifest = export(s, ver["id"])

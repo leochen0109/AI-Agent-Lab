@@ -25,12 +25,13 @@ STAGE_SCORING = "stage-scoring-v1"      # generic Domain Pack scoring: the run f
 
 # spec v4 R3: the platform release. Rule, rubric, scoring and split identifiers above are unchanged on purpose: historical
 # annotations, caches and databases stay comparable. Only the product version moves.
-PLATFORM_VERSION = "6.2.0"   # V6.2: /tasks/ fixes (Spec 11); 6.1.0: V6 Rev 4 data line (six-page nav, Skills, funnel, Harbor); 6.0.0: V6 post-training loop (../V6_Spec.md); spec v5.3: 5.3.0 (v5.2: 5.2.0, v5.1: 5.1.0, v5.0: 5.0.0)
+PLATFORM_VERSION = "6.3.0"   # V6.3: video rubric aggregation and provenance. V6.2: /tasks/ fixes (Spec 11); 6.1.0: V6 Rev 4 data line (six-page nav, Skills, funnel, Harbor); 6.0.0: V6 post-training loop (../V6_Spec.md); spec v5.3: 5.3.0 (v5.2: 5.2.0, v5.1: 5.1.0, v5.0: 5.0.0)
 SPEC_DOC = "../V6_Spec.md"   # V6 (monorepo root); the current release's specification, reported by GET /api/meta
 # V6 Rev 4 (产品优化方案 B1-B4, 2026-12-12): new identifiers only, every older one above keeps its meaning
 TAXONOMY_V6 = "tax-v6"                     # five dimensions x 20 sub-classes (backend/skills/taxonomy)
 RUBRIC_CAT_V6 = "rubric-cat-v6"            # rubric decided by main / secondary category, film rows weighted (backend/skills/rubric)
 TAXONOMY_VIDEO = "tax-video-v1"             # V6.1: our video taxonomy, 3DCodeFactory structure: 10 domains x 56 leaves (backend/skills/video_taxonomy)
-RUBRIC_VIDEO = "rubric-video-v1"           # V6.1: rubric from the video taxonomy: content form + main/other leaf domains
-FUNNEL_V6 = "funnel-v6.1"                  # three-layer annotation funnel (backend/skills/annotation, review_arbiter)
+RUBRIC_VIDEO_V1 = "rubric-video-v1"           # V6.1: rubric from the video taxonomy: content form + main/other leaf domains
+RUBRIC_VIDEO = "rubric-video-v2"
+FUNNEL_V6 = "funnel-v6.3"                  # three-layer annotation funnel (backend/skills/annotation, review_arbiter)
 SCORING_V6 = "v6-weighted-70"              # hard rows must pass; weighted score >= 70 passes

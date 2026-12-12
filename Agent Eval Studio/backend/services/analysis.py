@@ -334,6 +334,7 @@ def suggest(s: Session, run_id: str) -> list[ImprovementRecord]:
             try:
                 q = llm.chat_json("You are a video-agent product engineer. Reply JSON {\"proposal\": \"...\"} in Chinese, 1-2 sentences, concrete.",
                                   f"Agent {av.key}. Failure category {fc} occurs {cnt} times. Weakest task categories: {worst_cat}. Suggest a fix.")
+                q = llm.single_object(q)
                 proposal, by = q.get("proposal") or proposal, "ai-llm"
             except Exception:
                 pass
@@ -406,7 +407,7 @@ def agreement(s: Session) -> dict:
         # spec v5.2 E52-1: which workflow stages people overrode (each review counts a stage once)
         stage_of = {r["code"]: str(r.get("verification") or "").split(":", 1)[-1] for r in ann.results or []
                     if str(r.get("verification") or "").startswith(("wf:", "stage:"))}
-        hit = {o.get("stage") or stage_of.get(o.get("code")) for o in hr.overrides or [] if o.get("from") != o.get("to")}
+        hit = {o.get("stage") or stage_of.get(o.get("code")) for o in hr.changes or [] if o.get("from") != o.get("to")}
         for st in hit - {None, ""}:
             stage_hits[st] = stage_hits.get(st, 0) + 1
         # spec v3: live workflow, imported and full live runs are real evidence; only the simulator is not
@@ -415,7 +416,7 @@ def agreement(s: Session) -> dict:
         if ann.verdict == "needs_review" or not annotation.reusable(ann):
             no_verdict[key] = no_verdict.get(key, 0) + 1
             continue
-        changed = {o["code"]: o["to"] for o in hr.overrides or []}
+        changed = {o["code"]: o["to"] for o in hr.changes or []}
         diffs = []
         for r in ann.results or []:
             if r.get("score") is None:

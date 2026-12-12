@@ -72,6 +72,12 @@ def task_list():
         return v6line.task_list(s)
 
 
+@line.get("/tasks/runnable")
+def runnable():
+    with session() as s:
+        return {"tasks": v6line.runnable(s), "recent": v6line.recent_runs(s)}
+
+
 @line.get("/tasks/{task_id}")
 def task_detail(task_id: str):
     with session() as s:
@@ -120,6 +126,34 @@ def b1_confirm(body: dict = Body(...)):
         return v6line.confirm_drafts(s, list(body.get("ids") or []))
 
 
+@line.get("/category/options")
+def category_options():
+    """tax-video-v1 domains, leaves and content forms for the manual labeling card (V6.3)."""
+    return v6line.category_options()
+
+
+@line.get("/category/agreement")
+def category_agreement():
+    with session() as s:
+        return v6line.category_agreement(s)
+
+
+@line.put("/tasks/{task_id}/category")
+def task_category_put(task_id: str, body: dict = Body(...)):
+    """A person confirms or corrects a task's tax-video-v1 category; the model's first answer is kept for audit."""
+    from ..services import visibility
+    with session() as s:
+        if task_id in visibility.hidden_task_ids(s):
+            raise HTTPException(403, "隐藏测试任务不能在这里标注")
+        try:
+            return v6line.human_category(s, task_id, body.get("main_sub") or "", list(body.get("secondary") or []),
+                                         body.get("form") or "", body.get("reviewer") or "", body.get("note") or "")
+        except KeyError:
+            raise HTTPException(404, "找不到这个任务")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+
 # ---------------------------------------------------------------- B2
 @line.get("/b2/examples")
 def b2_examples():
@@ -155,7 +189,13 @@ def b2_compare(a: str, b: str):
 @line.get("/runs")
 def runs():
     with session() as s:
-        return {"runs": v6line.executions(s)}
+        return {"runs": v6line.executions(s), "online": v6line.models_on()}
+
+
+@line.get("/runs/candidates")
+def candidates():
+    with session() as s:
+        return {"candidates": v6line.candidates(s)}
 
 
 @line.get("/runs/{exe_id}")
@@ -197,7 +237,15 @@ def run_real_status(run_id: str):
 def run_import(body: dict = Body(...)):
     with session() as s:
         try:
-            return v6line.import_project(s, body["project_id"], task_id=body.get("task_id") or "")
+            pid = body["project_id"].strip()
+            if not any(c["id"] == pid for c in v6line.candidates(s)):
+                if not any(v6line._v6(e).get("project_id") == pid for e in s.scalars(
+                        select(Execution).where(Execution.context == v6line.CONTEXT))):
+                    raise HTTPException(404, "没有可导入的真实成片，或项目已排除")
+            task_id = body.get("task_id") or ""
+            if task_id and not any(t["id"] == task_id for t in v6line.runnable(s)):
+                raise HTTPException(400, "任务不可执行")
+            return v6line.import_project(s, pid, task_id=task_id)
         except FileNotFoundError:
             raise HTTPException(404, "视频 Agent 里找不到这个项目")
 
@@ -229,7 +277,12 @@ def label_all(body: dict = Body(default={})):
             r = v6line.label(s, s.get(Execution, i), body.get("mode") or "auto")
             out.append({"execution_id": i, "verdict": (r["review"] or {}).get("final_verdict") or r["annotation"]["verdict"],
                         "reviewed": bool(r["review"])})
-    return {"labelled": out}
+    reason = ""
+    if not out:
+        with session() as s:
+            count = len(v6line.candidates(s))
+        reason = "没有待标注样本" + (f"；有 {count} 条新成片尚未导入" if count else "")
+    return {"labelled": out, "skipped_reason": reason}
 
 
 @line.get("/attribution")
@@ -242,7 +295,8 @@ def attribution():
 @line.get("/datasets")
 def datasets():
     with session() as s:
-        rows = v6line.executions(s)
+        hidden = v6line.visibility.hidden_task_ids(s)
+        rows = [r for r in v6line.executions(s) if r["task_id"] not in hidden]
         gates = {r["id"]: v6line.gate(s, s.get(Execution, r["id"])) for r in rows}
         return {"versions": v6line.versions(s), "candidates": [{**r, "gate": gates[r["id"]]} for r in rows]}
 

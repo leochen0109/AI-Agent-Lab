@@ -58,7 +58,7 @@ def view(s: Session, exe: Execution) -> dict:
     # a person's stage verdict wins over the rules (append-only: the annotation itself is unchanged)
     hr = s.scalar(select(HumanReview).where(HumanReview.execution_id == exe.id).order_by(HumanReview.created_at.desc()).limit(1))
     human = {}
-    for o in (hr.overrides if hr else []) or []:
+    for o in (hr.changes if hr else []) or []:
         if o.get("stage"):
             human[o["stage"]] = {"status": "pass" if o.get("to") == 1.0 else "fail", "reason": o.get("reason", ""),
                                  "reviewer": hr.reviewer}

@@ -47,3 +47,7 @@ owner: Agent Eval Studio (B2)
 - 不出现「画面好看」「有电影感」这种无法判断的项；
 - 同一件事不在硬性和软性里各查一次；
 - 不改旧版本：新的生成方式用新的 generator id（`rubric-cat-v6`），旧的 `rubric-v6`、`wf-rubric-v1` 保持不变。
+
+## V6.3 切片合并
+
+新建视频评分标准使用 rubric-video-v2。H-NUM 系列、S-SELL、S-CTA 使用 any，任一切片通过即可，保留该片证据。其他项默认 all。旧版本沿用原有合并逻辑。历史导出引用样本绑定的评分标准和标注快照。

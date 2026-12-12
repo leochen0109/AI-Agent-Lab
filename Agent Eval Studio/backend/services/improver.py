@@ -204,6 +204,7 @@ def propose(ev: dict, domain: str, already_off: list[str], kind: str, model: str
                 f"Domain {domain}. Dev failure clusters, largest first: "
                 + "; ".join(f"{o['stage']}/{o['rule_code']} on {o['tasks']} tasks (fault {o['fault']})" for o in options[:6])
                 + ". Pick the fault whose fix gains the most dev tasks.", model=model, max_tokens=512)
+            q = llm.single_object(q)
             cost = LLM_CALL_USD
             chosen = next((o for o in options if o["fault"] == q.get("fault")), None)
             if chosen:

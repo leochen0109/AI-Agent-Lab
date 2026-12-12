@@ -70,7 +70,7 @@ def mask_annotation(a: dict) -> dict:
 
 def mask_review(r: dict) -> dict:
     return {**r, "notes": _masked_text(r.get("notes")),
-            "overrides": [{**o, "reason": _masked_text(o.get("reason"))} for o in r.get("overrides") or []]}
+            "overrides": [{**o, "reason": _masked_text(o.get("reason"))} for o in ((r.get("overrides") or {}).get("changes", []) if isinstance(r.get("overrides"),dict) else r.get("overrides") or [])]}
 
 
 def mask_execution(d: dict) -> dict:

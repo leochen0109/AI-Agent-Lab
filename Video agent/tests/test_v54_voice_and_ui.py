@@ -99,7 +99,7 @@ const out = {
 };
 console.log(JSON.stringify(out));
 """
-    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True)
+    r = subprocess.run(["node", "-e", js], capture_output=True, encoding="utf8", check=True)
     o = json.loads(r.stdout)
     assert "台词（未指定说话人）" in o["noSpeaker"] and "无台词" not in o["unmatched"].replace("改为无台词", "")
     assert "<option selected>陆深</option>" in o["unmatched"]

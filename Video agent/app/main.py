@@ -104,7 +104,10 @@ def get_settings():
 
 @app.post("/api/settings")
 def post_settings(patch: dict = Body(...)):
-    settings.save(patch)
+    try:
+        settings.save(patch)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
     return settings.public_view()
 
 

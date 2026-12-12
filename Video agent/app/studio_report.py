@@ -21,8 +21,7 @@ def _post(url: str, body: dict) -> None:
 
 
 def enabled() -> bool:
-    from . import llm
-    return llm._override is None and bool(settings.load().get("studio_report", True))
+    return False  # V6.3: only Studio can initiate a manual sync, including on older settings.
 
 
 def notify(pid: str, trigger: str, reason: str = "", wait: bool = False) -> threading.Thread | None:

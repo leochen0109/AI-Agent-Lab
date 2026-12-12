@@ -61,7 +61,7 @@ def server(fake_agent):
 def page(server):
     with pw.sync_playwright() as p:
         try:
-            b = p.chromium.launch()
+            b = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL") or None)
         except Exception as e:  # browser not installed
             pytest.skip(f"no chromium: {e}")
         pg = b.new_page(viewport={"width": 1440, "height": 900})
@@ -70,7 +70,7 @@ def page(server):
         pg.errors = []
         pg.on("pageerror", lambda e: pg.errors.append(str(e)))
         pg.on("dialog", lambda d: d.accept())      # "this costs money" confirmations
-        pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" else None)
+        pg.on("console", lambda m: pg.errors.append(m.location.get("url","")+" "+m.text) if m.type == "error" else None)
         yield pg
         b.close()
 

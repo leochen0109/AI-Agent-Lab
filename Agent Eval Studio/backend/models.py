@@ -262,7 +262,11 @@ class HumanReview(Entity, Base):
     annotation_id: Mapped[str] = mapped_column(String(40))
     reviewer: Mapped[str] = mapped_column(String(60))
     decision: Mapped[str] = mapped_column(String(16))           # confirm / override / reject_sample
-    overrides: Mapped[list] = mapped_column(JSON, default=list)
+    overrides: Mapped[list | dict] = mapped_column(JSON, default=list)
+
+    @property
+    def changes(self):
+        return self.overrides.get("changes", []) if isinstance(self.overrides, dict) else self.overrides or []
     final_success: Mapped[bool] = mapped_column(Boolean)
     final_score: Mapped[float] = mapped_column(Float)
     final_failure_category: Mapped[str] = mapped_column(String(32), default="")

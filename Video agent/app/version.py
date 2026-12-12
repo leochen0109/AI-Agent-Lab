@@ -12,7 +12,7 @@ APP = Path(__file__).resolve().parent
 
 # settings that change what comes out (not budgets, worker counts or anything secret)
 BEHAVIOUR_KEYS = ("video_mode", "video_resolution", "dialogue_audio", "lipsync_strategy", "chain_last_frame",
-                  "keyframe_review", "video_review", "video_max_attempts", "qa_threshold", "max_retries", "qa_autofail_checks",
+                  "keyframe_review", "segment_review", "video_review", "video_max_attempts", "qa_threshold", "max_retries", "qa_autofail_checks",
                   "llm_fallback_models", "vl_fallback_models", "omni_fallback_models", "state_confirm_models",
                   "video_model_routes", "narrator_voice", "render_height", "render_crf", "burn_subtitles",
                   "auto_bgm", "bgm_source", "duck_db", "target_lufs", "target_true_peak",

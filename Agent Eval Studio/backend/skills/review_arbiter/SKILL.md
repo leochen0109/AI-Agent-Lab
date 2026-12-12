@@ -1,6 +1,6 @@
 ---
 name: review_arbiter
-version: review-arbiter-skill-v6.1
+version: review-arbiter-skill-v6.3
 owner: Agent Eval Studio (B3)
 ---
 
@@ -24,6 +24,8 @@ Demo 阶段由 AI 以「仲裁 / 挑刺」的视角复核进入复核队列的�
 - 仲裁不新增评分项、不改权重；只能改已有项的结论。
 
 ## 输出
+
+只返回一个 JSON 对象，给出整片的最终裁决。顶层五个键都必须出现。不要把结果包进数组、review、summary 或其他字段。每个复核原因的分析写到 reason 字符串。维持原判时也必须输出 final_verdict，changes 填空数组。decision 只能填 accept 或 overturn，final_verdict 只能填 pass 或 fail。
 
 ```json
 {"decision": "accept|overturn", "final_verdict": "pass|fail",

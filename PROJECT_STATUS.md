@@ -1,9 +1,22 @@
 # Cross-Project Status & Verification Tracker
 
-> **Last Verified:** 2026-12-07 (grounded strictly in actual repository files, Git state, and report outputs — no assumptions).  
+> **Last Verified:** 2026-12-12 (grounded strictly in actual repository files, Git state, and report outputs — no assumptions).
 > **Update Rule:** Update this file only with verified facts (commit hashes, executed test counts, dated report artifacts).
 
 ---
+
+## V6.3 verification · 2026-12-12
+
+- Published formal v5 from the 15 v4 members, preserving splits including one hidden sample. Verified v4 version, samples, linked annotations and rubrics against _run/v63_release/paid/before-v5.db. Both Harbor exports passed. All 15 v5 annotations use rubric-video-v2, with 60 usable slices and zero offline items.
+- Observed 27 qwen4-max calls and 62 qwen3.8-omni-flash calls including two slice retries. Estimated CNY 2.63 using API usage and mainland list prices. No new films generated.
+- Video Agent 370 tests passed and zero secret scan findings. Studio 384 passed including browser tests, three warnings. After extending review parsing, all 26 tests in test_v6_line.py passed. Restart both local services to load Python changes.
+
+- Studio and Video Agent identify as 6.3.0. The Windows static build publishes Next's nested segment files under the dotted names requested by the router. Browser tests use PLAYWRIGHT_CHANNEL=chrome when no bundled Chromium is available.
+- A read-only source snapshot returned 11 eligible films including 192133-d4de and 212201-19d6, 73 runnable tasks, and 14 visible members of each v4 manual queue. Candidate discovery never imports a project. Local observation is manual under Executions → Start.
+- Native board replay on the stored S4 and Chen Mo projects adjusted their planned integer durations from 115 to 103 seconds and 76 to 69 seconds. These are plans, not newly generated films. The slipper reference was recovered for G01. The scooter's six prompts passed the shared vocabulary check.
+- Per-segment review defaults on, with one retry for failed content. Infrastructure failures are separately reported. Settings API tests saved 100, 150 and 200 CNY and rejected a negative cap. The default process-wide pacing is 12 image submissions and 10 video submissions per minute for the two current model IDs, configurable through model_rpm.
+- Formal relabel workflow is in Agent Eval Studio/scripts/relabel_v4.py. With no flags it rehearses against SQLite snapshots. Model staging and publication are separate explicit steps. Do not re-run paid work to inspect a version.
+- V6.3 is a local working-tree update from 7161697. No push. Earlier release notes below are historical.
 
 ## 0. V6.1 status (2026-12-12, after the final retag; sections below are history)
 

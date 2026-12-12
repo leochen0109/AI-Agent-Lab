@@ -226,3 +226,6 @@ Each edit item gains `before_snapshot` and `after_snapshot` (state before and af
   name is `script.title`, or the 《name》 / first phrase of `brief` when the title is only the start of the brief. An anchor whose
   `status.image` is `failed` with a rate-limit error is redrawn by the Video Agent before the film (no change for readers).
   Studio categories use `tax-video-v1` (3DCodeFactory structure, 10 domains / 56 leaves); `tax-v6` records stay readable.
+
+### V6.3 (additive)
+Native segments retain refs (anchor IDs) and optionally sent_refs (IDs actually submitted, authoritative when present), qc (attempt results). output.segment_qc reports delivery warnings. Local creation sync is manual only. Studio v2 rubric rows expose aggregate (all by default, any for presence). New AI review overrides use {changes, source, fallback_reason}; readers also accept legacy lists.

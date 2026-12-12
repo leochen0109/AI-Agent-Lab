@@ -163,7 +163,11 @@ def build(task_text: str, main_dim: str, main_sub: str, secondary: list[str], di
 
 
 # ====================================================================== rubric-video-v1 (V6.1): from the video taxonomy
-GENERATOR_VIDEO = "rubric-video-v1"
+GENERATOR_VIDEO = "rubric-video-v2"
+
+
+def aggregate(code):
+    return "any" if code.startswith("H-NUM") or code in ("S-SELL", "S-CTA") else "all"
 
 FORM_FOCUS = {
     "plot": FOCUS["plot"],
@@ -199,7 +203,7 @@ DOMAIN_CHECK = {
 
 
 def build_video(task_text: str, cat: dict, vt) -> list[dict]:
-    """Rows of a rubric-video-v1 rubric. cat comes from the video taxonomy Skill (vt): main leaf, other leaves, content form."""
+    """Rows of a rubric-video-v2 rubric. cat comes from the video taxonomy Skill (vt): main leaf, other leaves, content form."""
     rows: list[dict] = []
 
     def add(code, dimension, desc, verif, scope, weight, typ, why, src, group):
@@ -252,4 +256,6 @@ def build_video(task_text: str, cat: dict, vt) -> list[dict]:
             r["weight_source"] += f"；按比例调整到合计 100（×{k:.2f}）" if abs(k - 1) > 0.005 else ""
         drift = round(100 - sum(r["weight"] for r in rows), 1)
         main_rows[0]["weight"] = round(main_rows[0]["weight"] + drift, 1)
+    for row in rows:
+        row["aggregate"] = aggregate(row["code"])
     return rows

@@ -11,7 +11,12 @@ const TABS: [K, string][] = [["auto", "自动标注与复核"], ["attr", "失败
 
 export default function Page() {
   const q = useQuery();
-  const tab = ((q.get("tab") as K) || "auto");
+  const raw = q.get("tab") || "";
+  const legacy = ["task","reference","stage","review","spot"].includes(raw);
+  const tab: K = legacy ? "manual" : raw === "manual" || raw === "attr" ? raw : "auto";
+  React.useEffect(() => {
+    if (legacy) setQuery({tab:"manual", ltab:["reference","stage"].includes(raw) ? raw : "task"});
+  }, [raw, legacy]);
   const setTab = (t: K) => setQuery({ tab: t === "auto" ? null : t }, true);
   return (
     <div className="fade-in">

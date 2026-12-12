@@ -35,7 +35,8 @@ from ..core import config, media
 from ..core.ids import new_id
 from ..models import (Annotation, Dataset, DatasetSample, DatasetVersion, Execution, ExecutionEvent, HumanReview, Requirement,
                       RequirementTag, ReviewItem, Rubric, RubricCriterion, Task, TaxonomyNode, ToolCall)
-from . import llm
+from . import llm, visibility
+from ..models import PosttrainRecord
 
 tx = skills.video_taxonomy          # V6.1: our video taxonomy (3DCodeFactory structure, 10 domains / 56 leaves)
 tx6 = skills.taxonomy               # tax-v6, kept for the records and rubrics made with it
@@ -48,7 +49,7 @@ DEMO = "演示数据"
 REAL = "真实数据"
 DATASET_NAME = "V6 后训练数据集（正式）"
 FUNNEL_JUDGE = "v6-funnel"
-FUNNEL_VERSION = "funnel-v6.1"
+FUNNEL_VERSION = "funnel-v6.3"
 COST_CAP_CNY = float(os.getenv("LDPS_V6_COST_CAP_CNY", "100"))
 HAPPYWAN_CNY_PER_S = {"480P": 0.36, "720P": 0.72, "1080P": 1.44}
 IMAGE_CNY = 0.2
@@ -116,9 +117,18 @@ def _tag_cache() -> dict:
         return {"version": tx.TAXONOMY_VERSION, "items": {}}
 
 
+def _items(data) -> list[dict]:
+    import logging
+    rows = (data.get("items") or data.get("results")) if isinstance(data, dict) else data
+    valid = [x for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
+    if not valid:
+        logging.getLogger(__name__).warning("模型未返回有效条目 (%s)", type(data).__name__)
+    return valid
+
+
 def _tag_rows(data) -> dict[int, dict]:
     """The model's answer by item number; qwen4-max sometimes returns the list itself instead of {"items": [...]}."""
-    rows = data if isinstance(data, list) else (data.get("items") or data.get("results") or []) if isinstance(data, dict) else []
+    rows = _items(data)
     got = {}
     for pos, x in enumerate(rows, 1):
         if isinstance(x, dict):
@@ -301,6 +311,77 @@ def set_task_category(t: Task, k: dict) -> None:
     t.taxonomy_version = tx.TAXONOMY_VERSION
 
 
+LOW_CONF = 0.7                      # below this the model's category goes first in the labeling queue
+MAX_SECONDARY = tx.MAX_LEAVES - 1      # other leaves a person may add next to the main one
+
+
+def _cat_pick(c: dict) -> dict:
+    main = c.get("main_sub") if tx.is_leaf(c.get("main_sub") or "") else ""
+    return {"main_sub": main, "secondary": sorted(x for x in c.get("secondary") or [] if tx.is_leaf(x) and x != main),
+            "form": c.get("form") or ""}
+
+
+def category_view(t: Task) -> dict:
+    """The task's tax-video-v1 category for the labeling card (V6.3): the model's answer, the current value, and whether
+    a person set it. The model's original stays under constraints.video_category_ai once a person changes it."""
+    cur = task_category(t)
+    ai = (t.constraints or {}).get("video_category_ai") or cur
+    human = cur.get("source") == "human"
+    a, c = _cat_pick(ai), _cat_pick(cur)
+    agree = {"main": a["main_sub"] == c["main_sub"], "secondary": a["secondary"] == c["secondary"], "form": a["form"] == c["form"]}
+    return {"task_id": t.id, "taxonomy_version": tx.TAXONOMY_VERSION, "ai": _cat_view(ai), "current": _cat_view(cur),
+            "human": human, "reviewer": cur.get("reviewer", "") if human else "", "note": cur.get("note", "") if human else "",
+            "needs_review": not human and (float(ai.get("confidence") or 0) < LOW_CONF or not a["main_sub"]),
+            "agree": agree if human else None}
+
+
+def human_category(s: Session, task_id: str, main_sub: str, secondary: list[str], form: str, who: str, note: str = "") -> dict:
+    """A person confirms or corrects the task's tax-video-v1 category. The model's first answer is kept for audit."""
+    t = s.get(Task, task_id)
+    if t is None:
+        raise KeyError(task_id)
+    if not tx.is_leaf(main_sub or ""):
+        raise ValueError("主分类必须是 tax-video-v1 的一个叶子")
+    if form and form not in tx.forms():
+        raise ValueError("内容形态不在 tax-video-v1 里")
+    if not (who or "").strip():
+        raise ValueError("请先填写标注人")
+    sec = [x for x in dict.fromkeys(secondary or []) if tx.is_leaf(x) and x != main_sub][:MAX_SECONDARY]
+    cur = task_category(t)
+    keep = (t.constraints or {}).get("video_category_ai") or (cur if cur.get("source") != "human" else None)
+    set_task_category(t, {"main_sub": main_sub, "main_dim": tx.sub(main_sub)["dim"], "secondary": sec,
+                          "form": form or cur.get("form") or "plot", "confidence": 1.0, "source": "human",
+                          "reason": note or "人工标注确认"})
+    t.constraints = {**t.constraints, "video_category": {**t.constraints["video_category"], "reviewer": who.strip(), "note": note,
+                                                         "at": time.strftime("%Y-%m-%d %H:%M")},
+                     **({"video_category_ai": keep} if keep else {})}
+    s.flush()
+    return category_view(t)
+
+
+def category_agreement(s: Session) -> dict:
+    """Human vs model on tax-video-v1: main leaf, other leaves and content form, over tasks a person has labeled."""
+    n = 0
+    hit = {"main": 0, "secondary": 0, "form": 0}
+    for t in video_tasks(s):
+        v = category_view(t)
+        if not v["human"]:
+            continue
+        n += 1
+        for k in hit:
+            hit[k] += bool(v["agree"][k])
+    rate = {k: (hit[k] / n if n else None) for k in hit}
+    return {"taxonomy_version": tx.TAXONOMY_VERSION, "labeled": n, "agree": hit, "rate": rate, "overall": rate["main"]}
+
+
+def category_options() -> dict:
+    """Domains with their leaves, and the content forms, for the labeling editor."""
+    return {"taxonomy_version": tx.TAXONOMY_VERSION,
+            "domains": [{"id": d, "name": v["name"], "leaves": [{"id": x["id"], "name": x["name"]} for x in tx.subs() if x["dim"] == d]}
+                        for d, v in tx.dims().items()],
+            "forms": [{"id": k, "name": v["name"]} for k, v in tx.forms().items()], "max_secondary": MAX_SECONDARY}
+
+
 def video_tasks(s: Session, statuses=("published", "draft")) -> list[Task]:
     return list(s.scalars(select(Task).where(Task.domain_id == "video_agent", Task.status.in_(statuses)).order_by(Task.created_at)))
 
@@ -386,7 +467,7 @@ def derive(s: Session, sid: str, n: int = 3, mode: str = "auto") -> dict:
             system, user = tx.llm_prompt(sid, n, existing)
             data = llm.chat_json(system, user, model=TEXT_MODEL)
             pool = list(existing)
-            for it in data.get("tasks") or []:
+            for it in (data if isinstance(data, list) else data.get("tasks") or []):
                 text = str(it.get("prompt") or "").strip()
                 dup, sim = tx.too_close(text, pool)
                 if text and not dup:
@@ -433,7 +514,7 @@ DERIVE_METHOD = "video-taxonomy-v1"
 def retag_all(s: Session, mode: str = "off") -> dict:
     """Tag the request corpus and every video task with tax-video-v1 (qwen4-max when mode allows), refresh film titles."""
     req = tag_all(s, mode)
-    tasks = [t for t in video_tasks(s) if not tx.is_edit(t.prompt)]
+    tasks = [t for t in video_tasks(s) if not tx.is_edit(t.prompt) and task_category(t).get("source") != "human"]   # people win
     cats = classify_many([t.prompt for t in tasks], mode)
     for t, k in zip(tasks, cats):
         set_task_category(t, k)
@@ -639,7 +720,7 @@ def task_detail(s: Session, task_id: str) -> dict:
 
 # ====================================================================== B2 rubric-cat-v6
 def build_rubric(s: Session, t: Task, why: str = "") -> Rubric:
-    """A new rubric version from the task's video taxonomy category (rubric-video-v1)."""
+    """Create a fresh rubric using the current video generator."""
     cat = task_category(t)
     rows = rbk.build_video(t.prompt, cat, tx)
     version = (s.scalar(select(func.max(Rubric.version)).where(Rubric.task_id == t.id)) or 0) + 1
@@ -660,11 +741,11 @@ def build_rubric(s: Session, t: Task, why: str = "") -> Rubric:
     return rb
 
 
-GENERATORS = (rbk.GENERATOR, rbk.GENERATOR_VIDEO)
+GENERATORS = ("rubric-video-v1", rbk.GENERATOR, rbk.GENERATOR_VIDEO)
 
 
 def rubric_of(s: Session, t: Task, rebuild: bool = False) -> Rubric:
-    """The task's current rubric: the newest of rubric-cat-v6 (kept where it still matches) and rubric-video-v1."""
+    """Keep existing rubric versions readable until explicitly rebuilt."""
     rb = s.scalar(select(Rubric).where(Rubric.task_id == t.id, Rubric.generator.in_(GENERATORS)).order_by(Rubric.version.desc()).limit(1))
     return build_rubric(s, t) if rebuild or rb is None else rb
 
@@ -726,7 +807,7 @@ def compare_rubric(s: Session, t: Task) -> dict:
 def rubric_rows(s: Session, rb: Rubric) -> list[dict]:
     rows = []
     for c in s.scalars(select(RubricCriterion).where(RubricCriterion.rubric_id == rb.id).order_by(RubricCriterion.type, RubricCriterion.created_at)):
-        rows.append({"code": c.code, "dimension": c.dimension, "description": c.description, "group": c.expected,
+        rows.append({"aggregate": rbk.aggregate(c.code) if rb.generator == rbk.GENERATOR_VIDEO else "all", "code": c.code, "dimension": c.dimension, "description": c.description, "group": c.expected,
                      "verification": c.verification, "evaluation_scope": c.evaluation_scope, "weight": c.weight, "type": c.type,
                      "rationale": c.rationale, "weight_source": c.weight_source})
     order = {"交付硬性项": 0, "显式约束硬性项": 1}
@@ -735,11 +816,11 @@ def rubric_rows(s: Session, rb: Rubric) -> list[dict]:
     return rows
 
 
-def rubric_view(s: Session, task_id: str, rebuild: bool = False) -> dict:
+def rubric_view(s: Session, task_id: str, rebuild: bool = False, rubric_id: str = "") -> dict:
     t = s.get(Task, task_id)
     if t is None:
         raise KeyError(task_id)
-    rb = rubric_of(s, t, rebuild)
+    rb = s.get(Rubric,rubric_id) if rubric_id else rubric_of(s, t, rebuild)
     cat = task_category(t)
     rows = rubric_rows(s, rb)
     focus = {}
@@ -749,7 +830,7 @@ def rubric_view(s: Session, task_id: str, rebuild: bool = False) -> dict:
     steps = [
         {"step": "读取类别", "detail": (f"主叶子「{tx.leaf_label(cat['main_sub'])}」，内容形式「{tx.form_name(cat.get('form') or 'plot')}」"
                                     if main_ok else "没有类别：按剧情类默认")
-                                   + ("" if rb.generator == rbk.GENERATOR_VIDEO else "；沿用 rubric-cat-v6（与新分类对照一致）"),
+                                   + ("" if rb.generator == rbk.GENERATOR_VIDEO else f"；沿用 {rb.generator}"),
          "secondary": [tx.leaf_label(x) for x in cat.get("secondary") or [] if tx.is_leaf(x)]},
         {"step": "决定检查重点", "detail": "；".join(f"{g} {w:g} 分" for g, w in focus.items())},
         {"step": "生成评分项", "detail": f"硬性 {sum(1 for r in rows if r['type'] == 'hard')} 项、软性 {sum(1 for r in rows if r['type'] == 'soft')} 项，"
@@ -808,6 +889,8 @@ def _aspect_of(text: str) -> str:
 
 
 def load_va_project(pid: str) -> tuple[Path, dict]:
+    if not pid or Path(pid).name != pid or pid in (".",".."):
+        raise FileNotFoundError(pid)
     d = va_projects_dir() / pid
     return d, json.loads((d / "project.json").read_text(encoding="utf-8"))
 
@@ -833,6 +916,51 @@ def estimate_cost_cny(target_s: float, resolution: str = "720P", anchors: int = 
             "resolution": resolution, "rate_cny_per_s": rate, "cap_cny": COST_CAP_CNY}
 
 
+def candidates(s):
+    from .local_creation import media_mode
+    excluded = set(excluded_map())
+    hidden = visibility.hidden_task_ids(s)
+    briefs = {t.prompt.strip() for t in video_tasks(s) if t.id in hidden}
+    for e in s.scalars(select(Execution).where((Execution.context == CONTEXT) | Execution.task_id.in_(hidden))):
+        excluded.update((_v6(e).get("project_id"), (e.input or {}).get("project_id"), (e.config or {}).get("project_id")))
+    rows = []
+    for path in va_projects_dir().glob("*/project.json"):
+        pid = path.parent.name
+        if pid in excluded:
+            continue
+        try:
+            d, p = load_va_project(pid)
+            out = p.get("output") or {}
+            mode = p.get("media_mode_override") or p.get("media_mode") or media_mode(p)
+            film = d / (out.get("video") or "")
+            if (mode != "real" or p.get("hidden") or p.get("split") == "hidden" or p.get("task_id") in hidden
+                    or (p.get("brief") or "").strip() in briefs or not film.is_file()
+                    or not film.resolve().is_relative_to(d.resolve())):
+                continue
+            rows.append(dict(id=pid, title=film_title(p), duration_s=out.get("duration"), media_mode=mode,
+                             cost_cny=(p.get("cost") or {}).get("spent_cny"), finished_at=film.stat().st_mtime))
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return sorted(rows, key=lambda r: -r["finished_at"])
+
+
+def runnable(s):
+    hidden = visibility.hidden_task_ids(s)
+    gaps = {g["id"] for g in coverage(s)["gaps"]}
+    runs = _task_runs(s)
+    rows = []
+    for t in video_tasks(s, ("published",)):
+        if t.id in hidden or tx.is_edit(t.prompt):
+            continue
+        leaf = task_category(t).get("main_sub") or ""
+        real = any(not _v6(e).get("demo") for e in runs.get(t.id, []))
+        derived = t.generation_method == DERIVE_METHOD
+        rows.append(dict(id=t.id, prompt=t.prompt, main_sub=leaf, main_dim_zh=tx.leaf_label(leaf) if tx.is_leaf(leaf) else "未分类",
+                         source="派生" if derived else t.generation_method or t.source, has_real=real,
+                         priority=0 if derived and not real else 1 if leaf in gaps else 2))
+    return sorted(rows, key=lambda r: (r["priority"], r["has_real"]))
+
+
 def import_project(s: Session, pid: str, *, task_id: str = "", data_kind: str = REAL, origin: str = "import") -> dict:
     """S6: bring a finished Video Agent project in as the real execution of a formal task (label status: pending).
     Never through the 'local creation' sync, which keeps its records out of every dataset (产品优化方案 S6 note)."""
@@ -845,13 +973,15 @@ def import_project(s: Session, pid: str, *, task_id: str = "", data_kind: str = 
         t = s.get(Task, task_id)
     else:
         ensure_taxonomy(s)
-        cat = _slim(classify_many([brief])[0])
+        cat = _slim(classify_many([brief], mode="auto")[0])
         req = _requirement(s, brief, "real", "real-run", intent=film_title(p))
         t = _task(s, req, brief, status="published", method="real-import", source="real", cat=cat, title=film_title(p) or brief[:30],
                   extra={"target_duration_s": (p.get("settings") or {}).get("target_duration"), "aspect": (p.get("settings") or {}).get("aspect")})
         t.expected_deliverables = {"film": {"duration_s": float((p.get("settings") or {}).get("target_duration") or 0) or _duration_of(brief),
                                             "aspect": (p.get("settings") or {}).get("aspect") or _aspect_of(brief)}}
     rb = rubric_of(s, t)
+    if rb.generator != rbk.GENERATOR_VIDEO:
+        rb = build_rubric(s, t, "新执行使用当前评分标准")
     from . import posttrain
     av = posttrain._agent_version(s)
     out = p.get("output") or {}
@@ -924,14 +1054,22 @@ def _trim(v, n: int = 1500):
     return v if len(t) <= n else {"_truncated": t[:n]}
 
 
-_RUNS: dict[str, dict] = {}
+def recover_runs(s):
+    for rec in s.scalars(select(PosttrainRecord).where(PosttrainRecord.kind == "v6_real_run")):
+        if rec.data.get("status") == "running":
+            rec.data = {**rec.data, "status": "interrupted", "error": "Studio 已重启，出片后可从候选列表导入"}
+
+
+def recent_runs(s):
+    from .posttrain import records
+    return records(s, "v6_real_run")
 
 
 def start_real_run(s: Session, task_id: str, *, confirm_cost: bool = False, cap_cny: float | None = None,
                    resolution: str = "720P") -> dict:
     """Explicit real-film mode (B3): estimate first, refuse above the cap unless confirmed, then drive the agent in a thread."""
     t = s.get(Task, task_id)
-    if t is None or t.status != "published":
+    if t is None or t.status != "published" or tx.is_edit(t.prompt) or t.id in visibility.hidden_task_ids(s):
         raise ValueError("只有已发布的正式任务可以跑真实成片（草稿先在任务与分类页确认）")
     target = float(((t.expected_deliverables or {}).get("film") or {}).get("duration_s") or _duration_of(t.prompt) or 60)
     est = estimate_cost_cny(target, resolution)
@@ -944,7 +1082,14 @@ def start_real_run(s: Session, task_id: str, *, confirm_cost: bool = False, cap_
     except Exception as e:  # noqa: BLE001
         return {"started": False, "estimate": est, "reason": f"连不上视频 Agent（{config.VIDEO_AGENT_URL}）：{str(e)[:80]}"}
     run_id = new_id("v6run")
-    _RUNS[run_id] = {"task_id": task_id, "status": "running", "started_at": time.time(), "estimate": est, "cap_cny": cap}
+    initial = dict(task_id=task_id, status="running", started_at=time.time(), estimate=est, cap_cny=cap)
+    s.add(PosttrainRecord(id=run_id, kind="v6_real_run", ref=task_id, data=initial))
+    s.commit()  # Make the run visible before the worker starts.
+
+    def finish(**fields):
+        from ..core.db import session
+        with session() as db:
+            db.get(PosttrainRecord, run_id).data = {**initial, **fields}
 
     def work():
         from . import posttrain
@@ -954,16 +1099,19 @@ def start_real_run(s: Session, task_id: str, *, confirm_cost: bool = False, cap_
             spent = float((p.get("cost") or {}).get("spent_cny") or 0)
             with db() as s2:
                 r = import_project(s2, p["id"], task_id=task_id, origin="v6-real-run")
-            _RUNS[run_id].update(status="done", execution_id=r["execution_id"], project_id=p["id"], seconds=secs, spent_cny=spent)
+            finish(status="done", execution_id=r["execution_id"], project_id=p["id"], seconds=secs, spent_cny=spent)
         except Exception as e:  # noqa: BLE001
-            _RUNS[run_id].update(status="failed", error=str(e)[:300])
+            finish(status="failed", error=str(e)[:300])
 
     threading.Thread(target=work, daemon=True).start()
     return {"started": True, "run_id": run_id, "estimate": est}
 
 
 def run_status(run_id: str) -> dict:
-    return _RUNS.get(run_id) or {"status": "unknown"}
+    from ..core.db import session
+    with session() as s:
+        rec = s.get(PosttrainRecord, run_id)
+        return rec.data if rec and rec.kind == "v6_real_run" else {"status": "unknown"}
 
 
 # ====================================================================== B3 demo samples (labelled 演示数据)
@@ -1129,8 +1277,8 @@ def _omni_slice(path: Path, start: float, dur: float) -> bytes:
     return data
 
 
-def _omni_call(prompt: str, clip: bytes, timeout: float = 180) -> dict:
-    body = {"model": OMNI_MODEL, "stream": True, "modalities": ["text"], "messages": [{"role": "user", "content": [
+def _omni_call(prompt: str, clip: bytes, timeout: float = 180) -> dict | list:
+    body = {"model": OMNI_MODEL, "stream": True, "stream_options": {"include_usage": True}, "modalities": ["text"], "messages": [{"role": "user", "content": [
         {"type": "video_url", "video_url": {"url": "data:;base64," + base64.b64encode(clip).decode()}},
         {"type": "text", "text": prompt}]}]}
     text = []
@@ -1145,7 +1293,10 @@ def _omni_call(prompt: str, clip: bytes, timeout: float = 180) -> dict:
             if pl == "[DONE]":
                 break
             try:
-                for ch in json.loads(pl).get("choices") or []:
+                packet = json.loads(pl)
+                if packet.get("usage"):
+                    llm.report_usage(OMNI_MODEL, packet["usage"])
+                for ch in packet.get("choices") or []:
                     if (ch.get("delta") or {}).get("content"):
                         text.append(ch["delta"]["content"])
             except ValueError:
@@ -1162,7 +1313,35 @@ def _norm_item(code: str, x: dict, source: str) -> dict:
                    conf=min(1.0, max(0.0, float(x.get("confidence") or 0.5))), source=source)
 
 
-def annotate(s: Session, e: Execution, mode: str = "auto") -> dict:
+def attribute_refs(project, result):
+    if result.get("verdict") != "fail":
+        return
+    evidence = " ".join(map(str, result.get("evidence") or []))
+    times = [60 * int(m) + int(s) for m, s in re.findall(r"(\d+):(\d+)", evidence)]
+    shots = {sh["id"]: sh for sh in project.get("shots", [])}
+    start = 0
+    for seg in project.get("segments", []):
+        end = start + float(seg.get("duration") or 0)
+        ids = seg.get("shot_ids") or []
+        hit = any(start <= t < end for t in times) or seg["id"] in evidence
+        start = end
+        refs = seg.get("sent_refs", seg.get("refs"))
+        if refs is None:
+            continue
+        for sid in ids:
+            if not hit and sid not in evidence:
+                continue
+            sh = shots.get(sid, {})
+            text = " ".join(str(sh.get(k) or "") for k in ("action","dialogue","narration","start_state","end_state","prop_states"))
+            for a in project.get("anchors", []):
+                name = a.get("name")
+                if name and name in text and a["id"] not in refs and name in (result.get("reason","") + evidence):
+                    result.update(failure_stage="片段提示词", failure_owner="agent",
+                                  reason=f"{seg['id']} 提到{name}但没有附 @{name} 参考图。"+result["reason"])
+                    return
+
+
+def annotate(s: Session, e: Execution, mode: str = "auto", *, reuse: Annotation | None = None) -> dict:
     """Layers 1 and 2 of the funnel; writes one Annotation. Layer 3 (review) is arbitrate()."""
     v = _v6(e)
     rb = s.get(Rubric, v.get("rubric_id")) if v.get("rubric_id") else None
@@ -1186,14 +1365,28 @@ def annotate(s: Session, e: Execution, mode: str = "auto") -> dict:
     text_rows = [r for r in rows if r["verification"] == "llm:text"]
     film_rows = [r for r in rows if r["verification"] == "omni:film"]
     calls = []
+    saved_slices = []
+    if reuse is not None:
+        if not use or reuse.execution_id != e.id or reuse.rubric_id != rb.id:
+            raise ValueError("切片复用要求相同的执行和评分标准")
+        saved_slices = [c for c in reuse.stage_verdicts["calls"] if c["model"] == OMNI_MODEL]
+        for row in reuse.results:
+            if row.get("verification") == "llm:text" and row["source"] == TEXT_MODEL:
+                results[row["code"]] = dict(row)
+        if any(r["code"] not in results for r in text_rows):
+            raise ValueError("文本项未完成，无法只补切片")
+        calls.append({"model": TEXT_MODEL, "items": len(text_rows), "reused": reuse.id})
     if text_rows:
-        if use:
+        if use and reuse is None:
             try:
                 system, user = ank.text_messages(text_rows, rubric_focus(rb, cat), _context_text(fx))
                 data = llm.chat_json(system, user, model=TEXT_MODEL)
-                got = {str(i.get("code")): i for i in data.get("items") or []}
+                got = {str(i.get("code")): i for i in _items(data)}
                 for r in text_rows:
-                    results[r["code"]] = _norm_item(r["code"], got.get(r["code"], {}), TEXT_MODEL)
+                    if r["code"] not in got:
+                        calls.append({"model": TEXT_MODEL, "error": "缺少评分项 " + r["code"]})
+                        continue
+                    results[r["code"]] = _norm_item(r["code"], got[r["code"]], TEXT_MODEL)
                 calls.append({"model": TEXT_MODEL, "items": len(text_rows)})
             except Exception as err:  # noqa: BLE001
                 calls.append({"model": TEXT_MODEL, "error": str(err)[:200]})
@@ -1209,22 +1402,37 @@ def annotate(s: Session, e: Execution, mode: str = "auto") -> dict:
         if use and fp:
             dur = float(fx["film"].get("duration_s") or 0)
             n = max(1, int(-(-dur // ank.SLICE_S)))
+            if reuse is not None and len(saved_slices) != n:
+                raise ValueError("原标注的切片数量不一致")
             parts: dict[str, list] = {r["code"]: [] for r in film_rows}
             for k in range(n):
                 st0 = k * dur / n
                 try:
-                    data = _omni_call(ank.film_prompt(film_rows, rubric_focus(rb, cat), st0, st0 + dur / n, _film_ctx(fx, st0, st0 + dur / n)),
-                                      _omni_slice(fp, st0, dur / n))
-                    got = {str(i.get("code")): i for i in data.get("items") or []}
+                    cached = saved_slices[k] if saved_slices else None
+                    if cached and not cached.get("error"):
+                        got = cached["items"]
+                    else:
+                        prompt = ank.film_prompt(film_rows, rubric_focus(rb, cat), st0, st0 + dur / n, _film_ctx(fx, st0, st0 + dur / n))
+                        if cached:
+                            prompt += "\n仅输出合法 JSON。字符串内引用对白使用中文引号，避免未转义的英文双引号。"
+                        data = _omni_call(prompt, _omni_slice(fp, st0, dur / n))
+                        got = {str(i.get("code")): i for i in _items(data)}
                     for r in film_rows:
                         if r["code"] in got:
                             parts[r["code"]].append(got[r["code"]])
-                    calls.append({"model": OMNI_MODEL, "slice": f"{ank.ts(st0)}-{ank.ts(st0 + dur / n)}"})
+                    calls.append({"model": OMNI_MODEL, "slice": f"{ank.ts(st0)}-{ank.ts(st0 + dur / n)}", "items": got})
+                    if cached:
+                        calls[-1]["retried" if cached.get("error") else "reused"] = reuse.id
+                    if parts.keys() - got.keys():
+                        calls[-1]["error"] = "缺少评分项 " + ",".join(sorted(parts.keys() - got.keys()))
                 except Exception as err:  # noqa: BLE001
                     calls.append({"model": OMNI_MODEL, "slice": f"{ank.ts(st0)}", "error": str(err)[:200]})
             for r in film_rows:
                 if parts[r["code"]]:
-                    results[r["code"]] = ank.merge_slices(r["code"], [_norm_item(r["code"], x, OMNI_MODEL) for x in parts[r["code"]]])
+                    pieces = [_norm_item(r["code"], x, OMNI_MODEL) for x in parts[r["code"]]]
+                    if len(pieces) < n:
+                        pieces.append(ank.res(r["code"], "uncertain", "切片结果不完整", stage="", conf=0.3, source="offline"))
+                    results[r["code"]] = ank.merge_slices(r["code"], pieces, r["aggregate"])
         for r in film_rows:
             if r["code"] not in results:
                 if spec and r["code"] in spec["film_items"]:
@@ -1234,10 +1442,15 @@ def annotate(s: Session, e: Execution, mode: str = "auto") -> dict:
                                                  source="demo")
                 else:
                     results[r["code"]] = ank.offline(r, fx)
+    if not fx.get("demo") and v.get("project_id"):
+        project = load_va_project(v["project_id"])[1]
+        for row in film_rows:
+            attribute_refs(project, results[row["code"]])
     summary = ank.combine(rows, results)
     if board["ok"] is False:
         summary["review_reasons"].append(f"分镜字段：{board['reason']}")
         summary["needs_review"] = True
+    _set_v6(e, review_id=None, review_kind=None)
     ann = Annotation(id=new_id("ann"), execution_id=e.id, rubric_id=rb.id, judge=FUNNEL_JUDGE,
                      judge_version=f"{FUNNEL_VERSION}+{ank.SKILL_VERSION}+{rbk.SKILL_VERSION}" + (f"+{TEXT_MODEL}+{OMNI_MODEL}" if use else "+offline"),
                      scoring_version="v6-weighted-70", results=[{**results[r["code"]], "title": r["description"], "type": r["type"],
@@ -1262,7 +1475,37 @@ def annotate(s: Session, e: Execution, mode: str = "auto") -> dict:
     return {"annotation_id": ann.id, **summary, "models": use}
 
 
-def arbitrate(s: Session, e: Execution, mode: str = "auto") -> dict:
+def review_decision(data, rows=None, results=None):
+    """Only accept an unambiguous whole-film decision, never infer a verdict from a single issue."""
+    # A changes-only array is an item-level review. Apply the existing hard gate and weights.
+    changes = data if isinstance(data, list) else data.get("changes") if isinstance(data, dict) and not data.get("decision") else None
+    if rows and results and isinstance(changes, list) and changes and all(
+            isinstance(x, dict) and isinstance(x.get("code"), str) and x["code"] in results
+            and x.get("from") == results[x["code"]]["verdict"] and x.get("to") in ("pass","fail","uncertain")
+            and isinstance(x.get("why"), str) and x["why"].strip() for x in changes):
+        if len({x["code"] for x in changes}) != len(changes):
+            raise ValueError("复核返回重复评分项")
+        after = {c:dict(x) for c,x in results.items()}
+        for x in changes:
+            after[x["code"]].update(verdict=x["to"], score={"pass":1.0,"fail":0.0,"uncertain":0.5}[x["to"]])
+        final = ank.combine(rows, after)
+        return dict(decision="overturn" if any(x["from"]!=x["to"] for x in changes) else "accept",
+                    changes=changes, final_verdict=final["verdict"],
+                    reason=f"模型返回逐项复核清单，按原硬性门槛及权重重算为 {final['score']} 分。" +
+                           "；".join(x["why"] for x in changes))
+    options = _items(data) if isinstance(data, list) else []
+    if isinstance(data, dict):
+        options = [data, data.get("result"), data.get("summary"), data.get("final")]
+        if data.get("items") or data.get("results"):
+            options.extend(_items(data))
+    finals = [x for x in options if isinstance(x, dict)
+              and x.get("decision") in ("accept", "overturn") and x.get("final_verdict") in ("pass", "fail")]
+    if len(finals) != 1:
+        raise ValueError("仲裁缺少唯一有效的整片 decision 和 final_verdict")
+    return finals[0]
+
+
+def arbitrate(s: Session, e: Execution, mode: str = "auto", *, saved_reply=None) -> dict:
     """Layer 3: review_arbiter decides every open review item (labelled AI 复核). A human review later always wins."""
     v = _v6(e)
     ann = s.get(Annotation, v.get("annotation_id")) if v.get("annotation_id") else None
@@ -1274,12 +1517,14 @@ def arbitrate(s: Session, e: Execution, mode: str = "auto") -> dict:
     summary["review_reasons"] = list(ann.review_reasons or [])
     t = s.get(Task, e.task_id)
     out = None
-    if models_on(mode) and not _v6(e).get("demo"):
+    fallback = "离线模式或演示样本"
+    if (saved_reply is not None or models_on(mode)) and not _v6(e).get("demo"):
         try:
             system, user = arb.messages(t.prompt, rows, results, summary)
-            d = llm.chat_json(system, user, model=TEXT_MODEL)
-            out = {"decision": d.get("decision") if d.get("decision") in ("accept", "overturn") else "accept",
-                   "final_verdict": d.get("final_verdict") if d.get("final_verdict") in ("pass", "fail") else summary["verdict"],
+            d = saved_reply if saved_reply is not None else llm.chat_json(system, user, model=TEXT_MODEL)
+            d = review_decision(d, rows, results)
+            fallback = ""
+            out = {"decision": d["decision"], "final_verdict": d["final_verdict"],
                    "changes": [c for c in d.get("changes") or [] if isinstance(c, dict) and c.get("code") in results],
                    "reason": str(d.get("reason") or "")[:500], "confidence": float(d.get("confidence") or 0.7), "source": TEXT_MODEL}
             w = {r["code"]: r["weight"] for r in rows}
@@ -1291,18 +1536,22 @@ def arbitrate(s: Session, e: Execution, mode: str = "auto") -> dict:
             out["score"] = round(sum(w[c] * after[c]["score"] for c in after if c in w) * 100 / (sum(w.values()) or 100), 1)
         except Exception as err:  # noqa: BLE001
             out = None
+            fallback = str(err)[:200] or type(err).__name__
             summary["review_reasons"].append(f"模型仲裁失败，改用离线仲裁：{str(err)[:80]}")
     if out is None:
         out = arb.offline(rows, results, summary)
+        if fallback != "离线模式或演示样本":
+            out["reason"] = out["reason"].replace("未调用模型", "模型仲裁失败")
+    out.update(source="offline" if fallback else TEXT_MODEL, fallback_reason=fallback)
     hr = HumanReview(id=new_id("hr"), execution_id=e.id, annotation_id=ann.id, reviewer=arb.REVIEWER + f"（{arb.SKILL_VERSION}）",
-                     decision="confirm" if out["decision"] == "accept" else "override", overrides=out["changes"],
-                     final_success=out["final_verdict"] == "pass", final_score=float(out.get("score") or summary["score"]) / 100,
+                     decision="confirm" if out["decision"] == "accept" else "override", overrides={k: out[k] for k in ("changes", "source", "fallback_reason")},
+                     final_success=out["final_verdict"] == "pass", final_score=float(out.get("score", summary["score"])) / 100,
                      final_failure_category=ann.failure_category, notes=out["reason"])
     s.add(hr)
     for it in s.scalars(select(ReviewItem).where(ReviewItem.execution_id == e.id, ReviewItem.status == "open")):
         it.status = "closed"
     _set_v6(e, label_status="reviewed", review_id=hr.id, reviewed_at=time.time(), verdict=out["final_verdict"],
-            score=out.get("score") or summary["score"], review_kind="AI 复核")
+            score=out.get("score", summary["score"]), review_kind="AI 复核")
     s.flush()
     return {"review_id": hr.id, **out}
 
@@ -1349,14 +1598,14 @@ def execution_detail(s: Session, exe_id: str) -> dict:
           s.scalars(select(ToolCall).where(ToolCall.execution_id == e.id).order_by(ToolCall.seq))]
     ann = s.get(Annotation, v["annotation_id"]) if v.get("annotation_id") else None
     hr = s.get(HumanReview, v["review_id"]) if v.get("review_id") else None
-    return {**_exec_row(s, e), "events": ev, "tool_calls": tc, "film_url": f"/api/line/film/{e.id}" if film_path(e) else "",
+    return {**_exec_row(s, e), "online": models_on(), "events": ev, "tool_calls": tc, "film_url": f"/api/line/film/{e.id}" if film_path(e) else "",
             "annotation": None if ann is None else {"id": ann.id, "results": ann.results, "score": round(ann.weighted_score * 100, 1),
                                                     "hard_pass": ann.hard_pass, "verdict": ann.verdict, "review_reasons": ann.review_reasons,
                                                     "failure_stage": ann.failure_category, "confidence": ann.confidence,
                                                     "judge_version": ann.judge_version, "layer1": (ann.stage_verdicts or {}).get("layer1"),
                                                     "board": (ann.stage_verdicts or {}).get("board"), "calls": (ann.stage_verdicts or {}).get("calls"),
                                                     "film": (ann.stage_verdicts or {}).get("film"), "models": (ann.stage_verdicts or {}).get("models")},
-            "review": None if hr is None else {"id": hr.id, "reviewer": hr.reviewer, "decision": hr.decision, "changes": hr.overrides,
+            "review": None if hr is None else {"id": hr.id, "reviewer": hr.reviewer, "decision": hr.decision, **(hr.overrides if isinstance(hr.overrides, dict) else {"changes": hr.overrides}),
                                                "final_success": hr.final_success, "final_score": round(hr.final_score * 100, 1), "reason": hr.notes},
             "gate": gate(s, e)}
 
@@ -1425,7 +1674,7 @@ def gate(s: Session, e: Execution) -> dict:
     return {"ok": True, "reason": f"已标注、{v.get('review_kind') or '已复核'}，结论 {v.get('verdict')}"}
 
 
-def build_version(s: Session, note: str = "") -> dict:
+def build_version(s: Session, note: str = "", *, source_splits: dict | None = None) -> dict:
     """A new formal dataset version holding every v6 execution that passes the gate; the rest are listed with the reason."""
     ds = s.scalar(select(Dataset).where(Dataset.name == DATASET_NAME))
     if ds is None:
@@ -1435,14 +1684,18 @@ def build_version(s: Session, note: str = "") -> dict:
         s.flush()
     included, blocked = [], []
     for e in s.scalars(select(Execution).where(Execution.context == CONTEXT).order_by(Execution.created_at)):
+        if source_splits is not None and e.id not in source_splits:
+            continue
         g = gate(s, e)
         (included if g["ok"] else blocked).append((e, g))
+    if source_splits is not None and len(included) != len(source_splits):
+        raise ValueError("重标集未全部通过入集门禁")
     if not included:
         return {"created": False, "reason": "没有通过门禁的样本", "blocked": [{"execution_id": e.id, "reason": g["reason"]} for e, g in blocked]}
     n = (s.scalar(select(func.max(DatasetVersion.version)).where(DatasetVersion.dataset_id == ds.id)) or 0) + 1
     from .dataset import split_for
     ver = DatasetVersion(id=new_id("dv"), dataset_id=ds.id, version=n, status="published", split_policy="split-v2",
-                         rubric_version=rbk.GENERATOR, sample_count=len(included),
+                         rubric_version=rubric_header(s, [_v6(e).get("rubric_id") for e, _ in included]), sample_count=len(included),
                          changelog=note or f"V6 正式版本 v{n}：{len(included)} 条真实成片样本（标注 {ank.SKILL_VERSION}、复核 {arb.SKILL_VERSION}）",
                          checks={"gate": "标注和复核完成、真实成片、非演示数据、未被排除", "blocked": len(blocked)})
     s.add(ver)
@@ -1450,13 +1703,18 @@ def build_version(s: Session, note: str = "") -> dict:
     for e, _g in included:
         v = _v6(e)
         t = s.get(Task, e.task_id)
-        s.add(DatasetSample(id=new_id("dsm"), version_id=ver.id, task_id=e.task_id, split=split_for(t.group_key),
+        s.add(DatasetSample(id=new_id("dsm"), version_id=ver.id, task_id=e.task_id, split=source_splits[e.id] if source_splits is not None else split_for(t.group_key),
                             sample_type="reference" if v.get("verdict") == "pass" else "negative", reference_execution_id=e.id,
                             rubric_id=v.get("rubric_id"), labels={"verdict": v.get("verdict"), "score": v.get("score"),
                                                                  "review": v.get("review_kind"), "annotation_id": v.get("annotation_id")}))
     s.flush()
     return {"created": True, "dataset_id": ds.id, "version_id": ver.id, "version": n, "included": [e.id for e, _ in included],
             "blocked": [{"execution_id": e.id, "title": _v6(e).get("title"), "reason": g["reason"]} for e, g in blocked]}
+
+
+def rubric_header(s, ids):
+    names = sorted(set(s.scalars(select(Rubric.generator).where(Rubric.id.in_(ids)))))
+    return names[0] if len(names) == 1 else "混合" if names else "未知"
 
 
 def versions(s: Session) -> list[dict]:
@@ -1467,9 +1725,9 @@ def versions(s: Session) -> list[dict]:
     for v in s.scalars(select(DatasetVersion).where(DatasetVersion.dataset_id == ds.id).order_by(DatasetVersion.version.desc())):
         samples = list(s.scalars(select(DatasetSample).where(DatasetSample.version_id == v.id)))
         out.append({"id": v.id, "version": v.version, "status": v.status, "changelog": v.changelog, "created_at": v.created_at,
-                    "rubric_version": v.rubric_version, "checks": v.checks,
-                    "samples": [{"id": x.id, "task_id": x.task_id, "split": x.split, "type": x.sample_type,
-                                 "execution_id": x.reference_execution_id, "labels": x.labels,
+                    "rubric_version": rubric_header(s, [x.rubric_id for x in samples]), "checks": v.checks,
+                    "samples": [{"id": "***" + x.id[-4:], "task_id": None, "split": "hidden"} if x.split == "hidden" else {"id": x.id, "task_id": x.task_id, "split": x.split, "type": x.sample_type,
+                                 "execution_id": x.reference_execution_id, "rubric_id": x.rubric_id, "labels": x.labels,
                                  "task": (s.get(Task, x.task_id).prompt[:60] if s.get(Task, x.task_id) else "")} for x in samples]})
     return out
 
@@ -1485,7 +1743,7 @@ def overview(s: Session) -> dict:
                       "gaps": len(cov["gaps"]), "subclasses": len(cov["rows"])},
             "runs": {"real": len(real), "real_films": sum(1 for e in real if film_path(e)), "demo": len(demo),
                      "spent_cny": round(sum(float(_v6(e).get("cost_cny") or 0) for e in real), 2)},
-            "labels": {"annotated": sum(1 for e in ex if _v6(e).get("annotation_id")),
+            "labels": {"candidates": len(candidates(s)), "annotated": sum(1 for e in ex if _v6(e).get("annotation_id")),
                        "reviewed": sum(1 for e in ex if _v6(e).get("label_status") == "reviewed"),
                        "pending": sum(1 for e in ex if _v6(e).get("label_status") in ("pending", None)),
                        "needs_review": sum(1 for e in ex if _v6(e).get("label_status") == "needs_review")},

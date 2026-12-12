@@ -100,17 +100,40 @@ def get_budget_limit(pid: str, s: dict | None = None) -> float:
     return float(s.get("budget_limit_cny") or 500.0)
 
 
+import threading
+_budget_lock = threading.RLock()
+_pending = {}
+
+
+@contextmanager
+def reserve(pid, amount, cfg):
+    """Count in-flight generations until the provider audit records their final cost."""
+    with _budget_lock:
+        check_budget(pid, amount, cfg)
+        _pending[pid] = _pending.get(pid, 0) + amount
+    try:
+        yield
+    finally:
+        with _budget_lock:
+            _pending[pid] = round(_pending[pid] - amount, 4)
+            if not _pending[pid]:
+                del _pending[pid]
+
+
 def check_budget(pid: str, next_cost_cny: float, s: dict | None = None) -> float:
     """Verify spending `next_cost_cny` stays within the project cap and, while a run is open,
     within that run's own cap (spec §5.4, R7). Returns current spent."""
     s = s or settings.load()
     limit = get_budget_limit(pid, s)
+    if (store.get(pid).get("settings") or {}).get("pipeline") == "native":
+        limit = min(limit, float(s.get("film_cap_cny", 100)), float(s.get("budget_limit_cny",500)))
     p = store.get(pid)
     cost = p.get("cost") or {}
     spent = float(cost.get("spent_cny") or 0.0)
+    next_cost_cny += _pending.get(pid, 0)
     if spent + next_cost_cny > limit:
         raise BudgetExceededError(
-            f"触发项目预算熔断：当前已累计约 ¥{spent:.2f}，本次预计 ¥{next_cost_cny:.2f}，超出上限 ¥{limit:.2f}"
+            f"触发项目预算熔断：当前已累计约 ¥{spent:.2f}，本次预计 ¥{next_cost_cny:.2f}，超出上限 ¥{limit:.2f}。请确认并在设置中调整上限后继续"
         )
     run = cost.get("run") or {}
     if run.get("cap_cny"):
@@ -131,6 +154,8 @@ def budget_run(pid: str, cap_cny: float, label: str = ""):
     cost can be audited afterwards."""
     with store.edit(pid) as p:
         cost = p.setdefault("cost", {"spent_cny": 0.0, "limit_cny": get_budget_limit(pid), "calls": 0})
+        if (p.get("settings") or {}).get("pipeline") == "native":
+            cap_cny = min(cap_cny, float(settings.load().get("film_cap_cny", 100)))
         cost["run"] = {"label": label, "cap_cny": float(cap_cny), "start_spent": float(cost.get("spent_cny") or 0.0),
                        "started_at": time.time()}
     status = "finished"
@@ -709,8 +734,9 @@ LIPSYNC_PROMPT = ('这段视频里的角色应当说出台词：「{text}」。�
                   '"lip_sync": "good|poor|no_mouth_motion|not_visible", "evidence": "具体看到/听到了什么"}}')
 
 
-def _omni_video_json(key: str, base: str, model: str, b64_video: str, prompt: str) -> dict:
+def _omni_video_json(key: str, base: str, model: str, b64_video: str, prompt: str, images=()) -> dict:
     payload = {"model": model, "stream": True, "messages": [{"role": "user", "content": [
+        *[{"type":"image_url", "image_url":{"url":"data:image/jpeg;base64," + img}} for img in images],
         {"type": "video_url", "video_url": {"url": f"data:;base64,{b64_video}"}},
         {"type": "text", "text": prompt}]}]}
     r = requests.post(f"{base}/chat/completions", headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},

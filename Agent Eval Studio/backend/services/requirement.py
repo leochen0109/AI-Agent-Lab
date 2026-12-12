@@ -194,6 +194,7 @@ def parse(text: str, use_llm: bool = True) -> dict:
     if use_llm and llm.available():
         try:
             q = llm.chat_json(LLM_SYS, text)
+            q = llm.single_object(q)
             filled = []
             for k in ("subject", "setting", "time_of_day", "action", "style", "duration_s", "aspect_ratio", "resolution"):
                 if not p.get(k) and q.get(k) not in (None, "", "null"):
@@ -529,7 +530,7 @@ def generate_tasks_llm(s: Session, req: Requirement, n: int = 4) -> tuple[list[T
             answer = llm.chat_json(TASKGEN_SYS.format(n=n), req.text)
             existing = {t.fingerprint for t in s.scalars(select(Task))}
             out = []
-            for item in (answer.get("tasks") or [])[:n]:
+            for item in (answer if isinstance(answer,list) else answer.get("tasks") or [])[:n]:
                 prompt = item.get("prompt").strip() if isinstance(item, dict) and isinstance(item.get("prompt"), str) else ""
                 if not prompt or len(prompt) > 2000 or fingerprint(prompt) in existing:
                     continue

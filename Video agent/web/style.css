@@ -425,13 +425,13 @@ input,textarea,select{background:#141418;border-color:#26262B}
 .msg.user .bubble{background:#2A1650;border-color:#3B2470}
 
 /* the small jellyfish on the composer (our own character) */
-.mascot{position:absolute;right:18px;top:-74px;width:150px;height:140px;z-index:3;pointer-events:none;animation:mbob 3.2s ease-in-out infinite;transform-origin:50% 90%}
-@keyframes mbob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+.mascot{position:absolute;filter:drop-shadow(0 0 4px #6035ff88);right:18px;top:-74px;width:150px;height:140px;z-index:3;pointer-events:none;animation:mbob 3.2s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes mbob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translate(-11px,-13px) rotate(-8deg)}}
 .mascot .t{transform-box:fill-box;transform-origin:50% 0;animation:msway 2.4s ease-in-out infinite}
 .mascot .t:nth-child(2){animation-delay:-.4s}.mascot .t:nth-child(3){animation-delay:-.8s}.mascot .t:nth-child(4){animation-delay:-1.2s}.mascot .t:nth-child(5){animation-delay:-1.6s}
 @keyframes msway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
 .mascot .bell{transform-box:fill-box;transform-origin:50% 100%;animation:mpulse 3.2s ease-in-out infinite}
-@keyframes mpulse{0%,100%{transform:scale(1,1)}45%{transform:scale(1.05,.94)}}
+@keyframes mpulse{0%,100%{transform:scale(1,1)}45%{transform:scale(1.09,.88)}}
 .mascot .spark{opacity:0;animation:mtw 2.8s ease-in-out infinite}
 @keyframes mtw{0%,70%,100%{opacity:0}80%{opacity:1}}
 

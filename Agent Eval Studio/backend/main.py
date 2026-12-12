@@ -20,6 +20,8 @@ from .services import recovery
 async def lifespan(_app: FastAPI):
     if recovery.claim_data_dir(config.DATA_DIR / "server.lock"):
         with session() as s:
+            from .services.v6line import recover_runs
+            recover_runs(s)
             recovery.recover(s)      # nothing is running yet: close what the last process left open
     yield
 

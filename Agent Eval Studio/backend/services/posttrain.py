@@ -143,7 +143,7 @@ def _llm_briefs(code: str, plan: list[dict]) -> list[str]:
                              boundary="；".join(lf.get("boundary") or []), examples="；".join(lf.get("examples") or []),
                              plan="\n".join(lines))
     ans = llm.chat_json(sys, f"请写 {len(plan)} 条。")
-    return [str(t.get("brief") or "").strip() for t in (ans.get("tasks") or []) if isinstance(t, dict)][:len(plan)]
+    return [str(t.get("brief") or "").strip() for t in (ans if isinstance(ans,list) else ans.get("tasks") or []) if isinstance(t, dict)][:len(plan)]
 
 
 def generate_tasks(s: Session, code: str, n: int = 4, use_llm: bool = True, salt: int | None = None) -> dict:

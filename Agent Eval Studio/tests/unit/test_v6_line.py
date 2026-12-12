@@ -121,6 +121,8 @@ def test_coverage_gaps_and_derived_drafts_are_not_duplicates():
         ids = [d["id"] for d in r["drafts"]]
         assert sorted(L.confirm_drafts(s, ids)["published"]) == sorted(ids)
         assert s.get(Task, ids[0]).status == "published"
+        can_run = {x["id"]:x for x in L.runnable(s)}
+        assert all(can_run[i]["priority"] == 0 and not can_run[i]["has_real"] for i in ids)
 
 
 def test_rubric_view_and_api_routes():
@@ -131,10 +133,10 @@ def test_rubric_view_and_api_routes():
         t = s.scalar(select(Task).where(Task.status == "published", Task.domain_id == "video_agent"))
         tid = t.id
     v = c.get(f"/api/line/b2/rubric/{tid}").json()
-    assert v["rubric"]["generator"] in ("rubric-cat-v6", "rubric-video-v1") and v["total"] == 100 and len(v["steps"]) == 4
+    assert v["rubric"]["generator"] in ("rubric-cat-v6", "rubric-video-v2") and v["total"] == 100 and len(v["steps"]) == 4
     v2 = c.post(f"/api/line/b2/rubric/{tid}/regenerate", json={}).json()
     assert v2["rubric"]["version"] == v["rubric"]["version"] + 1                 # versions only ever added
-    assert v2["rubric"]["generator"] == "rubric-video-v1"                          # a new rubric always comes from the video taxonomy
+    assert v2["rubric"]["generator"] == "rubric-video-v2"                          # a new rubric always comes from the video taxonomy
     assert c.get("/api/line/overview").status_code == 200
     assert {x["name"] for x in c.get("/api/line/skills").json()["skills"]} == {"video_taxonomy", "taxonomy", "rubric", "annotation", "review_arbiter"}
     assert c.get("/api/line/demo-evidence").status_code == 200
@@ -226,7 +228,7 @@ def test_reconcile_keeps_matching_rubrics_and_regenerates_conflicting_or_unmatch
         r = L.reconcile(s)
         kinds = {x["task_id"]: x["kind"] for x in r["rebuilt"]}
         assert kinds.get(boat.id) == "无法对照" and t.id not in kinds
-        assert L.rubric_of(s, boat).generator == "rubric-video-v1" and L.rubric_of(s, t).generator == "rubric-cat-v6"
+        assert L.rubric_of(s, boat).generator == "rubric-video-v2" and L.rubric_of(s, t).generator == "rubric-cat-v6"
         assert L._v6(e)["label_status"] == "reviewed"                                    # a matching rubric keeps its labels
 
 
@@ -350,3 +352,142 @@ def test_a_rubric_reason_with_the_same_category_on_both_sides_reads_sensibly():
     assert "其他叶子涉及的域有变化" in L.readable_why(old)
     other = "分类更新：评分标准生成时的分类（日常物品·办公用品，剧情）与现在的分类（角色·人类，剧情）不同"
     assert L.readable_why(other) == other
+
+
+def test_v63_parser_and_slices():
+    good = L.ank.res("H-NUM1","pass","12 公斤",stage="",evidence=["00:01"])
+    bad = L.ank.res("H-NUM1","fail","未出现",stage="剧本")
+    for raw in ([good], {"items":[good]}, {"results":[good]}):
+        assert L._items(raw)==[good]
+    assert not L._items(None) and not L._items([])
+    assert L.ank.merge_slices("H-NUM1",[bad,good],"any")["evidence"]==["00:01"]
+    assert L.ank.merge_slices("H-NUM1",[good,bad],"all")["verdict"]=="fail"
+
+
+def test_v63_refs():
+    p = {"shots":[{"id":"S03","end_state":"看见拖鞋"}],"anchors":[{"name":"拖鞋","id":"prop"}],
+         "segments":[{"id":"G01","shot_ids":["S03"],"refs":["prop"],"duration":7}]}
+    item = dict(verdict="fail",reason="拖鞋变色",evidence=["00:06"],failure_owner="model")
+    L.attribute_refs(p,item)
+    assert item["failure_owner"]=="model"
+    p["segments"][0]["sent_refs"]=[]
+    L.attribute_refs(p,item)
+    assert item["failure_owner"]=="agent" and "G01" in item["reason"]
+
+
+def test_v63_candidate_filters_and_review(va_project,monkeypatch):
+    import shutil
+    root=L.va_projects_dir()
+    for name,patch in [("mock",{"media_mode":"mock"}),("excluded",{}),("hidden",{"split":"hidden"}),("none",{"output":{}}),("new",{})]:
+        shutil.copytree(root/va_project,root/name)
+        f=root/name/"project.json"
+        f.write_text(json.dumps({**json.loads(f.read_text("utf8")),"id":name,**patch}),encoding="utf8")
+    monkeypatch.setattr(L,"excluded_map",lambda:{"excluded":"excluded",va_project:"old"})
+    with session() as s:
+        assert [r["id"] for r in L.candidates(s)]==["new"]
+        r=L.import_project(s,"new")
+        e=s.get(Execution,r["execution_id"])
+        assert L._v6(e)["label_status"]=="pending" and r["rubric_id"] and not L.candidates(s)
+        monkeypatch.setattr(L,"models_on",lambda *a:True)
+        rows=L.rubric_rows(s,s.get(L.Rubric,r["rubric_id"]))
+        reply=[{"code":row["code"],"verdict":"pass","reason":"可见"} for row in rows]
+        monkeypatch.setattr(L.llm,"chat_json",lambda *a,**kw:reply)
+        monkeypatch.setattr(L,"_omni_call",lambda *a:reply)
+        L.annotate(s,e)
+        assert all(x["verdict"]=="pass" for x in L.execution_detail(s,e.id)["annotation"]["results"] if x["layer"]==2)
+        monkeypatch.setattr(L.llm,"chat_json",lambda *a,**kw:1/0)
+        L.arbitrate(s,e)
+        review=L.execution_detail(s,e.id)["review"]
+        assert review["source"]=="offline" and "zero" in review["fallback_reason"]
+        monkeypatch.setattr(L.llm,"chat_json",lambda *a,**kw:[{"decision":"accept","final_verdict":"pass"}])
+        assert L.arbitrate(s,e)["source"]==L.TEXT_MODEL
+        original=s.get(L.Annotation,L._v6(e)["annotation_id"])
+        monkeypatch.setattr(L.llm,"chat_json",lambda *a,**kw:pytest.fail("text called twice"))
+        monkeypatch.setattr(L,"_omni_call",lambda *a:pytest.fail("valid slice called twice"))
+        L.annotate(s,e,reuse=original)
+        original.stage_verdicts["calls"][-1]["error"]="bad JSON"
+        retried=[]
+        monkeypatch.setattr(L,"_omni_call",lambda *a:retried.append(1) or reply)
+        L.annotate(s,e,reuse=original)
+        assert retried==[1]
+        s.rollback()
+
+
+def test_v63_recover_and_mask(va_project, monkeypatch):
+    monkeypatch.setattr(L,"excluded_map",lambda:{})
+    from backend.services import labeling
+    from backend.core.ids import new_id
+    with session() as s:
+        run=L.PosttrainRecord(id=new_id("ptr"),kind="v6_real_run",ref="t",data={"status":"running"})
+        s.add(run)
+        s.flush()
+        L.recover_runs(s)
+        assert run.data["status"]=="interrupted" and "候选" in run.data["error"]
+        item=L.import_project(s,va_project)
+        e=s.get(Execution,item["execution_id"])
+        L._set_v6(e,excluded=None)
+        L.label(s,e,"off")
+        x=L.build_version(s,source_splits={e.id:"hidden"})
+        assert v6harbor.four_steps(s,x["version_id"])["steps"][0]["rows"] == []
+        sample=L.versions(s)[0]["samples"][0]
+        assert sample["id"].startswith("***") and "labels" not in sample and "task" not in sample
+        assert not any(r["id"]==e.task_id for r in L.runnable(s))
+        labeling.ensure_default_queues(s)
+        assert s.get(labeling.LabelQueue, "v6-task-"+x["version_id"]).filter["dataset_version_id"]==x["version_id"]
+        s.rollback()
+
+
+def test_unit_examples():
+    from pathlib import Path
+    examples = next(d/"Shared/claim_examples.json" for d in Path(__file__).resolve().parents if (d/"Shared/claim_examples.json").exists())
+    for brief, expected in json.loads(examples.read_text("utf8")):
+        assert [desc.split("「")[1].split("」")[0] for key,desc in L.rbk._claims(brief) if key=="NUM"]==expected
+
+
+def test_review_requires_one_film_decision():
+    final = {"decision":"accept","final_verdict":"fail"}
+    assert L.review_decision({"results":[{"decision":"overturn"},final]})==final
+    assert L.review_decision({"summary":final})==final
+    with pytest.raises(ValueError):
+        L.review_decision([final, {**final,"final_verdict":"pass"}])
+
+
+def test_change_array_uses_existing_weights_and_hard_gate():
+    rows=[{"code":"H","type":"hard","weight":5},{"code":"S","type":"soft","weight":95}]
+    results={c:L.ank.res(c,"pass","ok",stage="") for c in ("H","S")}
+    data=[{"code":"H","from":"pass","to":"fail","why":"00:01 黑屏"}]
+    assert L.review_decision(data,rows,results)["final_verdict"]=="fail"
+    with pytest.raises(ValueError):
+        L.review_decision([dict(data[0],code="bad")],rows,results)
+
+
+def test_v63_manual_labeling_uses_the_video_taxonomy(va_project):
+    """V6.3: the task labeling card reads and writes tax-video-v1; the model's answer is kept and agreement is human vs model."""
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    from backend.services import labeling
+    with session() as s:
+        L.import_project(s, va_project)
+        t = L.video_tasks(s)[0]
+        tid = t.id
+        ai = L.category_view(t)
+        assert not ai["human"] and ai["taxonomy_version"] == "tax-video-v1" and ai["agree"] is None
+        text = labeling.readable_constraints(t.constraints or {})
+        assert "{" not in text and "分类（tax-video-v1）" in text
+    c = TestClient(app)
+    opts = c.get("/api/line/category/options").json()
+    assert len(opts["domains"]) == 10 and sum(len(d["leaves"]) for d in opts["domains"]) == 56 and opts["forms"]
+    leaf = "D10L02" if ai["ai"]["main_sub"] != "D10L02" else "D10L01"
+    assert c.put(f"/api/line/tasks/{tid}/category", json={"main_sub": "nope", "reviewer": "leo"}).status_code == 400
+    assert c.put(f"/api/line/tasks/{tid}/category", json={"main_sub": leaf}).status_code == 400          # no name
+    r = c.put(f"/api/line/tasks/{tid}/category", json={"main_sub": leaf, "secondary": [leaf, "D09L01"], "form": "plot",
+                                                       "reviewer": "leo", "note": "主体是菜"}).json()
+    assert r["human"] and r["reviewer"] == "leo" and r["current"]["main_sub"] == leaf
+    assert [x["id"] for x in r["current"]["secondary"]] == ["D09L01"]                                      # main leaf not repeated
+    assert r["ai"]["main_sub"] == ai["ai"]["main_sub"] and r["agree"]["main"] is False                     # model answer kept
+    agr = c.get("/api/line/category/agreement").json()
+    assert agr["labeled"] == 1 and agr["rate"]["main"] == 0
+    with session() as s:
+        assert L.task_category(s.get(Task, tid))["source"] == "human"
+        L.retag_all(s)                                                                                        # retag leaves people alone
+        assert L.task_category(s.get(Task, tid))["main_sub"] == leaf

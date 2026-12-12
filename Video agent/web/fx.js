@@ -59,23 +59,32 @@
     if (still) draw(4000); else raf = requestAnimationFrame(loop);
     return function stop() { dead = true; if (raf) cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
   }
-  // our own mascot (not a copy of any product's character): lilac dome, smiling eyes, pale blue tentacles
+  // Offset the waves so the tips trail the bell on each stroke.
   function mascot() {
+    const threads = Array.from({length: 19}, (_, i) => {
+      const x = 26 + i * 3.7, y = 94 + 30 * Math.sin(i * 1.7)**2;
+      const end = x + 15 + (i % 5) * 6;
+      const wave = a => `M${x} 63 C${x+a} 86 ${end-a} 76 ${end} ${y-12} S${end+18+a} ${y+8} ${end+9} ${y-3}`;
+      return `<path class="t" d="${wave(8)}" stroke="${['#b484ff','#69adff','#fa8bff'][i%3]}" stroke-width="${i%4 ? .55 : 1.6}" opacity="${i%3 ? .85 : .52}" style="animation-delay:-${i*.31}s">
+        <animate attributeName="d" dur="${2.1+i%5*.29}s" begin="-${i*.27}s" values="${wave(8)};${wave(-12)};${wave(8)}" repeatCount="indefinite"/></path>`;
+    }).join("");
     return `<svg class="mascot" viewBox="0 0 150 140" role="img" aria-label="小水母">
-      <defs><radialGradient id="mgB" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#E9DDFF"/><stop offset=".45" stop-color="#A98BFF"/><stop offset="1" stop-color="#4B2BD6"/></radialGradient>
-      <linearGradient id="mgT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9FE8FF"/><stop offset="1" stop-color="#9FE8FF" stop-opacity="0"/></linearGradient>
-      <filter id="mgG" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4"/></filter></defs>
-      <g fill="none" stroke="url(#mgT)" stroke-width="4" stroke-linecap="round">
-        <path class="t" d="M48 78 C40 92 52 100 44 114 C40 122 46 128 42 134"/><path class="t" d="M62 82 C58 98 70 104 64 118 C61 126 66 130 64 136"/>
-        <path class="t" d="M78 83 C82 98 72 106 78 120 C81 127 76 132 78 137"/><path class="t" d="M93 81 C100 95 90 103 97 116 C100 123 95 128 98 134"/>
-        <path class="t" d="M106 76 C116 88 106 98 114 110 C118 116 113 122 116 128"/></g>
-      <g class="bell"><ellipse cx="78" cy="56" rx="44" ry="34" fill="#7C5CFF" opacity=".55" filter="url(#mgG)"/>
-        <path d="M34 72 C30 36 54 18 78 18 C102 18 126 36 122 72 C116 76 110 72 104 77 C98 72 92 79 86 75 C80 80 74 74 68 79 C62 74 56 79 50 74 C44 78 39 73 34 72 Z" fill="url(#mgB)"/>
-        <ellipse cx="62" cy="34" rx="13" ry="7" fill="#fff" opacity=".55" transform="rotate(-20 62 34)"/>
-        <path d="M60 54 q5 -6 10 0" stroke="#2A1560" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M86 54 q5 -6 10 0" stroke="#2A1560" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <ellipse cx="56" cy="62" rx="5" ry="3" fill="#FF9AD5" opacity=".7"/><ellipse cx="100" cy="62" rx="5" ry="3" fill="#FF9AD5" opacity=".7"/>
-        <path d="M74 62 q4 4 8 0" stroke="#2A1560" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-        <path class="spark" d="M112 26 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" fill="#fff"/></g></svg>`;
+      <defs>
+        <radialGradient id="mgB" cx=".42" cy=".74" r=".75">
+          <stop stop-color="#090425"/><stop offset=".55" stop-color="#240978"/>
+          <stop offset=".8" stop-color="#3820ec"/><stop offset=".96" stop-color="#298dff"/><stop offset="1" stop-color="#abfdff"/>
+        </radialGradient>
+        <linearGradient id="mgR"><stop stop-color="#5935fd"/><stop offset=".52" stop-color="#ffcaff"/><stop offset="1" stop-color="#8227ff"/></linearGradient>
+      </defs>
+      <g fill="none">${threads}</g>
+      <g class="bell">
+        <ellipse cx="62" cy="66" rx="42" ry="7" fill="#ae48ff" style="filter:blur(4px)"/>
+        <path d="M19 58 C13 0 95 -4 101 51 Q113 56 103 60 Q100 70 91 65 Q86 76 77 69 Q66 78 57 72 Q46 78 38 70 Q29 75 23 67 Q10 66 19 58Z" fill="url(#mgB)" stroke="url(#mgR)" stroke-width="1.5"/>
+        <path d="M17 62 Q24 72 31 67 Q39 76 47 70 Q59 79 70 70 Q83 74 89 64 Q103 69 105 57" stroke="#f6a6ff" fill="none"/>
+        <path d="M41 22 Q65 8 85 31 Q66 17 41 22" fill="#aaffff"/>
+        <g fill="#070317" stroke="#a672ff" stroke-width=".85"><ellipse cx="29" cy="54" rx="4.7" ry="6.5"/><circle cx="62" cy="56" r="7"/></g>
+        <circle cx="40" cy="30" r="1.5" fill="white"/><circle class="spark" cx="84" cy="37" r="1.6" fill="#afffff"/>
+      </g></svg>`;
   }
   window.VAFX = { mount, mascot };
 })();

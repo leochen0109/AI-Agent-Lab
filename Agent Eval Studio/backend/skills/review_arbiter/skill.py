@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKILL_VERSION = "review-arbiter-skill-v6.1"
+SKILL_VERSION = "review-arbiter-skill-v6.3"
 REVIEWER = "AI 复核 · review_arbiter"
 
 
@@ -21,6 +21,11 @@ def messages(task_text: str, rows: list[dict], results: dict, summary: dict) -> 
                      f"{x.get('verdict')}，置信度 {x.get('confidence')}，来源 {x.get('source')}，理由：{x.get('reason')}，证据：{x.get('evidence')}")
     user = (f"任务：{task_text[:300]}\n\n标注结果：加权分 {summary['score']}，硬性项{'全部通过' if summary['hard_pass'] else '未通过：' + '、'.join(summary['hard_fail'])}，"
             f"初判 {summary['verdict']}。\n进入复核的原因：{'；'.join(summary['review_reasons'])}\n\n逐项标注：\n" + "\n".join(lines))
+    user += ("\n请只返回一份整片裁决 JSON 对象，不要返回逐条原因数组。顶层必须同时包含 decision"
+             "（accept 或 overturn）、final_verdict（pass 或 fail）、changes（数组）、reason 和 confidence。"
+             "即使维持初判也要输出 final_verdict，逐条理由写到 reason 中。"
+             '\n返回格式示例（字段值按实际证据填写）：{"decision":"accept","final_verdict":"fail",'
+             '"changes":[],"reason":"S01 的证据支持原判。","confidence":0.8}')
     return system, user
 
 

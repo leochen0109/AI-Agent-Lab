@@ -94,7 +94,7 @@ def test_fit_fixes_durations_and_missing_speaker():
     b["segments"][0]["shots"][0]["duration"] = 9.4
     segs = native.normalize(b)
     notes = native.fit(segs, ANCHORS)
-    assert segs[1]["shots"][0]["characters"] == ["老周"] and segs[0]["shots"][0]["duration"] == 6
+    assert segs[1]["shots"][0]["characters"] == ["老周","林夏"] and segs[0]["shots"][0]["duration"] == 6
     assert any("老周" in n for n in notes)
 
 
@@ -127,7 +127,8 @@ def test_apply_and_compose_prompt_with_references_and_voices(tmp_path):
     assert "声音：阳光积极女声，普通话" in pr and "背景音乐：低回的大提琴，始终压在对白之下" in pr
     assert pr.rstrip().endswith("不要：无字幕，无水印，不出现参考以外的人物，不切到片段以外的场景。")
     assert "画外音（VO" in p["segments"][1]["prompt"]
-    assert p["checks"]["prompts"] == []
+    assert [(i["code"],i["where"]) for i in p["checks"]["prompts"]] == [
+        ("unbound_anchor","G01"), ("unbound_anchor","G02")]  # 旧照片缺图
 
 
 def test_edit_marks_only_its_segment_stale_and_mock_render_assemble():
@@ -171,7 +172,7 @@ def test_review_modes_cover_every_stage():
     pid = _native_project()
     native.apply_board(pid, {**_board(), "_issues": [], "_fitted": ["G01 第1镜时长 9.4s 调整为 6s"]})
     modes = {m["stage"]: m["mode"] for m in native.review_modes(store.get(pid))}
-    assert modes["storyboard"] == "auto_fixed" and modes["prompts"] == "auto_pass" and modes["videos"] == "pending"
+    assert modes["storyboard"] == "auto_fixed" and modes["prompts"] == "needs_user" and modes["videos"] == "pending"
     with store.edit(pid) as p:
         p["checks"]["storyboard"] = [{"code": "cut_static", "where": "S01", "message": "x"}]
     assert {m["stage"]: m["mode"] for m in native.review_modes(store.get(pid))}["storyboard"] == "needs_user"

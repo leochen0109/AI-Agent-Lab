@@ -131,6 +131,7 @@ def _target(project: dict, instruction: str = "") -> float | None:
 # =====================================================================  编剧 Screenwriter
 SCREENWRITER_SYS = """你是「万镜」视频创作团队的编剧 Agent，擅长短视频、短剧、广告和电影短片剧本。
 根据用户创意写出可以直接拍摄（生成）的分场剧本。要求：
+- 必须给出非空 title。原始需求中写明的数字及单位、必须出现的内容、声音形式必须落实到场景的具体行动或台词。
 - 画面化：每一行动作描述都应能变成一个画面，避免心理描写和无法拍出来的抽象句。
 - 时长控制：中文台词/旁白约每秒 4 个字；全片总时长接近目标时长。
 - 角色数量克制（一般不超过 4 个有名字的角色），场景数量克制（一般 1-4 个），便于保持一致性。
@@ -194,7 +195,9 @@ def write_script(project: dict, brief: str, instruction: str = "") -> dict:
     keep = project.get("script") or {}
 
     def check(d):
-        return validate.check_script(_fill_script_meta(_clean_script(d), source, keep), target)
+        script = _fill_script_meta(_clean_script(d), source, keep)
+        return validate.check_script(script, target) + validate.requirement_issues(
+            source, [line for _, line in validate._script_lines(script)])
 
     return _fill_script_meta(_clean_script(_checked("script", project, SCREENWRITER_SYS, "\n\n".join(p for p in parts if p),
                                                     0.85, check)), source, keep)
@@ -288,6 +291,12 @@ def _fill_script_meta(data: dict, brief: str, keep: dict | None = None) -> dict:
             title = " ".join(first.split()[:6])
         else:
             title = first[:12]
+        named = re.search(r"《([^》]{1,24})》", brief or "")
+        phrase = re.split(r"：|(?<!\d):(?!\d)", brief or "", maxsplit=1)
+        if named:
+            title = named[1]
+        elif len(phrase) > 1 and (len(phrase[0]) > 12 or re.search(r"\d|竖屏|横屏|视频|短片|要求|故事|创意|素材|广告|需求|剧情", phrase[0])):
+            title = re.split(r"[。，,.!！？；;]", phrase[1])[0].strip()[:24]
         title = title or "未命名短片"
     data["title"] = title
     data.setdefault("logline", (brief or "").strip()[:60])

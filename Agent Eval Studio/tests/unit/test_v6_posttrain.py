@@ -58,7 +58,9 @@ def test_rubric_rows_carry_rationale_and_weight_source_and_sum_to_100():
     assert rv["hard_weight"] > rv["soft_weight"]
 
 
-def test_underspecified_leaf_rubric_asks_first():
+def test_underspecified_leaf_rubric_asks_first(monkeypatch):
+    # This test is about the rubric. Other suites may already have inserted the generic template.
+    monkeypatch.setitem(posttrain.SUBJECTS, "underspecified", ["随便拍段片子给我看看呀", "整一个什么作品吧"])
     rec = _batch("underspecified", 2, salt=5)
     with session() as s:
         rv = posttrain.rubric_view(s, rec["items"][0]["task_id"])

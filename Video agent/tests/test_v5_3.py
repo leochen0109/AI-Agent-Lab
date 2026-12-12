@@ -199,7 +199,7 @@ def test_video_uses_only_the_selected_model_unless_fallback_is_allowed(monkeypat
 def test_fallback_is_off_by_default_and_reported_in_meta():
     assert settings.DEFAULTS["allow_model_fallback"] is False
     v = c.get("/api/meta").json()["version"]
-    assert v["app_version"] == "6.1.0"   # V6 Rev 4: skills in the harness, 5-45 s segments, no dubbing
+    assert v["app_version"] == "6.3.0"   # V6 Rev 4: skills in the harness, 5-45 s segments, no dubbing
     assert v["settings"]["allow_model_fallback"] is False
 
 

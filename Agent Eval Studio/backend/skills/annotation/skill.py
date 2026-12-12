@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKILL_VERSION = "annotation-skill-v6.1"
+SKILL_VERSION = "annotation-skill-v6.3"
 PASS_LINE = 70.0
 BORDER = 5.0
 CONF_REVIEW = 0.7
@@ -13,7 +13,10 @@ SLICE_S = 18.0                     # 15-20 s slices with audio for the omni mode
 
 STAGES = ("剧本", "主体设计", "分镜", "片段提示词", "视频生成", "合成交付", "流程")
 AGENT_STAGES = {"剧本", "主体设计", "分镜", "片段提示词", "合成交付", "流程"}
-SLOP = ("电影感", "氛围感", "有张力", "唯美", "震撼", "高级感", "情绪饱满", "史诗感", "大片感")
+import json as _json
+from pathlib import Path as _Path
+_vocab = _Path(__file__).resolve().parents[4] / "Shared/slop.json"
+SLOP = tuple(_json.loads(_vocab.read_text("utf8"))) if _vocab.exists() else ('氛围感', '电影感', '有张力', '张力十足', '唯美', '震撼', '高级感', '情绪饱满', '史诗感', '质感拉满', '充满故事感', '意境深远', '美轮美奂', '大片感')
 DIRECT_FEELING = re.compile(r"我(很|好|真的)?(难过|伤心|开心|生气|害怕|爱你|恨你|想你)")
 
 DIM_SECTION = {"object": "### 物件", "plot": "### 剧情", "character": "### 人物", "scene": "### 场景", "info": "### 信息"}
@@ -149,17 +152,23 @@ def text_messages(rows: list[dict], main_dim: str, ctx: str) -> tuple[str, str]:
 
 
 def film_prompt(rows: list[dict], main_dim: str, start: float, end: float, ctx: str) -> str:
-    items = "\n".join(f"- {r['code']}：{r['description']}" for r in rows)
+    items = "\n".join(f"- {r['code']}：{r['description']}" +
+                      ("（只判断本片段是否出现，出现即通过）" if r.get("aggregate") == "any" else "") for r in rows)
     return ("你是后训练数据团队的标注员，看这段视频的画面、听它的声音，按标注 SOP 逐项判断。"
             f"这段是整片的 {ts(start)}-{ts(end)}，证据里的时间戳请写整片时间（片内时间加 {start:.0f} 秒）。\n\n"
             + sub_skill(main_dim) + f"\n\n评分项：\n{items}\n\n分镜参考（镜头号与时间）：\n{ctx}\n\n" + FOUR)
 
 
-def merge_slices(code: str, parts: list[dict]) -> dict:
-    """Any failing slice fails the item (its time range is the evidence); otherwise pass with the lowest confidence."""
+def merge_slices(code: str, parts: list[dict], aggregate: str = "all") -> dict:
+    """Presence checks select a passing slice. Continuity checks require every slice."""
     parts = [p for p in parts if p]
     if not parts:
         return res(code, "uncertain", "没有拿到模型结论", stage="", conf=0.3, source="qwen3.8-omni-flash")
+    if aggregate == "any":
+        for verdict in ("pass", "uncertain", "fail"):
+            matches = [p for p in parts if p.get("verdict") == verdict]
+            if matches:
+                return dict(max(matches, key=lambda p: p.get("confidence") or 0))
     fails = [p for p in parts if p.get("verdict") == "fail"]
     pick = fails or [p for p in parts if p.get("verdict") == "uncertain"] or parts
     ev = [e for p in pick for e in p.get("evidence") or []]
