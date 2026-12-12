@@ -1,0 +1,29 @@
+{
+ "stage": "tool",
+ "ts": 1797039543.816266,
+ "name": "update_settings",
+ "raw_arguments": "{\"narrative_mode\": \"narration\", \"style_prompt\": \"写实电影感工艺纪录片风格，微距质感特写，柔和侧逆光突出大漆的湿润光泽与木纹肌理，浅景深，暖棕与深黑色调，安静沉稳的手作氛围，胶片颗粒感，4K细节\"}",
+ "arguments": {
+  "narrative_mode": "narration",
+  "style_prompt": "写实电影感工艺纪录片风格，微距质感特写，柔和侧逆光突出大漆的湿润光泽与木纹肌理，浅景深，暖棕与深黑色调，安静沉稳的手作氛围，胶片颗粒感，4K细节"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "16:9",
+   "style_id": "custom",
+   "style_name": "自定义",
+   "style_prompt": "写实电影感工艺纪录片风格，微距质感特写，柔和侧逆光突出大漆的湿润光泽与木纹肌理，浅景深，暖棕与深黑色调，安静沉稳的手作氛围，胶片颗粒感，4K细节",
+   "negative_prompt": "",
+   "target_duration": 60,
+   "narrative_mode": "narration",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

@@ -1,0 +1,73 @@
+{
+ "stage": "tool",
+ "ts": 1797048515.2667763,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "林老师",
+    "voice": "Maia"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "老守钟人",
+    "voice": "Eldric Sage"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "山村清晨全景",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "小学教室",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "木质钟楼内部(夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_4",
+    "type": "scene",
+    "name": "木质钟楼内部(日)",
+    "voice": ""
+   },
+   {
+    "id": "scene_5",
+    "type": "scene",
+    "name": "钟楼外晨雾",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "铜钟",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "刻痕墙",
+    "voice": ""
+   },
+   {
+    "id": "prop_3",
+    "type": "prop",
+    "name": "小刀",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 17.8
+}

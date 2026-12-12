@@ -1,0 +1,55 @@
+{
+ "stage": "tool",
+ "ts": 1797042993.2755427,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"anchors\"}",
+ "arguments": {
+  "from_step": "anchors"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "anchors": {
+   "rendered": 8,
+   "failed": 0,
+   "errors": [],
+   "mode": "real"
+  },
+  "storyboard": {
+   "segments": 6,
+   "shots": 25,
+   "total_duration": 67,
+   "list": [
+    "G01 10s：S01 / S02 / S03 / S04",
+    "G02 12s：S05 / S06 / S07 / S08",
+    "G03 11s：S09 / S10 / S11 / S12",
+    "G04 13s：S13 / S14 / S15 / S16 / S17",
+    "G05 9s：S18 / S19 / S20 / S21",
+    "G06 12s：S22 / S23 / S24 / S25"
+   ],
+   "est_video_cost_cny": 48.24
+  },
+  "videos": {
+   "rendered": [
+    "G01",
+    "G02",
+    "G03",
+    "G04",
+    "G05",
+    "G06"
+   ],
+   "failed": [],
+   "errors": [],
+   "failed_reasons": {},
+   "real": true,
+   "est_cost_cny": 48.24
+  },
+  "film": {
+   "video": "render/final_113601.mp4",
+   "duration": 66.4,
+   "segments": 6,
+   "real_segments": 6,
+   "audio": "native"
+  }
+ },
+ "elapsed": 974.9
+}

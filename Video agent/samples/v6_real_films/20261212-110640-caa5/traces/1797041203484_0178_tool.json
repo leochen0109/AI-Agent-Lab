@@ -1,0 +1,29 @@
+{
+ "stage": "tool",
+ "ts": 1797041203.484731,
+ "name": "update_settings",
+ "raw_arguments": "{\"narrative_mode\": \"first_person\", \"style_prompt\": \"写实电影感，高原清晨冷色调蓝金光线，自然光，细腻冰面质感与呼吸般的雾气，纪录片式构图，浅景深特写与大远景交替，胶片颗粒轻微\"}",
+ "arguments": {
+  "narrative_mode": "first_person",
+  "style_prompt": "写实电影感，高原清晨冷色调蓝金光线，自然光，细腻冰面质感与呼吸般的雾气，纪录片式构图，浅景深特写与大远景交替，胶片颗粒轻微"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "16:9",
+   "style_id": "custom",
+   "style_name": "自定义",
+   "style_prompt": "写实电影感，高原清晨冷色调蓝金光线，自然光，细腻冰面质感与呼吸般的雾气，纪录片式构图，浅景深特写与大远景交替，胶片颗粒轻微",
+   "negative_prompt": "",
+   "target_duration": 60,
+   "narrative_mode": "first_person",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

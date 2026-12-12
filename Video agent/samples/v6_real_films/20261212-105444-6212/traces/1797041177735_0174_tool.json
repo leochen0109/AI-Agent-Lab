@@ -1,0 +1,60 @@
+{
+ "stage": "tool",
+ "ts": 1797041177.7356255,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"anchors\"}",
+ "arguments": {
+  "from_step": "anchors"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "anchors": {
+   "rendered": 5,
+   "failed": 0,
+   "errors": [],
+   "mode": "real"
+  },
+  "storyboard": {
+   "segments": 6,
+   "shots": 21,
+   "total_duration": 57,
+   "list": [
+    "G01 12s：S01 / S02 / S03 / S04",
+    "G02 10s：S05 / S06 / S07",
+    "G03 12s：S08 / S09 / S10 / S11",
+    "G04 9s：S12 / S13 / S14 / S15",
+    "G05 8s：S16 / S17 / S18 / S19",
+    "G06 6s：S20 / S21"
+   ],
+   "est_video_cost_cny": 41.04,
+   "reviewer_notes": [
+    "G04: 连续三个镜头都是特写，景别缺少变化",
+    "G05: 连续三个镜头都是近景，景别缺少变化"
+   ],
+   "reviewer_note": "复核员意见仅供参考，不阻止继续生成；可在汇报中简要提及"
+  },
+  "videos": {
+   "rendered": [
+    "G01",
+    "G02",
+    "G03",
+    "G04",
+    "G05",
+    "G06"
+   ],
+   "failed": [],
+   "errors": [],
+   "failed_reasons": {},
+   "real": true,
+   "est_cost_cny": 41.04
+  },
+  "film": {
+   "video": "render/final_110544.mp4",
+   "duration": 56.9,
+   "segments": 6,
+   "real_segments": 6,
+   "audio": "native"
+  }
+ },
+ "elapsed": 645.1
+}

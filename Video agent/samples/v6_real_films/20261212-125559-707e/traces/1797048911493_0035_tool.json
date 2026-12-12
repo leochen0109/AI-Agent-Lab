@@ -1,0 +1,14 @@
+{
+ "stage": "tool",
+ "ts": 1797048911.4935067,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"anchors\"}",
+ "arguments": {
+  "from_step": "anchors"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "error": "[WinError 5] 拒绝访问。: 'Video agent\\\\data\\\\projects\\\\20261212-125559-707e\\\\project.tmp' -> 'Video agent\\\\data\\\\projects\\\\20261212-125559-707e\\\\project.json'"
+ },
+ "elapsed": 1099.1
+}

@@ -1,0 +1,30 @@
+{
+ "stage": "tool",
+ "ts": 1797039433.407075,
+ "name": "update_settings",
+ "raw_arguments": "{\"narrative_mode\": \"narration\", \"style_id\": \"cinematic_realism\", \"style_prompt\": \"真实都市清晨通勤质感，自然晨光，浅景深，轻微手持跟拍，干净通透的商业种草片调色，产品细节特写清晰锐利\"}",
+ "arguments": {
+  "narrative_mode": "narration",
+  "style_id": "cinematic_realism",
+  "style_prompt": "真实都市清晨通勤质感，自然晨光，浅景深，轻微手持跟拍，干净通透的商业种草片调色，产品细节特写清晰锐利"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "9:16",
+   "style_id": "cinematic_realism",
+   "style_name": "电影级写实",
+   "style_prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame",
+   "negative_prompt": "cartoon, anime, 3d render, plastic skin, over-smoothed face, over-sharpened, low quality, blurry, watermark, logo, text, captions, deformed hands, extra fingers",
+   "target_duration": 60,
+   "narrative_mode": "narration",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

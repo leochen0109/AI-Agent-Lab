@@ -1,0 +1,1885 @@
+{
+ "id": "20261212-015212-7502",
+ "title": "巷子深处",
+ "created_at": 1797007932.4718556,
+ "updated_at": 1797038731.0708919,
+ "rev": 177,
+ "brief": "一家传承三代的传统手工面馆，老板老张是个固执的手艺人，坚持“酒香不怕巷子深”，拒绝任何花里胡哨的营销。他的儿子小张（或侄子）大学毕业后回来接班，偷偷用AI工具搞起了“网红面馆”运营。从拍短视频到搞“隐藏菜单”，老张从一开始的暴怒反对，到后来发现店里爆满，最后不得不“真香”地配合儿子搞起了“沉浸式吃面体验”。",
+ "skill": "",
+ "settings": {
+  "aspect": "16:9",
+  "style_id": "cinematic_realism",
+  "style_name": "电影级写实",
+  "style_prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame",
+  "negative_prompt": "cartoon, anime, 3d render, plastic skin, over-smoothed face, over-sharpened, low quality, blurry, watermark, logo, text, captions, deformed hands, extra fingers",
+  "target_duration": 90,
+  "narrative_mode": "dialogue",
+  "language": "zh",
+  "pipeline": "native",
+  "segment_seconds": 10
+ },
+ "segments": [
+  {
+   "id": "G01",
+   "scene": "面馆店堂(日)",
+   "music": "轻快民谣吉他拨弦，节奏舒缓带烟火气，冲突处加入短促低音提琴顿音",
+   "ambience": "案板揉面的沉闷撞击声、远处巷子里隐约的自行车铃声、空气中细微的面粉飘浮感",
+   "transition": "淡入",
+   "shot_ids": [
+    "S01",
+    "S02",
+    "S03",
+    "S04"
+   ],
+   "duration": 15,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「老张」（六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣；声音：旱烟嗓声）；图2 是角色「小张」（二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外；声音：阳光温暖男声）；图3 是场景「面馆店堂」（老巷深处传统中式面馆内部，四五张深色实木方桌配长条板凳，桌面擦得油亮。墙面刷白灰略有斑驳，正墙悬挂泛黄木刻牌匾「张记手擀）；图4 是道具「祖传擀面杖」（一根约四十厘米长的枣木擀面杖，圆柱形两端略细，直径约三厘米。表面经年使用磨出深琥珀色包浆，木纹清晰流畅呈深棕与浅褐交替条纹，中段握持处最为光滑油润，两端有细微磕）。\n第1个镜头[0-3秒] 全景，平视，缓慢推进：老巷面馆内景全貌，木桌油亮反光，墙上泛黄牌匾「张记手擀面」清晰可见。老张（图1）系着藏蓝围裙站在后厨案板前，双手握祖传擀面杖（图4）沉稳有力地擀压面团，面粉微粒在斜射日光中浮动。音效：擀面杖碾压面团的沉闷木质声。道具：祖传擀面杖（图4）：在老张双手中，正在案板上擀压面团，表面沾薄面粉。\n第2个镜头[3-7秒] 中景，平视，跟拍：小张（图2）举着手机从门口走进店堂，镜头先扫过空荡荡的几张木桌，再转向门外冷清的巷子。他眉头微皱，嘴角带着试探的笑意，目光看向后厨方向的老张。小张（图2）说：“爸，咱拍个短视频呗？现在都这么搞。”音效：帆布鞋踩木地板的轻响。\n第3个镜头[7-12秒] 近景，过肩，固定：从小张肩后看向老张（图1），老张头也不抬继续擀面，浓眉一拧，法令纹深刻，嘴角往下一撇露出不屑。擀面杖在面团上来回滚动，节奏不变。老张（图1）说：“面好自然有人来，搞那些花里胡哨的干啥。”音效：擀面杖持续碾压声。道具：祖传擀面杖（图4）：在老张双手中，持续擀压面团，完好。\n第4个镜头[12-15秒] 近景，平视，手持：小张（图2）摊开一只手，眉毛挑起，表情无奈又急切，手机屏幕朝下握在另一只手里，身体微微前倾。小张（图2）说：“酒香也怕巷子深啊爸！”\n环境声：案板揉面的沉闷撞击声、远处巷子里隐约的自行车铃声、空气中细微的面粉飘浮感；背景音乐：轻快民谣吉他拨弦，节奏舒缓带烟火气，冲突处加入短促低音提琴顿音。\n道具连续性：「祖传擀面杖」在每个镜头里都是同一个物件，形状、颜色、纹样与参考一致；只在上面写明的位置和状态出现，镜头里没写的变化（碎裂、复原、变成另一个、换到别人手里、回到身上）都不能发生。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_1",
+    "char_2",
+    "scene_1",
+    "prop_1"
+   ],
+   "fingerprint": "9786df1377d34ee6",
+   "status": "stale",
+   "error": "",
+   "video": "videos/G01_1797008375897.mp4",
+   "video_fp": "88bddc16e2d21e76",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797008781.5338137,
+   "has_audio": true,
+   "video_duration": 15.04
+  },
+  {
+   "id": "G02",
+   "scene": "面馆店堂(日)",
+   "music": "吉他拨弦渐弱，加入一声短促的木鱼敲击强调固执感，尾部转为悬念感的轻电子音",
+   "ambience": "擀面杖顿击案板的响亮一声、面粉扬起的细微沙沙声",
+   "transition": "切",
+   "shot_ids": [
+    "S05",
+    "S06"
+   ],
+   "duration": 8,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「老张」（六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣；声音：旱烟嗓声）；图2 是角色「小张」（二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外；声音：阳光温暖男声）；图3 是场景「面馆店堂」（老巷深处传统中式面馆内部，四五张深色实木方桌配长条板凳，桌面擦得油亮。墙面刷白灰略有斑驳，正墙悬挂泛黄木刻牌匾「张记手擀）；图4 是道具「祖传擀面杖」（一根约四十厘米长的枣木擀面杖，圆柱形两端略细，直径约三厘米。表面经年使用磨出深琥珀色包浆，木纹清晰流畅呈深棕与浅褐交替条纹，中段握持处最为光滑油润，两端有细微磕）。\n第1个镜头[0-6秒] 中景，平视，固定：老张（图1）停下擀面动作，抬起下巴直视小张方向，眼神固执坚定，嘴唇紧抿后开口。说完把擀面杖猛地往案板上一顿，面粉扬起一小片白雾弥漫在暖黄光线中。老张（图1）说：“你爷爷那辈就这么干的，面不好吃拍一万条也没用。”音效：擀面杖重顿案板的沉闷撞击声。道具：祖传擀面杖（图4）：被老张右手顿在案板上，竖立片刻后平放，表面沾面粉，完好。\n第2个镜头[6-8秒] 特写，俯视，缓慢推进：小张（图2）低头看手机屏幕，抿了抿嘴唇，但眼神渐渐亮起来，瞳孔里映出屏幕的微光。拇指无意识地摩挲手机边框，嘴角微微上扬——一个主意正在成形。\n环境声：擀面杖顿击案板的响亮一声、面粉扬起的细微沙沙声；背景音乐：吉他拨弦渐弱，加入一声短促的木鱼敲击强调固执感，尾部转为悬念感的轻电子音。\n道具连续性：「祖传擀面杖」在每个镜头里都是同一个物件，形状、颜色、纹样与参考一致；只在上面写明的位置和状态出现，镜头里没写的变化（碎裂、复原、变成另一个、换到别人手里、回到身上）都不能发生。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_1",
+    "char_2",
+    "scene_1",
+    "prop_1"
+   ],
+   "fingerprint": "9d6f1e687d049e77",
+   "status": "stale",
+   "error": "",
+   "video": "videos/G02_1797008375899.mp4",
+   "video_fp": "5ce377e08d04982c",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797008666.554545,
+   "has_audio": true,
+   "video_duration": 8.04
+  },
+  {
+   "id": "G03",
+   "scene": "面馆店堂(夜)",
+   "music": "轻快电子节拍配合AI剪辑节奏，带有俏皮感的合成器旋律，发布瞬间加入一声清脆提示音",
+   "ambience": "夜晚安静的室内空间感、手机触屏的轻微点击声、窗外偶尔传来的虫鸣",
+   "transition": "叠化",
+   "shot_ids": [
+    "S07",
+    "S08",
+    "S09"
+   ],
+   "duration": 9,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「小张」（二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外；声音：阳光温暖男声）；图2 是场景「面馆店堂」（同一间老巷面馆内部夜晚打烊后，木桌椅整齐空置，桌面反光。头顶一盏暖白炽灯泡照亮店堂中央，四周墙角沉入暗色阴影。后厨案板上）。\n第1个镜头[0-3秒] 中景，平视，缓慢推进：夜晚打烊后的面馆，暖白灯泡照亮中央。小张（图1）独自坐在木桌前，面前手机支架上的屏幕正播放AI自动剪辑的画面——揉面、拉面、下锅、浇头的特写快速切换，节奏感强的BGM从手机扬声器传出。小张盯着屏幕，眼睛发亮。音效：手机扬声器传出的节奏感电子BGM。\n第2个镜头[3-7秒] 特写，俯视，固定：手机屏幕弹出AI生成的文案「藏在老巷60年的手擀面，每天只卖80碗」，小张（图1）的手指悬在屏幕上方，嘴角一翘，果断点击发布按钮。屏幕闪出发布成功的绿色对勾。小张（图1）说：“隐藏菜单，限量供应……爸，对不住了。”音效：手指点击屏幕的轻响、发布成功提示音。\n第3个镜头[7-9秒] 近景，平视，固定：小张（图1）满意地把手机扣在桌面上，双手交叉抱在胸前靠向椅背，脸上带着得意又略心虚的微笑，灯泡暖光在他脸上投下柔和阴影。音效：手机扣在木桌上的轻响。\n环境声：夜晚安静的室内空间感、手机触屏的轻微点击声、窗外偶尔传来的虫鸣；背景音乐：轻快电子节拍配合AI剪辑节奏，带有俏皮感的合成器旋律，发布瞬间加入一声清脆提示音。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_2",
+    "scene_2"
+   ],
+   "fingerprint": "745ea46ba4aa47df",
+   "status": "done",
+   "error": "",
+   "video": "videos/G03_1797009553248.mp4",
+   "video_fp": "745ea46ba4aa47df",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797009834.3229194,
+   "has_audio": true,
+   "video_duration": 9.04,
+   "history": [
+    "videos/G03_1797008375900.mp4"
+   ]
+  },
+  {
+   "id": "G04",
+   "scene": "面馆门口",
+   "music": "热闹欢快的民乐混搭电子节拍，唢呐点缀喜庆感，节奏随人群涌入逐渐加强",
+   "ambience": "排队人群的嘈杂交谈声、手机快门声、巷子里脚步声此起彼伏",
+   "transition": "切",
+   "shot_ids": [
+    "S10",
+    "S11"
+   ],
+   "duration": 6,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「老张」（六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣；声音：旱烟嗓声）；图2 是场景「面馆门口」（南方老巷窄道，两侧青砖矮墙爬着零星藤蔓，地面铺旧石板略有凹凸。面馆木门敞开，门楣上方挂着褪色红灯笼，门框两侧贴着半旧红对）；图3 是道具「手擀面碗」（一只敞口白瓷大碗，碗沿绘一圈钴蓝细线。碗内盛满宽扁手擀面条，面条象牙白色微带不规则边缘，浇头酱红油亮覆盖肉丁与香菇碎，顶部撒翠绿葱花和少许白芝麻，汤色金黄清透微）。\n第1个镜头[0-3秒] 远景，鸟瞰，升降：正午阳光洒入老巷，面馆门口排起二十多人的长队，年轻人举着手机拍照打卡，队伍从木门延伸到巷口拐角。褪色红灯笼和对联在阳光下格外醒目，青砖墙上的藤蔓微微晃动。音效：人群嘈杂交谈、手机快门连续咔嚓声。\n第2个镜头[3-6秒] 中景，平视，跟拍：老张（图1）双手端着一碗热气腾腾的手擀面从后厨走出，抬头看见满店堂的人头和门口长队，脚步猛然钉住。碗里金黄汤面晃了一下，葱花随汤波轻颤，老张浓眉高挑嘴巴微张。老张（图1）说：“这……今天啥日子？”音效：汤面晃动的轻微水声、布鞋底蹭地声。道具：手擀面碗（图3）：在老张双手端着，碗内汤面微晃，热气升腾，完好。\n环境声：排队人群的嘈杂交谈声、手机快门声、巷子里脚步声此起彼伏；背景音乐：热闹欢快的民乐混搭电子节拍，唢呐点缀喜庆感，节奏随人群涌入逐渐加强。\n道具连续性：「手擀面碗」在每个镜头里都是同一个物件，形状、颜色、纹样与参考一致；只在上面写明的位置和状态出现，镜头里没写的变化（碎裂、复原、变成另一个、换到别人手里、回到身上）都不能发生。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_1",
+    "scene_3",
+    "prop_2"
+   ],
+   "fingerprint": "e7f6b70bcd4067c2",
+   "status": "stale",
+   "error": "",
+   "video": "videos/G04_1797008375905.mp4",
+   "video_fp": "2baa63dfeb5bfff8",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797008665.4486609,
+   "has_audio": true,
+   "video_duration": 6.04
+  },
+  {
+   "id": "G05",
+   "scene": "面馆店堂(日)",
+   "music": "喜剧感的拨弦 pizzicato 配合轻快鼓点，老张喊名字时加入夸张的铜管短音，讨好台词处转为柔和",
+   "ambience": "店内人声鼎沸、碗筷碰撞声、排队顾客的谈笑声",
+   "transition": "切",
+   "shot_ids": [
+    "S12",
+    "S13",
+    "S14",
+    "S15",
+    "S16"
+   ],
+   "duration": 13,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「顾客」（二十二岁中国青年男性，圆脸单眼皮，肤色白皙，黑色中长发刘海斜梳至一侧，身材中等偏瘦。穿米色oversized连帽卫衣，胸；声音：北京胡同少年声）；图2 是角色「老张」（六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣；声音：旱烟嗓声）；图3 是角色「小张」（二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外；声音：阳光温暖男声）；图4 是场景「面馆店堂」（老巷深处传统中式面馆内部，四五张深色实木方桌配长条板凳，桌面擦得油亮。墙面刷白灰略有斑驳，正墙悬挂泛黄木刻牌匾「张记手擀）；图5 是道具「手擀面碗」（一只敞口白瓷大碗，碗沿绘一圈钴蓝细线。碗内盛满宽扁手擀面条，面条象牙白色微带不规则边缘，浇头酱红油亮覆盖肉丁与香菇碎，顶部撒翠绿葱花和少许白芝麻，汤色金黄清透微）。\n第1个镜头[0-3秒] 近景，平视，手持：年轻顾客（图1）凑到老张面前，圆脸上满是兴奋，压低声音神秘兮兮地眨了眨眼，银色项链随身体前倾晃了一下。顾客（图1）说：“老板，来一碗爷爷的味道！”\n第2个镜头[3-5秒] 中景，平视，右摇：老张（图2）一脸懵转头看向角落，镜头右摇跟随他的视线——小张（图3）正假装擦桌子，心虚地笑了笑，举起手机晃了晃，屏幕上播放量数字还在跳动。道具：手擀面碗（图5）：在老张左手端着，汤面平稳，完好。\n第3个镜头[5-7秒] 特写，平视，固定：老张（图2）脸部特写，浓眉倒竖，法令纹因咬牙而加深，眼神从困惑转为恍然大悟再转为怒气，嘴唇绷紧后一字一顿地喊出名字。老张（图2）说：“张！小！宇！”\n第4个镜头[7-10秒] 近景，过肩，固定：从老张肩后看向小张（图3），小张双手合十做讨好状，肩膀微缩，笑容里带着撒娇和恳求，眼睛往门口排队人群的方向瞟了一眼。小张（图3）说：“爸您先别急，您看这队……”\n第5个镜头[10-13秒] 近景，平视，缓慢推进：老张（图2）嘴唇动了动想说什么，目光缓缓扫过门口排队的人群，又低头落回手里的面碗——热气依旧升腾，葱花翠绿。怒气卡在脸上慢慢消散，眉头松开，嘴角几不可察地松动了。音效：远处排队人群的欢笑声隐约传来。道具：手擀面碗（图5）：在老张双手端着，汤面平静，热气缓缓升腾，完好。\n环境声：店内人声鼎沸、碗筷碰撞声、排队顾客的谈笑声；背景音乐：喜剧感的拨弦 pizzicato 配合轻快鼓点，老张喊名字时加入夸张的铜管短音，讨好台词处转为柔和。\n道具连续性：「手擀面碗」在每个镜头里都是同一个物件，形状、颜色、纹样与参考一致；只在上面写明的位置和状态出现，镜头里没写的变化（碎裂、复原、变成另一个、换到别人手里、回到身上）都不能发生。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_3",
+    "char_1",
+    "char_2",
+    "scene_1",
+    "prop_2"
+   ],
+   "fingerprint": "f6a4ef8d261f3deb",
+   "status": "stale",
+   "error": "",
+   "video": "videos/G05_1797008665453.mp4",
+   "video_fp": "df161bfa6fe43e28",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797009082.7593012,
+   "has_audio": true,
+   "video_duration": 13.04
+  },
+  {
+   "id": "G06",
+   "scene": "面馆店堂(日)",
+   "music": "温暖的原声吉他旋律渐入，加入轻柔钢琴和弦，节奏从容不迫，结尾处弦乐轻轻托起情感",
+   "ambience": "直播手机偶尔的提示音、擀面杖碾压面团的节奏声、店堂内顾客低声交谈",
+   "transition": "叠化",
+   "shot_ids": [
+    "S17",
+    "S18",
+    "S19"
+   ],
+   "duration": 11,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「老张」（六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣；声音：旱烟嗓声）；图2 是角色「小张」（二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外；声音：阳光温暖男声）；图3 是场景「面馆店堂」（老巷深处传统中式面馆内部，四五张深色实木方桌配长条板凳，桌面擦得油亮。墙面刷白灰略有斑驳，正墙悬挂泛黄木刻牌匾「张记手擀）；图4 是道具「祖传擀面杖」（一根约四十厘米长的枣木擀面杖，圆柱形两端略细，直径约三厘米。表面经年使用磨出深琥珀色包浆，木纹清晰流畅呈深棕与浅褐交替条纹，中段握持处最为光滑油润，两端有细微磕）。\n第1个镜头[0-3秒] 全景，平视，缓慢推进：几天后的店堂，手机直播支架支在案板旁。老张（图1）站在案板前围裙沾着面粉，表情别扭但腰板挺直。小张（图2）在旁边弯腰调整灯光角度，补光灯亮起柔和白光打在老张身上。音效：灯架金属关节调整的咔嗒声。道具：祖传擀面杖（图4）：平放在案板上，表面干净，完好。\n第2个镜头[3-7秒] 近景，平视，固定：小张（图2）直起身拍了拍老张肩膀，眼神明亮带着鼓励的笑意，另一只手指了指直播手机屏幕上的在线人数。小张（图2）说：“爸，就跟平时一样擀面就行，自然点。”\n第3个镜头[7-11秒] 近景，平视，固定：老张（图1）斜眼瞪了小张一下，浓眉一挑嘴角一撇，满脸嘴硬的不屑。右手一把抓起案板上的祖传擀面杖（图4），握姿老练稳当。老张（图1）说：“我擀了四十年面还要你教？”音效：手掌抓握擀面杖的木质轻响。道具：祖传擀面杖（图4）：在老张右手握持，离开案板，完好。\n环境声：直播手机偶尔的提示音、擀面杖碾压面团的节奏声、店堂内顾客低声交谈；背景音乐：温暖的原声吉他旋律渐入，加入轻柔钢琴和弦，节奏从容不迫，结尾处弦乐轻轻托起情感。\n道具连续性：「祖传擀面杖」在每个镜头里都是同一个物件，形状、颜色、纹样与参考一致；只在上面写明的位置和状态出现，镜头里没写的变化（碎裂、复原、变成另一个、换到别人手里、回到身上）都不能发生。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_1",
+    "char_2",
+    "scene_1",
+    "prop_1"
+   ],
+   "fingerprint": "acb43dd3a0f02cfb",
+   "status": "stale",
+   "error": "",
+   "video": "videos/G06_1797008666560.mp4",
+   "video_fp": "db868cff9781ae80",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797009019.94875,
+   "has_audio": true,
+   "video_duration": 11.04
+  },
+  {
+   "id": "G07",
+   "scene": "面馆店堂(日)",
+   "music": "吉他旋律转为深情舒缓，加入大提琴低音线条，擀面节奏与音乐节拍同步，弹幕出现时加入轻快电子音效点缀",
+   "ambience": "擀面杖有节奏的碾压声、面团翻折的柔软声响、直播间弹幕刷屏的密集提示音",
+   "transition": "切",
+   "shot_ids": [
+    "S20",
+    "S21",
+    "S22"
+   ],
+   "duration": 10,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「老张」（六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣；声音：旱烟嗓声）；图2 是角色「小张」（二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外；声音：阳光温暖男声）；图3 是场景「面馆店堂」（老巷深处传统中式面馆内部，四五张深色实木方桌配长条板凳，桌面擦得油亮。墙面刷白灰略有斑驳，正墙悬挂泛黄木刻牌匾「张记手擀）；图4 是道具「祖传擀面杖」（一根约四十厘米长的枣木擀面杖，圆柱形两端略细，直径约三厘米。表面经年使用磨出深琥珀色包浆，木纹清晰流畅呈深棕与浅褐交替条纹，中段握持处最为光滑油润，两端有细微磕）。\n第1个镜头[0-4秒] 特写，俯视，缓慢推进：俯拍案板，老张（图1）双手握擀面杖手法利落，面团在掌下翻转延展越来越薄。镜头推近擀面杖表面——深琥珀色包浆上磨得发亮的木纹清晰可见，枣木纹理在灯光下温润如玉。音效：擀面杖碾压面团的沉稳节奏声、面团翻折的轻响。道具：祖传擀面杖（图4）：在老张双手中擀压面团，表面沾薄面粉，木纹包浆在灯光下发亮，完好。\n第2个镜头[4-8秒] 中景，平视，固定：老张（图1）边擀边说，眼神专注落在面团上，完全忘了旁边的直播镜头。手上力道均匀，面团薄如纸帛在案板上铺展开。直播手机屏幕上弹幕刷屏：「这手艺绝了」「看着就想吃」。老张（图1）说：“这面得醒三次，擀的时候力道要匀……”音效：弹幕刷屏的密集叮咚提示音。道具：祖传擀面杖（图4）：在老张双手中持续擀压，面团已延展至薄如纸帛，完好。\n第3个镜头[8-10秒] 近景，过肩，固定：从小张（图2）肩侧看向父亲背影，小张安静地站在一旁，双手自然垂在身侧，嘴角带着温柔的笑意，眼眶微微泛红，目光里满是骄傲和心疼。\n环境声：擀面杖有节奏的碾压声、面团翻折的柔软声响、直播间弹幕刷屏的密集提示音；背景音乐：吉他旋律转为深情舒缓，加入大提琴低音线条，擀面节奏与音乐节拍同步，弹幕出现时加入轻快电子音效点缀。\n道具连续性：「祖传擀面杖」在每个镜头里都是同一个物件，形状、颜色、纹样与参考一致；只在上面写明的位置和状态出现，镜头里没写的变化（碎裂、复原、变成另一个、换到别人手里、回到身上）都不能发生。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_1",
+    "char_2",
+    "scene_1",
+    "prop_1"
+   ],
+   "fingerprint": "08f068e41b9beac6",
+   "status": "stale",
+   "error": "",
+   "video": "videos/G07_1797008679895.mp4",
+   "video_fp": "67f801cfcfdd36a5",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797009043.6389244,
+   "has_audio": true,
+   "video_duration": 10.04
+  },
+  {
+   "id": "G08",
+   "scene": "面馆店堂(日)",
+   "music": "弦乐与吉他交织的温暖旋律推向高点，旁白时音乐轻柔收束，最后一个和弦悠长余韵",
+   "ambience": "筷子夹面的吸溜声、顾客满足的赞叹、案板擦拭的细微声响",
+   "transition": "切",
+   "shot_ids": [
+    "S23",
+    "S24",
+    "S25",
+    "S26"
+   ],
+   "duration": 11,
+   "prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame，画幅 16:9，电影感，镜头之间硬切。\n参考：图1 是角色「顾客」（二十二岁中国青年男性，圆脸单眼皮，肤色白皙，黑色中长发刘海斜梳至一侧，身材中等偏瘦。穿米色oversized连帽卫衣，胸；声音：北京胡同少年声）；图2 是角色「老张」（六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣；声音：旱烟嗓声）；图3 是角色「小张」（二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外；声音：阳光温暖男声）；图4 是场景「面馆店堂」（老巷深处传统中式面馆内部，四五张深色实木方桌配长条板凳，桌面擦得油亮。墙面刷白灰略有斑驳，正墙悬挂泛黄木刻牌匾「张记手擀）；图5 是道具「手擀面碗」（一只敞口白瓷大碗，碗沿绘一圈钴蓝细线。碗内盛满宽扁手擀面条，面条象牙白色微带不规则边缘，浇头酱红油亮覆盖肉丁与香菇碎，顶部撒翠绿葱花和少许白芝麻，汤色金黄清透微）。\n第1个镜头[0-2秒] 特写，俯视，缓慢推进：一碗热气腾腾的手擀面端上油亮木桌，钴蓝细线碗沿映衬金黄汤色，酱红浇头油亮覆盖肉丁香菇碎，翠绿葱花和白芝麻点缀其上，热气袅袅升腾。音效：瓷碗落桌的清脆一声。道具：手擀面碗（图5）：放在木桌上，碗内面条浇头完整，热气升腾，完好。\n第2个镜头[2-4秒] 中景，平视，固定：顾客（图1）埋头大口吃面，吸溜一声后抬起头，眼睛亮了，竖起大拇指朝后厨方向使劲点头，嘴角还挂着汤汁。音效：吸溜吃面声。道具：手擀面碗（图5）：在顾客面前木桌上，面条已被吃掉一部分，汤面减少，完好。\n第3个镜头[4-8秒] 近景，平视，缓慢推进：老张（图2）背对镜头擦案板，宽厚肩膀微微放松，抹布在案板上画圈。他侧过脸，嘴角压不住地往上翘，眼角皱纹里藏着笑意，日光从侧面勾勒出他花白短寸的轮廓。旁白（画外音，率性帅气男声，与画面中人物的声音不同）：“手艺没变，只是被更多人看见了。”音效：抹布擦案板的轻柔摩擦声。\n第4个镜头[8-11秒] 远景，平视，拉远：镜头缓缓拉远，面馆全貌收入画面——老张（图2）在案板前忙碌，小张（图3）在旁边微笑看着手机，店堂里坐满吃面的顾客，门口还有人在排队。阳光从门口洒入，面粉微粒在光柱中飞舞，泛黄牌匾「张记手擀面」静静悬在墙上。音效：店堂内温暖的人声、碗筷声汇成一片烟火气。\n环境声：筷子夹面的吸溜声、顾客满足的赞叹、案板擦拭的细微声响；背景音乐：弦乐与吉他交织的温暖旋律推向高点，旁白时音乐轻柔收束，最后一个和弦悠长余韵。\n道具连续性：「手擀面碗」在每个镜头里都是同一个物件，形状、颜色、纹样与参考一致；只在上面写明的位置和状态出现，镜头里没写的变化（碎裂、复原、变成另一个、换到别人手里、回到身上）都不能发生。\n要求：全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换；人物外观、服装和声音在每个镜头里与参考保持一致；台词只由指定人物说出，口型与台词同步，旁白为画外音；不要出现字幕和水印；纸张、牌匾、屏幕上只出现参考里明确写出的几个大字，其余是看不清的笔迹或线条，不要生成成段的乱码文字。",
+   "refs": [
+    "char_3",
+    "char_1",
+    "char_2",
+    "scene_1",
+    "prop_2"
+   ],
+   "fingerprint": "5ac31298f648e198",
+   "status": "stale",
+   "error": "",
+   "video": "videos/G08_1797008781541.mp4",
+   "video_fp": "34cfbc7b85bb3db7",
+   "real": true,
+   "usage": {},
+   "rendered_at": 1797009133.8189268,
+   "has_audio": true,
+   "video_duration": 11.04
+  }
+ ],
+ "script": {
+  "title": "巷子深处",
+  "logline": "固执的老面匠拒绝一切营销，儿子偷偷用AI把祖传面馆捧成网红，老张从暴怒到真香，最终发现手艺没变，只是被更多人看见了。",
+  "genre": "温情喜剧短片",
+  "tone": "幽默、温暖、烟火气",
+  "style_suggestion": "cinematic_realism",
+  "scenes": [
+   {
+    "heading": "1 面馆店堂 日 内",
+    "location": "面馆店堂",
+    "summary": "小张提议拍短视频推广，老张当场拒绝，父子爆发第一轮冲突。",
+    "time": "日",
+    "id": "sc1",
+    "lines": [
+     {
+      "type": "action",
+      "text": "老巷深处的面馆，木桌擦得发亮，墙上挂着泛黄的「张记手擀面」牌匾。老张系着围裙，手持祖传擀面杖在后厨案板上揉面，动作沉稳有力。"
+     },
+     {
+      "type": "action",
+      "text": "小张举着手机走进店堂，镜头对准空荡荡的几张木桌，又转向门口冷清的巷子。"
+     },
+     {
+      "type": "dialogue",
+      "text": "爸，咱拍个短视频呗？现在都这么搞。",
+      "speaker": "小张",
+      "emotion": "试探"
+     },
+     {
+      "type": "dialogue",
+      "text": "面好自然有人来，搞那些花里胡哨的干啥。",
+      "speaker": "老张",
+      "emotion": "不屑"
+     },
+     {
+      "type": "dialogue",
+      "text": "酒香也怕巷子深啊爸！",
+      "speaker": "小张",
+      "emotion": "无奈"
+     },
+     {
+      "type": "dialogue",
+      "text": "你爷爷那辈就这么干的，面不好吃拍一万条也没用。",
+      "speaker": "老张",
+      "emotion": "固执"
+     },
+     {
+      "type": "action",
+      "text": "老张把擀面杖往案板上一顿，面粉扬起一小片白雾。小张抿嘴，低头看了看手机屏幕，眼神却亮了。"
+     }
+    ]
+   },
+   {
+    "heading": "2 面馆后厨/店堂 夜 内",
+    "location": "面馆店堂",
+    "summary": "小张趁老张不在，偷偷用手机拍摄面条制作过程，用AI剪辑短视频，设计隐藏菜单，悄悄上线。",
+    "time": "夜",
+    "id": "sc2",
+    "lines": [
+     {
+      "type": "action",
+      "text": "夜晚，面馆打烊。小张独自坐在木桌前，手机支架架在案板旁，屏幕上AI工具正在自动剪辑白天偷拍的面条特写——揉面、拉面、下锅、浇头，配上节奏感强的BGM。"
+     },
+     {
+      "type": "action",
+      "text": "手机屏幕弹出AI生成的文案：「藏在老巷60年的手擀面，每天只卖80碗」。小张嘴角一翘，点击发布。"
+     },
+     {
+      "type": "dialogue",
+      "text": "隐藏菜单，限量供应……爸，对不住了。",
+      "speaker": "小张",
+      "emotion": "得意低语"
+     },
+     {
+      "type": "action",
+      "text": "解锁秘制浇头。他满意地把手机扣在桌上。"
+     }
+    ]
+   },
+   {
+    "heading": "3 面馆门口/店堂 日 外/内",
+    "location": "面馆门口",
+    "summary": "第二天中午，面馆门口排起长队，老张端着面出来看到人群，震惊到筷子差点掉地上。",
+    "time": "日",
+    "id": "sc3",
+    "lines": [
+     {
+      "type": "action",
+      "text": "阳光照进老巷，面馆门口排了二十多人的长队，年轻人举着手机拍照打卡。队伍拐了个弯延伸到巷口。"
+     },
+     {
+      "type": "action",
+      "text": "老张端着一碗面从后厨走出来，抬头看见满店堂的人头和门口的长队，脚步钉住，碗里的汤晃了一下。"
+     },
+     {
+      "type": "dialogue",
+      "text": "这……今天啥日子？",
+      "speaker": "老张",
+      "emotion": "震惊"
+     },
+     {
+      "type": "action",
+      "text": "一个年轻顾客凑上来，神秘兮兮地压低声音。"
+     },
+     {
+      "type": "dialogue",
+      "text": "老板，来一碗爷爷的味道！",
+      "speaker": "顾客",
+      "emotion": "兴奋"
+     },
+     {
+      "type": "action",
+      "text": "老张一脸懵，转头看向角落里正假装擦桌子的小张。小张心虚地笑了笑，举起手机晃了晃——屏幕上播放量数字还在跳动。"
+     },
+     {
+      "type": "dialogue",
+      "text": "张！小！宇！",
+      "speaker": "老张",
+      "emotion": "恍然大悟转怒"
+     },
+     {
+      "type": "dialogue",
+      "text": "爸您先别急，您看这队……",
+      "speaker": "小张",
+      "emotion": "讨好"
+     },
+     {
+      "type": "action",
+      "text": "老张嘴唇动了动，目光扫过排队的人群，又落回手里的面碗。怒气卡在脸上，慢慢消散。"
+     }
+    ]
+   },
+   {
+    "heading": "4 面馆店堂 日 内",
+    "location": "面馆店堂",
+    "summary": "老张嘴硬心软地配合小张搞沉浸式吃面体验，亲自示范擀面，结尾温情落点。",
+    "time": "日",
+    "id": "sc4",
+    "lines": [
+     {
+      "type": "action",
+      "text": "几天后。店堂里支起了手机直播支架，老张站在案板前，围裙上沾着面粉，表情别扭但站得笔直。小张在旁边调灯光。"
+     },
+     {
+      "type": "dialogue",
+      "text": "爸，就跟平时一样擀面就行，自然点。",
+      "speaker": "小张",
+      "emotion": "鼓励"
+     },
+     {
+      "type": "dialogue",
+      "text": "我擀了四十年面还要你教？",
+      "speaker": "老张",
+      "emotion": "嘴硬"
+     },
+     {
+      "type": "action",
+      "text": "老张拿起祖传擀面杖，手法利落，面团在掌下翻转延展，薄如纸帛。镜头推近擀面杖上磨得发亮的木纹。直播间弹幕刷屏：「这手艺绝了」「看着就想吃」。"
+     },
+     {
+      "type": "dialogue",
+      "text": "这面得醒三次，擀的时候力道要匀……",
+      "speaker": "老张",
+      "emotion": "不自觉地认真"
+     },
+     {
+      "type": "action",
+      "text": "老张说着说着忘了镜头，完全沉浸在手艺里。小张在一旁安静地看着父亲，嘴角带着笑。"
+     },
+     {
+      "type": "action",
+      "text": "一碗热气腾腾的手擀面端上桌，浇头油亮，葱花翠绿。顾客埋头吃面，抬头竖起大拇指。老张背过身去擦案板，嘴角却压不住地往上翘。"
+     },
+     {
+      "type": "narration",
+      "text": "手艺没变，只是被更多人看见了。",
+      "speaker": "旁白"
+     }
+    ]
+   }
+  ]
+ },
+ "anchors": [
+  {
+   "id": "char_1",
+   "type": "character",
+   "name": "老张",
+   "description": "六十多岁固执老面匠，围裙系身，沉稳有力",
+   "visual_prompt": "六十多岁中国男性面匠，方脸浓眉，皮肤黝黑粗糙，深刻法令纹与眼角皱纹，花白短寸头，体格敦实宽肩厚背。穿深灰色粗布对襟上衣，袖口挽至小臂，腰系藏蓝色棉布围裙，围裙带在腰后系结，脚穿黑色圆口布鞋，整体朴素干净。",
+   "gender": "male",
+   "age": "60+",
+   "image": "anchors/char_1_1797007972.png",
+   "locked": false,
+   "variant_of": "",
+   "status": {
+    "image": "done"
+   },
+   "voice": "Arthur",
+   "history": [
+    "anchors/char_1_1797007972.png"
+   ]
+  },
+  {
+   "id": "char_2",
+   "type": "character",
+   "name": "小张",
+   "description": "二十多岁阳光青年，休闲穿搭，机灵有活力",
+   "visual_prompt": "二十五岁中国青年男性，椭圆脸剑眉明亮双眼，肤色健康偏白，黑色短发微卷蓬松自然侧分，身材匀称偏瘦中等个头。穿白色圆领T恤外搭浅卡其色薄夹克敞开，下身深蓝色直筒牛仔裤，白色帆布运动鞋，左手腕一只黑色运动电子表。",
+   "gender": "male",
+   "age": "25",
+   "image": "anchors/char_2_1797007972.png",
+   "locked": false,
+   "variant_of": "",
+   "status": {
+    "image": "done"
+   },
+   "voice": "Ethan",
+   "history": [
+    "anchors/char_2_1797007972.png"
+   ]
+  },
+  {
+   "id": "char_3",
+   "type": "character",
+   "name": "顾客",
+   "description": "二十出头年轻食客，时尚休闲打扮",
+   "visual_prompt": "二十二岁中国青年男性，圆脸单眼皮，肤色白皙，黑色中长发刘海斜梳至一侧，身材中等偏瘦。穿米色oversized连帽卫衣，胸前有小字母印花，下身黑色束脚工装裤，白色厚底老爹鞋，颈间挂一条银色细链项链。",
+   "gender": "male",
+   "age": "22",
+   "image": "anchors/char_3_1797007972.png",
+   "locked": false,
+   "variant_of": "",
+   "status": {
+    "image": "done"
+   },
+   "voice": "Dylan",
+   "history": [
+    "anchors/char_3_1797007972.png"
+   ]
+  },
+  {
+   "id": "scene_1",
+   "type": "scene",
+   "name": "面馆店堂(日)",
+   "description": "白天老巷面馆内景，温暖自然光，朴素烟火气",
+   "visual_prompt": "老巷深处传统中式面馆内部，四五张深色实木方桌配长条板凳，桌面擦得油亮。墙面刷白灰略有斑驳，正墙悬挂泛黄木刻牌匾「张记手擀面」。后厨区可见厚实木质案板，角落立着竹筷筒和醋壶。日光从门口和侧窗斜入，暖黄色调，空气中浮着细微面粉颗粒。",
+   "gender": "",
+   "age": "",
+   "image": "anchors/scene_1_1797007972.png",
+   "locked": false,
+   "variant_of": "",
+   "status": {
+    "image": "done"
+   },
+   "history": [
+    "anchors/scene_1_1797007972.png"
+   ]
+  },
+  {
+   "id": "scene_2",
+   "type": "scene",
+   "name": "面馆店堂(夜)",
+   "description": "夜晚打烊后面馆，灯光昏黄安静",
+   "visual_prompt": "同一间老巷面馆内部夜晚打烊后，木桌椅整齐空置，桌面反光。头顶一盏暖白炽灯泡照亮店堂中央，四周墙角沉入暗色阴影。后厨案板上残留薄薄一层面粉，竹筷筒和醋壶静置原位。窗外巷子漆黑，门板半掩，整体色调暖黄偏橘，安静无人。",
+   "gender": "",
+   "age": "",
+   "image": "anchors/scene_2_1797008090.png",
+   "locked": false,
+   "variant_of": "面馆店堂(日)",
+   "status": {
+    "image": "done"
+   },
+   "history": [
+    "anchors/scene_2_1797008090.png"
+   ]
+  },
+  {
+   "id": "scene_3",
+   "type": "scene",
+   "name": "面馆门口",
+   "description": "白天老巷面馆门外，青砖窄巷阳光斜照",
+   "visual_prompt": "南方老巷窄道，两侧青砖矮墙爬着零星藤蔓，地面铺旧石板略有凹凸。面馆木门敞开，门楣上方挂着褪色红灯笼，门框两侧贴着半旧红对联。巷道向远处延伸拐角可见巷口，正午阳光从上方洒入巷中，光影分明，暖调生活气息。",
+   "gender": "",
+   "age": "",
+   "image": "anchors/scene_3_1797008016.png",
+   "locked": false,
+   "variant_of": "",
+   "status": {
+    "image": "done"
+   },
+   "history": [
+    "anchors/scene_3_1797008016.png"
+   ]
+  },
+  {
+   "id": "prop_1",
+   "type": "prop",
+   "name": "祖传擀面杖",
+   "description": "六十年老擀面杖，枣木质地，包浆温润",
+   "visual_prompt": "一根约四十厘米长的枣木擀面杖，圆柱形两端略细，直径约三厘米。表面经年使用磨出深琥珀色包浆，木纹清晰流畅呈深棕与浅褐交替条纹，中段握持处最为光滑油润，两端有细微磕碰痕迹，整体温润厚重有年代感。",
+   "gender": "",
+   "age": "",
+   "image": "anchors/prop_1_1797008031.png",
+   "locked": false,
+   "variant_of": "",
+   "status": {
+    "image": "done"
+   },
+   "history": [
+    "anchors/prop_1_1797008031.png"
+   ]
+  },
+  {
+   "id": "prop_2",
+   "type": "prop",
+   "name": "手擀面碗",
+   "description": "招牌手擀面成品，白瓷蓝边大碗盛装",
+   "visual_prompt": "一只敞口白瓷大碗，碗沿绘一圈钴蓝细线。碗内盛满宽扁手擀面条，面条象牙白色微带不规则边缘，浇头酱红油亮覆盖肉丁与香菇碎，顶部撒翠绿葱花和少许白芝麻，汤色金黄清透微微冒热气，碗旁搁一双竹筷。",
+   "gender": "",
+   "age": "",
+   "image": "anchors/prop_2_1797008031.png",
+   "locked": false,
+   "variant_of": "",
+   "status": {
+    "image": "done"
+   },
+   "history": [
+    "anchors/prop_2_1797008031.png"
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "id": "S01",
+   "segment": "G01",
+   "offset": 0.0,
+   "duration": 3,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "祖传擀面杖"
+   ],
+   "shot_size": "全景",
+   "angle": "平视",
+   "movement": "缓慢推进",
+   "action": "老巷面馆内景全貌，木桌油亮反光，墙上泛黄牌匾「张记手擀面」清晰可见。老张系着藏蓝围裙站在后厨案板前，双手握祖传擀面杖沉稳有力地擀压面团，面粉微粒在斜射日光中浮动。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "擀面杖碾压面团的沉闷木质声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "祖传擀面杖": "在老张双手中，正在案板上擀压面团，表面沾薄面粉"
+   },
+   "video_prompt": "（片段 G01 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S02",
+   "segment": "G01",
+   "offset": 3.0,
+   "duration": 4,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "中景",
+   "angle": "平视",
+   "movement": "跟拍",
+   "action": "小张举着手机从门口走进店堂，镜头先扫过空荡荡的几张木桌，再转向门外冷清的巷子。他眉头微皱，嘴角带着试探的笑意，目光看向后厨方向的老张。",
+   "dialogue": "爸，咱拍个短视频呗？现在都这么搞。",
+   "speaker": "小张",
+   "narration": "",
+   "sfx": "帆布鞋踩木地板的轻响",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G01 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S03",
+   "segment": "G01",
+   "offset": 7.0,
+   "duration": 5,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "祖传擀面杖"
+   ],
+   "shot_size": "近景",
+   "angle": "过肩",
+   "movement": "固定",
+   "action": "从小张肩后看向老张，老张头也不抬继续擀面，浓眉一拧，法令纹深刻，嘴角往下一撇露出不屑。擀面杖在面团上来回滚动，节奏不变。",
+   "dialogue": "面好自然有人来，搞那些花里胡哨的干啥。",
+   "speaker": "老张",
+   "narration": "",
+   "sfx": "擀面杖持续碾压声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "祖传擀面杖": "在老张双手中，持续擀压面团，完好"
+   },
+   "video_prompt": "（片段 G01 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S04",
+   "segment": "G01",
+   "offset": 12.0,
+   "duration": 3,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "近景",
+   "angle": "平视",
+   "movement": "手持",
+   "action": "小张摊开一只手，眉毛挑起，表情无奈又急切，手机屏幕朝下握在另一只手里，身体微微前倾。",
+   "dialogue": "酒香也怕巷子深啊爸！",
+   "speaker": "小张",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G01 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S05",
+   "segment": "G02",
+   "offset": 0.0,
+   "duration": 6,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "祖传擀面杖"
+   ],
+   "shot_size": "中景",
+   "angle": "平视",
+   "movement": "固定",
+   "action": "老张停下擀面动作，抬起下巴直视小张方向，眼神固执坚定，嘴唇紧抿后开口。说完把擀面杖猛地往案板上一顿，面粉扬起一小片白雾弥漫在暖黄光线中。",
+   "dialogue": "你爷爷那辈就这么干的，面不好吃拍一万条也没用。",
+   "speaker": "老张",
+   "narration": "",
+   "sfx": "擀面杖重顿案板的沉闷撞击声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "祖传擀面杖": "被老张右手顿在案板上，竖立片刻后平放，表面沾面粉，完好"
+   },
+   "video_prompt": "（片段 G02 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S06",
+   "segment": "G02",
+   "offset": 6.0,
+   "duration": 2,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "特写",
+   "angle": "俯视",
+   "movement": "缓慢推进",
+   "action": "小张低头看手机屏幕，抿了抿嘴唇，但眼神渐渐亮起来，瞳孔里映出屏幕的微光。拇指无意识地摩挲手机边框，嘴角微微上扬——一个主意正在成形。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G02 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S07",
+   "segment": "G03",
+   "offset": 0.0,
+   "duration": 3,
+   "scene": "面馆店堂(夜)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "中景",
+   "angle": "平视",
+   "movement": "缓慢推进",
+   "action": "夜晚打烊后的面馆，暖白灯泡照亮中央。小张独自坐在木桌前，面前手机支架上的屏幕正播放AI自动剪辑的画面——揉面、拉面、下锅、浇头的特写快速切换，节奏感强的BGM从手机扬声器传出。小张盯着屏幕，眼睛发亮。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "手机扬声器传出的节奏感电子BGM",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G03 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S08",
+   "segment": "G03",
+   "offset": 3.0,
+   "duration": 4,
+   "scene": "面馆店堂(夜)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "特写",
+   "angle": "俯视",
+   "movement": "固定",
+   "action": "手机屏幕弹出AI生成的文案「藏在老巷60年的手擀面，每天只卖80碗」，小张的手指悬在屏幕上方，嘴角一翘，果断点击发布按钮。屏幕闪出发布成功的绿色对勾。",
+   "dialogue": "隐藏菜单，限量供应……爸，对不住了。",
+   "speaker": "小张",
+   "narration": "",
+   "sfx": "手指点击屏幕的轻响、发布成功提示音",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G03 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S09",
+   "segment": "G03",
+   "offset": 7.0,
+   "duration": 2,
+   "scene": "面馆店堂(夜)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "近景",
+   "angle": "平视",
+   "movement": "固定",
+   "action": "小张满意地把手机扣在桌面上，双手交叉抱在胸前靠向椅背，脸上带着得意又略心虚的微笑，灯泡暖光在他脸上投下柔和阴影。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "手机扣在木桌上的轻响",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G03 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S10",
+   "segment": "G04",
+   "offset": 0.0,
+   "duration": 3,
+   "scene": "面馆门口",
+   "characters": [],
+   "props": [],
+   "shot_size": "远景",
+   "angle": "鸟瞰",
+   "movement": "升降",
+   "action": "正午阳光洒入老巷，面馆门口排起二十多人的长队，年轻人举着手机拍照打卡，队伍从木门延伸到巷口拐角。褪色红灯笼和对联在阳光下格外醒目，青砖墙上的藤蔓微微晃动。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "人群嘈杂交谈、手机快门连续咔嚓声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G04 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S11",
+   "segment": "G04",
+   "offset": 3.0,
+   "duration": 3,
+   "scene": "面馆门口",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "手擀面碗"
+   ],
+   "shot_size": "中景",
+   "angle": "平视",
+   "movement": "跟拍",
+   "action": "老张双手端着一碗热气腾腾的手擀面从后厨走出，抬头看见满店堂的人头和门口长队，脚步猛然钉住。碗里金黄汤面晃了一下，葱花随汤波轻颤，老张浓眉高挑嘴巴微张。",
+   "dialogue": "这……今天啥日子？",
+   "speaker": "老张",
+   "narration": "",
+   "sfx": "汤面晃动的轻微水声、布鞋底蹭地声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "手擀面碗": "在老张双手端着，碗内汤面微晃，热气升腾，完好"
+   },
+   "video_prompt": "（片段 G04 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S12",
+   "segment": "G05",
+   "offset": 0.0,
+   "duration": 3,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "顾客"
+   ],
+   "props": [],
+   "shot_size": "近景",
+   "angle": "平视",
+   "movement": "手持",
+   "action": "年轻顾客凑到老张面前，圆脸上满是兴奋，压低声音神秘兮兮地眨了眨眼，银色项链随身体前倾晃了一下。",
+   "dialogue": "老板，来一碗爷爷的味道！",
+   "speaker": "顾客",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G05 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S13",
+   "segment": "G05",
+   "offset": 3.0,
+   "duration": 2,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张",
+    "小张"
+   ],
+   "props": [
+    "手擀面碗"
+   ],
+   "shot_size": "中景",
+   "angle": "平视",
+   "movement": "右摇",
+   "action": "老张一脸懵转头看向角落，镜头右摇跟随他的视线——小张正假装擦桌子，心虚地笑了笑，举起手机晃了晃，屏幕上播放量数字还在跳动。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "手擀面碗": "在老张左手端着，汤面平稳，完好"
+   },
+   "video_prompt": "（片段 G05 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S14",
+   "segment": "G05",
+   "offset": 5.0,
+   "duration": 2,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [],
+   "shot_size": "特写",
+   "angle": "平视",
+   "movement": "固定",
+   "action": "老张脸部特写，浓眉倒竖，法令纹因咬牙而加深，眼神从困惑转为恍然大悟再转为怒气，嘴唇绷紧后一字一顿地喊出名字。",
+   "dialogue": "张！小！宇！",
+   "speaker": "老张",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G05 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S15",
+   "segment": "G05",
+   "offset": 7.0,
+   "duration": 3,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "近景",
+   "angle": "过肩",
+   "movement": "固定",
+   "action": "从老张肩后看向小张，小张双手合十做讨好状，肩膀微缩，笑容里带着撒娇和恳求，眼睛往门口排队人群的方向瞟了一眼。",
+   "dialogue": "爸您先别急，您看这队……",
+   "speaker": "小张",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G05 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S16",
+   "segment": "G05",
+   "offset": 10.0,
+   "duration": 3,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "手擀面碗"
+   ],
+   "shot_size": "近景",
+   "angle": "平视",
+   "movement": "缓慢推进",
+   "action": "老张嘴唇动了动想说什么，目光缓缓扫过门口排队的人群，又低头落回手里的面碗——热气依旧升腾，葱花翠绿。怒气卡在脸上慢慢消散，眉头松开，嘴角几不可察地松动了。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "远处排队人群的欢笑声隐约传来",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "手擀面碗": "在老张双手端着，汤面平静，热气缓缓升腾，完好"
+   },
+   "video_prompt": "（片段 G05 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S17",
+   "segment": "G06",
+   "offset": 0.0,
+   "duration": 3,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张",
+    "小张"
+   ],
+   "props": [
+    "祖传擀面杖"
+   ],
+   "shot_size": "全景",
+   "angle": "平视",
+   "movement": "缓慢推进",
+   "action": "几天后的店堂，手机直播支架支在案板旁。老张站在案板前围裙沾着面粉，表情别扭但腰板挺直。小张在旁边弯腰调整灯光角度，补光灯亮起柔和白光打在老张身上。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "灯架金属关节调整的咔嗒声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "祖传擀面杖": "平放在案板上，表面干净，完好"
+   },
+   "video_prompt": "（片段 G06 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S18",
+   "segment": "G06",
+   "offset": 3.0,
+   "duration": 4,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "近景",
+   "angle": "平视",
+   "movement": "固定",
+   "action": "小张直起身拍了拍老张肩膀，眼神明亮带着鼓励的笑意，另一只手指了指直播手机屏幕上的在线人数。",
+   "dialogue": "爸，就跟平时一样擀面就行，自然点。",
+   "speaker": "小张",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G06 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S19",
+   "segment": "G06",
+   "offset": 7.0,
+   "duration": 4,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "祖传擀面杖"
+   ],
+   "shot_size": "近景",
+   "angle": "平视",
+   "movement": "固定",
+   "action": "老张斜眼瞪了小张一下，浓眉一挑嘴角一撇，满脸嘴硬的不屑。右手一把抓起案板上的祖传擀面杖，握姿老练稳当。",
+   "dialogue": "我擀了四十年面还要你教？",
+   "speaker": "老张",
+   "narration": "",
+   "sfx": "手掌抓握擀面杖的木质轻响",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "祖传擀面杖": "在老张右手握持，离开案板，完好"
+   },
+   "video_prompt": "（片段 G06 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S20",
+   "segment": "G07",
+   "offset": 0.0,
+   "duration": 4,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "祖传擀面杖"
+   ],
+   "shot_size": "特写",
+   "angle": "俯视",
+   "movement": "缓慢推进",
+   "action": "俯拍案板，老张双手握擀面杖手法利落，面团在掌下翻转延展越来越薄。镜头推近擀面杖表面——深琥珀色包浆上磨得发亮的木纹清晰可见，枣木纹理在灯光下温润如玉。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "擀面杖碾压面团的沉稳节奏声、面团翻折的轻响",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "祖传擀面杖": "在老张双手中擀压面团，表面沾薄面粉，木纹包浆在灯光下发亮，完好"
+   },
+   "video_prompt": "（片段 G07 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S21",
+   "segment": "G07",
+   "offset": 4.0,
+   "duration": 4,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [
+    "祖传擀面杖"
+   ],
+   "shot_size": "中景",
+   "angle": "平视",
+   "movement": "固定",
+   "action": "老张边擀边说，眼神专注落在面团上，完全忘了旁边的直播镜头。手上力道均匀，面团薄如纸帛在案板上铺展开。直播手机屏幕上弹幕刷屏：「这手艺绝了」「看着就想吃」。",
+   "dialogue": "这面得醒三次，擀的时候力道要匀……",
+   "speaker": "老张",
+   "narration": "",
+   "sfx": "弹幕刷屏的密集叮咚提示音",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "祖传擀面杖": "在老张双手中持续擀压，面团已延展至薄如纸帛，完好"
+   },
+   "video_prompt": "（片段 G07 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S22",
+   "segment": "G07",
+   "offset": 8.0,
+   "duration": 2,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "近景",
+   "angle": "过肩",
+   "movement": "固定",
+   "action": "从小张肩侧看向父亲背影，小张安静地站在一旁，双手自然垂在身侧，嘴角带着温柔的笑意，眼眶微微泛红，目光里满是骄傲和心疼。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G07 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S23",
+   "segment": "G08",
+   "offset": 0.0,
+   "duration": 2,
+   "scene": "面馆店堂(日)",
+   "characters": [],
+   "props": [
+    "手擀面碗"
+   ],
+   "shot_size": "特写",
+   "angle": "俯视",
+   "movement": "缓慢推进",
+   "action": "一碗热气腾腾的手擀面端上油亮木桌，钴蓝细线碗沿映衬金黄汤色，酱红浇头油亮覆盖肉丁香菇碎，翠绿葱花和白芝麻点缀其上，热气袅袅升腾。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "瓷碗落桌的清脆一声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "手擀面碗": "放在木桌上，碗内面条浇头完整，热气升腾，完好"
+   },
+   "video_prompt": "（片段 G08 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S24",
+   "segment": "G08",
+   "offset": 2.0,
+   "duration": 2,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "顾客"
+   ],
+   "props": [
+    "手擀面碗"
+   ],
+   "shot_size": "中景",
+   "angle": "平视",
+   "movement": "固定",
+   "action": "顾客埋头大口吃面，吸溜一声后抬起头，眼睛亮了，竖起大拇指朝后厨方向使劲点头，嘴角还挂着汤汁。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "吸溜吃面声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {
+    "手擀面碗": "在顾客面前木桌上，面条已被吃掉一部分，汤面减少，完好"
+   },
+   "video_prompt": "（片段 G08 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S25",
+   "segment": "G08",
+   "offset": 4.0,
+   "duration": 4,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张"
+   ],
+   "props": [],
+   "shot_size": "近景",
+   "angle": "平视",
+   "movement": "缓慢推进",
+   "action": "老张背对镜头擦案板，宽厚肩膀微微放松，抹布在案板上画圈。他侧过脸，嘴角压不住地往上翘，眼角皱纹里藏着笑意，日光从侧面勾勒出他花白短寸的轮廓。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "手艺没变，只是被更多人看见了。",
+   "sfx": "抹布擦案板的轻柔摩擦声",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G08 一次生成，见片段提示词）"
+  },
+  {
+   "id": "S26",
+   "segment": "G08",
+   "offset": 8.0,
+   "duration": 3,
+   "scene": "面馆店堂(日)",
+   "characters": [
+    "老张",
+    "小张"
+   ],
+   "props": [],
+   "shot_size": "远景",
+   "angle": "平视",
+   "movement": "拉远",
+   "action": "镜头缓缓拉远，面馆全貌收入画面——老张在案板前忙碌，小张在旁边微笑看着手机，店堂里坐满吃面的顾客，门口还有人在排队。阳光从门口洒入，面粉微粒在光柱中飞舞，泛黄牌匾「张记手擀面」静静悬在墙上。",
+   "dialogue": "",
+   "speaker": "",
+   "narration": "",
+   "sfx": "店堂内温暖的人声、碗筷声汇成一片烟火气",
+   "transition": "切",
+   "status": {
+    "prompts": "done",
+    "video": "done"
+   },
+   "prop_states": {},
+   "video_prompt": "（片段 G08 一次生成，见片段提示词）"
+  }
+ ],
+ "uploads": [],
+ "quick": [],
+ "bgm": "",
+ "output": {
+  "video": "render/final_021234.mp4",
+  "srt": "render/final_021234.srt",
+  "cover": "render/cover_021234.jpg",
+  "duration": 81.8,
+  "stale": true,
+  "made_at": 1797009218.0123167,
+  "pipeline": "native",
+  "segments": 8,
+  "real_segments": 8,
+  "real_shots": 26,
+  "shots": 26,
+  "resolution": "1920x1080",
+  "bgm": "native",
+  "bgm_note": "声音全部由视频模型原生生成（对白、旁白、音效、配乐）",
+  "loudness": {
+   "lufs": -16.0,
+   "true_peak_db": -1.0,
+   "lra": 4.4
+  },
+  "video_track": 81.72,
+  "audio_track": 81.8,
+  "size_mb": 76.6,
+  "voice": {
+   "summary": "原生音频",
+   "native": true
+  }
+ },
+ "media_mode_override": "",
+ "llm_usage": {
+  "calls": 7,
+  "input_tokens": 21576,
+  "output_tokens": 7161
+ },
+ "chat": [
+  {
+   "role": "user",
+   "text": "一家传承三代的传统手工面馆，老板老张是个固执的手艺人，坚持“酒香不怕巷子深”，拒绝任何花里胡哨的营销。他的儿子小张（或侄子）大学毕业后回来接班，偷偷用AI工具搞起了“网红面馆”运营。从拍短视频到搞“隐藏菜单”，老张从一开始的暴怒反对，到后来发现店里爆满，最后不得不“真香”地配合儿子搞起了“沉浸式吃面体验”。",
+   "mode": "create",
+   "skill": "",
+   "attachments": [],
+   "id": "b2b42507",
+   "ts": 1797007932.4803245
+  },
+  {
+   "role": "assistant",
+   "text": "这个题材很有戏——传统手艺与AI营销的代际碰撞，走温情喜剧路线。计划：片名方向《老张的面》，电影级写实风格、16:9 横屏、约90秒、对白叙事，预计拆成8-9个片段（暴怒→偷偷运营→爆满→真香四幕）。我这就开工，一口气做到成片。",
+   "id": "dc60a93c",
+   "ts": 1797007939.522459
+  },
+  {
+   "role": "tool",
+   "name": "write_script",
+   "label": "编剧 · 撰写剧本",
+   "args": {
+    "brief": "一家传承三代的传统手工面馆，老板老张是个固执的手艺人，坚持\"酒香不怕巷子深\"，拒绝任何花里胡哨的营销。他的儿子小张大学毕业后回来接班，偷偷用AI工具搞起了\"网红面馆\"运营。从拍短视频到搞\"隐藏菜单\"，老张从一开始的暴怒反对，到后来发现店里爆满，最后不得不\"真香\"地配合儿子搞起了\"沉浸式吃面体验\"。温情喜剧基调：父子冲突有笑点也有温度，结尾落在手艺被更多人看见的欣慰上。核心场景：老巷子里的面馆（后厨揉面案板、店堂木桌、门口排队人群）。关键道具：手机（小张拍视频用）、祖传擀面杖、招牌手擀面。",
+    "instruction": "90秒左右，中文对白为主，节奏紧凑。结构四幕：1) 老张拒绝营销、父子争执；2) 小张偷偷用AI做短视频和隐藏菜单；3) 面馆爆满、老张震惊；4) 老张嘴硬心软\"真香\"，配合搞沉浸式吃面体验，结尾温情落点：手艺没变，只是被更多人看见了。台词要有生活气和幽默感，比如老张的\"面好自然有人来\"和小张的\"酒香也怕巷子深啊爸\"。"
+   },
+   "status": "done",
+   "started": 1797007939.5234582,
+   "id": "1ceb094f",
+   "ts": 1797007939.5234582,
+   "result": {
+    "title": "巷子深处",
+    "logline": "固执的老面匠拒绝一切营销，儿子偷偷用AI把祖传面馆捧成网红，老张从暴怒到真香，最终发现手艺没变，只是被更多人看见了。",
+    "scenes": 4,
+    "lines": 28,
+    "style": "电影级写实"
+   },
+   "elapsed": 20.2
+  },
+  {
+   "role": "assistant",
+   "text": "剧本《巷子深处》完成：四幕结构、28句对白。接下来设计角色和场景锚点，然后一路做到成片。",
+   "id": "f35d7976",
+   "ts": 1797007961.0887656
+  },
+  {
+   "role": "tool",
+   "name": "design_anchors",
+   "label": "主体设计师 · 提取锚点",
+   "args": {},
+   "status": "done",
+   "started": 1797007961.0907655,
+   "id": "1d8a21c2",
+   "ts": 1797007961.0907655,
+   "result": {
+    "anchors": [
+     {
+      "id": "char_1",
+      "type": "character",
+      "name": "老张",
+      "voice": "Arthur"
+     },
+     {
+      "id": "char_2",
+      "type": "character",
+      "name": "小张",
+      "voice": "Ethan"
+     },
+     {
+      "id": "char_3",
+      "type": "character",
+      "name": "顾客",
+      "voice": "Dylan"
+     },
+     {
+      "id": "scene_1",
+      "type": "scene",
+      "name": "面馆店堂(日)",
+      "voice": ""
+     },
+     {
+      "id": "scene_2",
+      "type": "scene",
+      "name": "面馆店堂(夜)",
+      "voice": ""
+     },
+     {
+      "id": "scene_3",
+      "type": "scene",
+      "name": "面馆门口",
+      "voice": ""
+     },
+     {
+      "id": "prop_1",
+      "type": "prop",
+      "name": "祖传擀面杖",
+      "voice": ""
+     },
+     {
+      "id": "prop_2",
+      "type": "prop",
+      "name": "手擀面碗",
+      "voice": ""
+     }
+    ]
+   },
+   "elapsed": 10.1
+  },
+  {
+   "role": "tool",
+   "name": "run_production",
+   "label": "制片 · 一键成片",
+   "args": {
+    "from_step": "anchors"
+   },
+   "status": "done",
+   "started": 1797007972.4508228,
+   "id": "4ffa1a94",
+   "ts": 1797007972.4508228,
+   "progress": {
+    "done": 8,
+    "total": 8,
+    "label": "合成成片"
+   },
+   "result": {
+    "anchors": {
+     "rendered": 8,
+     "failed": 0,
+     "errors": [],
+     "mode": "real"
+    },
+    "storyboard": {
+     "segments": 8,
+     "shots": 26,
+     "total_duration": 83,
+     "list": [
+      "G01 15s：S01 / S02 / S03 / S04",
+      "G02 8s：S05 / S06",
+      "G03 9s：S07 / S08 / S09",
+      "G04 6s：S10 / S11",
+      "G05 13s：S12 / S13 / S14 / S15 / S16",
+      "G06 11s：S17 / S18 / S19",
+      "G07 10s：S20 / S21 / S22",
+      "G08 11s：S23 / S24 / S25 / S26"
+     ],
+     "est_video_cost_cny": 119.52
+    },
+    "videos": {
+     "rendered": [
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08"
+     ],
+     "failed": [],
+     "errors": [],
+     "failed_reasons": {},
+     "real": true,
+     "est_cost_cny": 119.52
+    },
+    "film": {
+     "video": "render/final_021234.mp4",
+     "duration": 81.8,
+     "segments": 8,
+     "real_segments": 8,
+     "audio": "native"
+    }
+   },
+   "elapsed": 1246.1
+  },
+  {
+   "role": "assistant",
+   "text": "成片已就绪 🎬\n\n**《巷子深处》** — 81.8秒 / 16:9 / 电影级写实 / 原生对白+音效+配乐\n\n- **剧本**：四幕28句对白——父子争执 → 小张偷偷AI运营 → 面馆爆满 → 老张\"真香\"配合沉浸式吃面，结尾落在\"手艺没变，只是被更多人看见了\"\n- **主体**：老张、小张、顾客3个角色 + 日/夜店堂、门口3个场景 + 祖传擀面杖、手擀面碗2个道具，共8张设定图全部锁定\n- **分镜**：8个片段、26个镜头，全部真实模型生成成功\n- **成片**：`render/final_021234.mp4`，可在右侧面板播放\n\n可以继续优化的方向：\n1. **强化\"真香\"名场面**：G07/G08 老张配合直播的镜头可以加一句更嘴硬的台词（比如\"我这是给面面子，不是给你面子\"），喜剧效果会更足；\n2. **结尾情绪升华**：最后可以给祖传擀面杖一个特写慢镜收尾，配旁白点题，温情落点更扎实。\n\n想调整哪一处，告诉我镜头号或大概位置就行，只重做受影响的片段。",
+   "id": "19a440b1",
+   "ts": 1797009223.0092802
+  },
+  {
+   "role": "tool",
+   "name": "ui_action",
+   "label": "摄影 · 生成片段视频（原生音视频）",
+   "status": "done",
+   "started": 1797009553.2039802,
+   "run_id": "20261212-021913-1a54",
+   "id": "5c85caa8",
+   "ts": 1797009553.2039802,
+   "progress": {
+    "done": 1,
+    "total": 1,
+    "label": "生成片段视频（原生音视频）"
+   },
+   "result": {
+    "rendered": [
+     "G03"
+    ],
+    "failed": [],
+    "errors": [],
+    "failed_reasons": {},
+    "real": true,
+    "est_cost_cny": 12.96
+   },
+   "elapsed": 281.1
+  }
+ ],
+ "llm_messages": [
+  {
+   "role": "user",
+   "content": "[模式：创作]\n[项目设置：画幅 16:9，目标时长 90s，叙事 dialogue，语言 中文，风格 电影级写实；生成模式：真实模型]\n一家传承三代的传统手工面馆，老板老张是个固执的手艺人，坚持“酒香不怕巷子深”，拒绝任何花里胡哨的营销。他的儿子小张（或侄子）大学毕业后回来接班，偷偷用AI工具搞起了“网红面馆”运营。从拍短视频到搞“隐藏菜单”，老张从一开始的暴怒反对，到后来发现店里爆满，最后不得不“真香”地配合儿子搞起了“沉浸式吃面体验”。"
+  },
+  {
+   "role": "assistant",
+   "content": "这个题材很有戏——传统手艺与AI营销的代际碰撞，走温情喜剧路线。计划：片名方向《老张的面》，电影级写实风格、16:9 横屏、约90秒、对白叙事，预计拆成8-9个片段（暴怒→偷偷运营→爆满→真香四幕）。我这就开工，一口气做到成片。",
+   "tool_calls": [
+    {
+     "id": "call_b0e1f8f28e4a4d3d9e1b5e03",
+     "type": "function",
+     "function": {
+      "name": "write_script",
+      "arguments": "{\"brief\": \"一家传承三代的传统手工面馆，老板老张是个固执的手艺人，坚持\\\"酒香不怕巷子深\\\"，拒绝任何花里胡哨的营销。他的儿子小张大学毕业后回来接班，偷偷用AI工具搞起了\\\"网红面馆\\\"运营。从拍短视频到搞\\\"隐藏菜单\\\"，老张从一开始的暴怒反对，到后来发现店里爆满，最后不得不\\\"真香\\\"地配合儿子搞起了\\\"沉浸式吃面体验\\\"。温情喜剧基调：父子冲突有笑点也有温度，结尾落在手艺被更多人看见的欣慰上。核心场景：老巷子里的面馆（后厨揉面案板、店堂木桌、门口排队人群）。关键道具：手机（小张拍视频用）、祖传擀面杖、招牌手擀面。\", \"instruction\": \"90秒左右，中文对白为主，节奏紧凑。结构四幕：1) 老张拒绝营销、父子争执；2) 小张偷偷用AI做短视频和隐藏菜单；3) 面馆爆满、老张震惊；4) 老张嘴硬心软\\\"真香\\\"，配合搞沉浸式吃面体验，结尾温情落点：手艺没变，只是被更多人看见了。台词要有生活气和幽默感，比如老张的\\\"面好自然有人来\\\"和小张的\\\"酒香也怕巷子深啊爸\\\"。\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_b0e1f8f28e4a4d3d9e1b5e03",
+   "content": "{\"title\": \"巷子深处\", \"logline\": \"固执的老面匠拒绝一切营销，儿子偷偷用AI把祖传面馆捧成网红，老张从暴怒到真香，最终发现手艺没变，只是被更多人看见了。\", \"scenes\": 4, \"lines\": 28, \"style\": \"电影级写实\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "剧本《巷子深处》完成：四幕结构、28句对白。接下来设计角色和场景锚点，然后一路做到成片。",
+   "tool_calls": [
+    {
+     "id": "call_911fde17f62c4772a6c30992",
+     "type": "function",
+     "function": {
+      "name": "design_anchors",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_911fde17f62c4772a6c30992",
+   "content": "{\"anchors\": [{\"id\": \"char_1\", \"type\": \"character\", \"name\": \"老张\", \"voice\": \"Arthur\"}, {\"id\": \"char_2\", \"type\": \"character\", \"name\": \"小张\", \"voice\": \"Ethan\"}, {\"id\": \"char_3\", \"type\": \"character\", \"name\": \"顾客\", \"voice\": \"Dylan\"}, {\"id\": \"scene_1\", \"type\": \"scene\", \"name\": \"面馆店堂(日)\", \"voice\": \"\"}, {\"id\": \"scene_2\", \"type\": \"scene\", \"name\": \"面馆店堂(夜)\", \"voice\": \"\"}, {\"id\": \"scene_3\", \"type\": \"scene\", \"name\": \"面馆门口\", \"voice\": \"\"}, {\"id\": \"prop_1\", \"type\": \"prop\", \"name\": \"祖传擀面杖\", \"voice\": \"\"}, {\"id\": \"prop_2\", \"type\": \"prop\", \"name\": \"手擀面碗\", \"voice\": \"\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_d04687dc931a4b0fb9fcfc13",
+     "type": "function",
+     "function": {
+      "name": "run_production",
+      "arguments": "{\"from_step\": \"anchors\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_d04687dc931a4b0fb9fcfc13",
+   "content": "{\"anchors\": {\"rendered\": 8, \"failed\": 0, \"errors\": [], \"mode\": \"real\"}, \"storyboard\": {\"segments\": 8, \"shots\": 26, \"total_duration\": 83, \"list\": [\"G01 15s：S01 / S02 / S03 / S04\", \"G02 8s：S05 / S06\", \"G03 9s：S07 / S08 / S09\", \"G04 6s：S10 / S11\", \"G05 13s：S12 / S13 / S14 / S15 / S16\", \"G06 11s：S17 / S18 / S19\", \"G07 10s：S20 / S21 / S22\", \"G08 11s：S23 / S24 / S25 / S26\"], \"est_video_cost_cny\": 119.52}, \"videos\": {\"rendered\": [\"G01\", \"G02\", \"G03\", \"G04\", \"G05\", \"G06\", \"G07\", \"G08\"], \"failed\": [], \"errors\": [], \"failed_reasons\": {}, \"real\": true, \"est_cost_cny\": 119.52}, \"film\": {\"video\": \"render/final_021234.mp4\", \"duration\": 81.8, \"segments\": 8, \"real_segments\": 8, \"audio\": \"native\"}}"
+  },
+  {
+   "role": "assistant",
+   "content": "成片已就绪 🎬\n\n**《巷子深处》** — 81.8秒 / 16:9 / 电影级写实 / 原生对白+音效+配乐\n\n- **剧本**：四幕28句对白——父子争执 → 小张偷偷AI运营 → 面馆爆满 → 老张\"真香\"配合沉浸式吃面，结尾落在\"手艺没变，只是被更多人看见了\"\n- **主体**：老张、小张、顾客3个角色 + 日/夜店堂、门口3个场景 + 祖传擀面杖、手擀面碗2个道具，共8张设定图全部锁定\n- **分镜**：8个片段、26个镜头，全部真实模型生成成功\n- **成片**：`render/final_021234.mp4`，可在右侧面板播放\n\n可以继续优化的方向：\n1. **强化\"真香\"名场面**：G07/G08 老张配合直播的镜头可以加一句更嘴硬的台词（比如\"我这是给面面子，不是给你面子\"），喜剧效果会更足；\n2. **结尾情绪升华**：最后可以给祖传擀面杖一个特写慢镜收尾，配旁白点题，温情落点更扎实。\n\n想调整哪一处，告诉我镜头号或大概位置就行，只重做受影响的片段。"
+  }
+ ],
+ "models_override": {},
+ "checks": {
+  "script": [],
+  "anchors": [],
+  "prompts": [],
+  "storyboard": []
+ },
+ "cost": {
+  "spent_cny": 134.08,
+  "limit_cny": 500.0,
+  "calls": 17,
+  "runs": [
+   {
+    "label": "一键成片",
+    "cap_cny": 168.6,
+    "start_spent": 0.0,
+    "started_at": 1797007972.4548223,
+    "ended_at": 1797009218.5210145,
+    "end_spent": 121.12,
+    "used_cny": 121.12,
+    "status": "finished"
+   },
+   {
+    "label": "生成片段视频",
+    "cap_cny": 80.0,
+    "start_spent": 121.12,
+    "started_at": 1797009553.2104895,
+    "ended_at": 1797009834.3401651,
+    "end_spent": 134.08,
+    "used_cny": 12.96,
+    "status": "finished"
+   }
+  ]
+ },
+ "pending_tasks": {},
+ "api_calls": [
+  {
+   "ts": 1797008016.255,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "b0b3f3a2-6dec-485b-a174-d37ba895fb9f",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 43.76,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008031.685,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "f23727d1-f123-4a97-b6a8-3cde975cb35d",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 59.21,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008031.739,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "19cafc83-aaf1-42a5-9236-9c8413712578",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 59.25,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008063.227,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "85158058-55bc-4124-91e0-d5df3c167649",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 90.75,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008074.71,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "d727a529-25c0-4985-910c-875446557132",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 43.01,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008089.292,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "640402a1-4026-4b8d-9370-c4bc912b3fbd",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 73.02,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008090.029,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "7ec73f96-ea94-4c10-adb5-062962900bf5",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 58.27,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008350.148,
+   "request_type": "image",
+   "model": "qwen-image-3.0-pro",
+   "task_id": "9ad7006a-090d-49a2-a25d-a74d5eabcada",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 260.07,
+   "final_status": "succeeded",
+   "est_cost_cny": 0.2
+  },
+  {
+   "ts": 1797008665.28,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "d34dea60-6e9b-47c9-b994-02d953166713",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 289.35,
+   "final_status": "succeeded",
+   "est_cost_cny": 8.64
+  },
+  {
+   "ts": 1797008666.448,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "a35707fd-ffad-4656-a7a6-1d4266d4896c",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 290.52,
+   "final_status": "succeeded",
+   "est_cost_cny": 11.52
+  },
+  {
+   "ts": 1797008679.764,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "28cf0fe6-1b1a-4545-91c3-cf95156114c5",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 303.83,
+   "final_status": "succeeded",
+   "est_cost_cny": 12.96
+  },
+  {
+   "ts": 1797008781.347,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "7daed535-7878-4eca-a637-46a050e64bc3",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 405.43,
+   "final_status": "succeeded",
+   "est_cost_cny": 21.6
+  },
+  {
+   "ts": 1797009019.805,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "cbdc388c-4268-4278-87fc-9d20bccbd0d9",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 353.23,
+   "final_status": "succeeded",
+   "est_cost_cny": 15.84
+  },
+  {
+   "ts": 1797009043.534,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "3dbcbe06-a67f-41dd-b52f-99990f2bf46a",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 363.63,
+   "final_status": "succeeded",
+   "est_cost_cny": 14.4
+  },
+  {
+   "ts": 1797009082.657,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "41cc499f-bfc4-4f32-9ab4-c591cef7ccbb",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 417.19,
+   "final_status": "succeeded",
+   "est_cost_cny": 18.72
+  },
+  {
+   "ts": 1797009133.702,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "31162eba-50f8-46ad-8248-d1ad78621aa9",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 352.15,
+   "final_status": "succeeded",
+   "est_cost_cny": 15.84
+  },
+  {
+   "ts": 1797009834.14,
+   "request_type": "video",
+   "model": "happywan-prime",
+   "task_id": "eab00304-d955-4fd7-85a8-b208900140c6",
+   "http_status": 200,
+   "error_category": "",
+   "error_reason": "",
+   "elapsed_s": 280.88,
+   "final_status": "succeeded",
+   "est_cost_cny": 12.96
+  }
+ ],
+ "auto_fixes": [
+  "G01 第2镜台词需要约 3.5s，时长 3s 延长到 4s",
+  "G01 第3镜台词需要约 4.2s，时长 4s 延长到 5s",
+  "G01 第4镜台词需要约 2.2s，时长 2s 延长到 3s",
+  "G02 第1镜台词需要约 5.2s，时长 5s 延长到 6s",
+  "G03 第2镜台词需要约 3.2s，时长 3s 延长到 4s",
+  "G05 第1镜台词需要约 2.5s，时长 2s 延长到 3s",
+  "G06 第2镜台词需要约 3.5s，时长 3s 延长到 4s",
+  "G06 第3镜台词需要约 2.8s，时长 3s 延长到 4s",
+  "G08 第3镜台词需要约 3.2s，时长 3s 延长到 4s"
+ ],
+ "repaired_stages": []
+}

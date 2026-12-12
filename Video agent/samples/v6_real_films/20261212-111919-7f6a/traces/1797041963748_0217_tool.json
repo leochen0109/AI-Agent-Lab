@@ -1,0 +1,33 @@
+{
+ "stage": "tool",
+ "ts": 1797041963.7484179,
+ "name": "update_settings",
+ "raw_arguments": "{\"style_id\": \"cinematic_realism\", \"style_prompt\": \"夏夜城市屋顶摇滚MV，电影级写实，霓虹与暖黄城市灯光交织，胶片颗粒，手持镜头能量感，鼓点节奏与远处楼宇灯光同步明灭，汗水与热气的真实质感\", \"narrative_mode\": \"dialogue\", \"aspect\": \"9:16\", \"target_duration\": 60, \"language\": \"zh\"}",
+ "arguments": {
+  "style_id": "cinematic_realism",
+  "style_prompt": "夏夜城市屋顶摇滚MV，电影级写实，霓虹与暖黄城市灯光交织，胶片颗粒，手持镜头能量感，鼓点节奏与远处楼宇灯光同步明灭，汗水与热气的真实质感",
+  "narrative_mode": "dialogue",
+  "aspect": "9:16",
+  "target_duration": 60,
+  "language": "zh"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "9:16",
+   "style_id": "cinematic_realism",
+   "style_name": "电影级写实",
+   "style_prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame",
+   "negative_prompt": "cartoon, anime, 3d render, plastic skin, over-smoothed face, over-sharpened, low quality, blurry, watermark, logo, text, captions, deformed hands, extra fingers",
+   "target_duration": 60,
+   "narrative_mode": "dialogue",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

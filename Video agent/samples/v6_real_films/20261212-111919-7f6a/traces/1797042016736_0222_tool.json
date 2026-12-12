@@ -1,0 +1,61 @@
+{
+ "stage": "tool",
+ "ts": 1797042016.7366083,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "阿烈",
+    "voice": "Vincent"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "小刃",
+    "voice": "Moon"
+   },
+   {
+    "id": "char_3",
+    "type": "character",
+    "name": "大锤",
+    "voice": "Kai"
+   },
+   {
+    "id": "char_4",
+    "type": "character",
+    "name": "老闷",
+    "voice": "Ryan"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "屋顶(夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "屋顶(全城亮灯)",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "阿烈的电吉他",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "大锤的鼓组",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 26.0
+}

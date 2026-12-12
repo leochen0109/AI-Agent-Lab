@@ -1,0 +1,34 @@
+{
+ "id": "20261212-103859-bf28",
+ "kind": "agent_turn",
+ "label": "Agent：60 秒横屏：一只手工大漆茶盘从刷第一层底漆到第三十层推光的",
+ "params": {
+  "mode": "create",
+  "skill": ""
+ },
+ "status": "done",
+ "started": 1797039539.45111,
+ "updated": 1797040483.8899083,
+ "ended": 1797040483.8890252,
+ "progress": {
+  "done": 7,
+  "total": 7,
+  "label": "合成成片"
+ },
+ "done_items": [
+  "anchor:scene_1",
+  "anchor:scene_4",
+  "anchor:scene_2",
+  "anchor:char_1",
+  "anchor:prop_1",
+  "anchor:scene_5",
+  "anchor:scene_3",
+  "anchor:prop_3",
+  "anchor:prop_2"
+ ],
+ "resume_of": "",
+ "cost_start": 0.0,
+ "cost_used": 44.28,
+ "result": null,
+ "error": ""
+}

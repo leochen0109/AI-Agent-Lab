@@ -1,0 +1,18 @@
+{
+ "stage": "tool",
+ "ts": 1797040208.8502274,
+ "name": "assemble_film",
+ "raw_arguments": "{\"subtitles\": true}",
+ "arguments": {
+  "subtitles": true
+ },
+ "model": "qwen4-max",
+ "result": {
+  "video": "render/final_104915.mp4",
+  "duration": 113.6,
+  "segments": 12,
+  "real_segments": 12,
+  "audio": "native"
+ },
+ "elapsed": 71.2
+}

@@ -1,0 +1,20 @@
+{
+ "stage": "tool",
+ "ts": 1797039018.4258637,
+ "name": "edit_shot",
+ "raw_arguments": "{\"shot_id\": \"S01\", \"duration\": 1}",
+ "arguments": {
+  "shot_id": "S01",
+  "duration": 1
+ },
+ "model": "qwen4-max",
+ "result": {
+  "shot_id": "S01",
+  "segment": "G01",
+  "changed": [
+   "duration"
+  ],
+  "segment_status": "pending"
+ },
+ "elapsed": 0.0
+}

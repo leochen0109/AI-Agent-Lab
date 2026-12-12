@@ -1,0 +1,29 @@
+{
+ "stage": "tool",
+ "ts": 1797040580.5298786,
+ "name": "update_settings",
+ "raw_arguments": "{\"narrative_mode\": \"narration\", \"style_prompt\": \"写实电影感，中国南方山村，青瓦石墙，晨雾与暖黄夕光交替，浅景深，胶片颗粒，低饱和暖色调，安静克制的悬疑温情氛围\"}",
+ "arguments": {
+  "narrative_mode": "narration",
+  "style_prompt": "写实电影感，中国南方山村，青瓦石墙，晨雾与暖黄夕光交替，浅景深，胶片颗粒，低饱和暖色调，安静克制的悬疑温情氛围"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "16:9",
+   "style_id": "custom",
+   "style_name": "自定义",
+   "style_prompt": "写实电影感，中国南方山村，青瓦石墙，晨雾与暖黄夕光交替，浅景深，胶片颗粒，低饱和暖色调，安静克制的悬疑温情氛围",
+   "negative_prompt": "",
+   "target_duration": 60,
+   "narrative_mode": "narration",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

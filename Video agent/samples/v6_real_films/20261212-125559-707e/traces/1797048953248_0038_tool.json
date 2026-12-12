@@ -1,0 +1,456 @@
+{
+ "stage": "tool",
+ "ts": 1797048953.2481203,
+ "name": "get_project_state",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "title": "60秒竖屏种草短视频",
+  "settings": {
+   "aspect": "9:16",
+   "style_id": "custom",
+   "style_name": "自定义",
+   "style_prompt": "真实电影感生活广告风格，自然晨光，浅景深，手持轻微晃动，城市通勤氛围，色调清透温暖，竖屏构图，产品细节特写清晰锐利",
+   "negative_prompt": "",
+   "target_duration": 60,
+   "narrative_mode": "narration",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "media_mode": "real",
+  "script": {
+   "title": "60秒竖屏种草短视频",
+   "logline": "60秒竖屏种草短视频：一款折叠电动滑板车。核心卖点：整车仅12公斤可单手拎起、一次充电续航30公里、一秒折叠可带上地铁/",
+   "scenes": 6,
+   "lines": 6
+  },
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "通勤女生",
+    "has_image": true,
+    "locked": false,
+    "voice": "Cherry"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "地铁口台阶",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "路边人行道",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "城市街道/林荫非机动车道",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "scene_4",
+    "type": "scene",
+    "name": "写字楼大堂",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "scene_5",
+    "type": "scene",
+    "name": "办公区工位",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "scene_6",
+    "type": "scene",
+    "name": "产品展示棚",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "折叠滑板车(展开)",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "折叠滑板车(折叠)",
+    "has_image": true,
+    "locked": false,
+    "voice": "",
+    "variant_of": "折叠滑板车(展开)"
+   }
+  ],
+  "shots": [
+   {
+    "id": "S01",
+    "size": "全景",
+    "dur": 4,
+    "action": "低角度仰拍，通勤女生右手提折叠滑板车从扶梯口迈出，步伐轻快踏上花岗岩台阶，晨光从",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S02",
+    "size": "特写",
+    "dur": 2,
+    "action": "手部特写：右手五指自然握住立管中段，手腕松弛无紧绷，橙色金属卡扣在晨光中闪过一道",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S03",
+    "size": "中景",
+    "dur": 4,
+    "action": "轻微手持晃动跟随，女生走完最后三级台阶到达地面，马尾随步伐轻晃，表情从容微笑，阔",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S04",
+    "size": "近景",
+    "dur": 4,
+    "action": "俯拍手部特写：左手拇指精准拨开橙色卡扣，指腹按下瞬间卡扣弹起，金属碰撞发出清脆'",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S05",
+    "size": "中景",
+    "dur": 2,
+    "action": "车身立管弹起锁定到位，整车一秒内从扁平变为直立T形，前后轮胎稳稳着地，女生左手顺",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S06",
+    "size": "中景",
+    "dur": 4,
+    "action": "侧面跟拍：女生右脚踏上防滑踏板，左脚脚尖轻点地面起步，车身平稳滑出，衬衫下摆被迎",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S07",
+    "size": "中景",
+    "dur": 4,
+    "action": "侧面平移跟拍，女生骑行经过一排咖啡店玻璃橱窗和早餐摊遮阳棚，风吹起白衬衫下摆和低",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S08",
+    "size": "全景",
+    "dur": 4,
+    "action": "正面略仰拍：女生骑入林荫段，阳光穿透梧桐叶隙在深灰车身上投射跳动光斑，橙色轮毂装",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S09",
+    "size": "特写",
+    "dur": 2,
+    "action": "仪表盘插入特写：小型LED屏电量图标满格绿色常亮，数字清晰可读，车把中央位置，背",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S10",
+    "size": "中景",
+    "dur": 3,
+    "action": "侧面跟拍延续，女生在林荫道上匀速巡航，阳光从左侧打亮面部轮廓，她微微眯眼享受晨风",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S11",
+    "size": "全景",
+    "dur": 4,
+    "action": "写字楼玻璃大门前，女生滑到门口减速，右脚从踏板后撤点地刹停，车身稳稳停住，落地玻",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S12",
+    "size": "中景",
+    "dur": 3,
+    "action": "女生右脚踩下折叠踏板触发机构，立管向下折倒贴合踏板，橙色卡扣自动锁紧'咔'一声，",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S13",
+    "size": "中景",
+    "dur": 4,
+    "action": "跟随背影：女生右手拎折叠车推开旋转门走进大堂，步伐自如，前方闸机通道绿灯亮起她直",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S14",
+    "size": "近景",
+    "dur": 4,
+    "action": "俯拍：女生双手将折叠滑板车竖直塞入桌腿与浅灰隔板之间的窄缝，车身刚好卡住不突出过",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S15",
+    "size": "中景",
+    "dur": 4,
+    "action": "平视工位全貌：女生坐下打开银色笔记本电脑，顺手从包里掏出充电线插上车身充电口，L",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S16",
+    "size": "近景",
+    "dur": 2,
+    "action": "邻座同事从隔板上方探头看向缝隙里的滑板车，眉毛微挑露出赞许表情，随即竖起右手大拇",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S17",
+    "size": "全景",
+    "dur": 4,
+    "action": "产品棚拍：哑光深灰滑板车45度侧身静置于浅灰无缝背景中央，缓慢环绕旋转展示车身线",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S18",
+    "size": "中景",
+    "dur": 3,
+    "action": "产品morph动画：展开状态的立管平滑折倒变为折叠形态，再弹回展开，两种形态无缝",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   },
+   {
+    "id": "S19",
+    "size": "全景",
+    "dur": 4,
+    "action": "产品定格居中，底部弹出品牌LOGO「FlexGlide 灵行」白色字体，下方出现",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done",
+     "video": "done"
+    }
+   }
+  ],
+  "pipeline": "native",
+  "segments": [
+   {
+    "id": "G01",
+    "dur": 10,
+    "shots": [
+     "S01",
+     "S02",
+     "S03"
+    ],
+    "status": "done",
+    "video": true
+   },
+   {
+    "id": "G02",
+    "dur": 10,
+    "shots": [
+     "S04",
+     "S05",
+     "S06"
+    ],
+    "status": "done",
+    "video": true
+   },
+   {
+    "id": "G03",
+    "dur": 13,
+    "shots": [
+     "S07",
+     "S08",
+     "S09",
+     "S10"
+    ],
+    "status": "done",
+    "video": true
+   },
+   {
+    "id": "G04",
+    "dur": 11,
+    "shots": [
+     "S11",
+     "S12",
+     "S13"
+    ],
+    "status": "done",
+    "video": true
+   },
+   {
+    "id": "G05",
+    "dur": 10,
+    "shots": [
+     "S14",
+     "S15",
+     "S16"
+    ],
+    "status": "done",
+    "video": true
+   },
+   {
+    "id": "G06",
+    "dur": 11,
+    "shots": [
+     "S17",
+     "S18",
+     "S19"
+    ],
+    "status": "done",
+    "video": true
+   }
+  ],
+  "uploads": [],
+  "output": {
+   "video": "render/final_131521.mp4",
+   "srt": "render/final_131521.srt",
+   "cover": "render/cover_131521.jpg",
+   "duration": 64.9,
+   "stale": false,
+   "made_at": 1797048951.5680847,
+   "pipeline": "native",
+   "segments": 6,
+   "real_segments": 6,
+   "real_shots": 19,
+   "shots": 19,
+   "resolution": "1080x1920",
+   "bgm": "native",
+   "bgm_note": "声音全部由视频模型原生生成（对白、旁白、音效、配乐）",
+   "loudness": {
+    "lufs": -16.0,
+    "true_peak_db": -1.4,
+    "lra": 4.6
+   },
+   "video_track": 64.84,
+   "audio_track": 64.9,
+   "size_mb": 64.4,
+   "voice": {
+    "summary": "原生音频",
+    "native": true
+   }
+  },
+  "bgm": "",
+  "stale_stages": {}
+ },
+ "elapsed": 0.0
+}

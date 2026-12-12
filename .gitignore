@@ -30,3 +30,8 @@ reports/**/*.wav
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Video files are not pushed (kept on the local machine only)
+*.mp4
+*.mov
+*.wav

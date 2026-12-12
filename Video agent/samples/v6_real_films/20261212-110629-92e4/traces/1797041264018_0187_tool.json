@@ -1,0 +1,81 @@
+{
+ "stage": "tool",
+ "ts": 1797041264.0182443,
+ "name": "design_anchors",
+ "raw_arguments": "{\"instruction\": \"群像纪实短片：场景锚点为主（菜市场入口卷帘门、蔬菜摊、水产区、肉案、早点摊、市场主通道全景），人物只需 2-3 个通用摊主/顾客群像锚点，不需要主角；所有角色无台词无音色需求。\"}",
+ "arguments": {
+  "instruction": "群像纪实短片：场景锚点为主（菜市场入口卷帘门、蔬菜摊、水产区、肉案、早点摊、市场主通道全景），人物只需 2-3 个通用摊主/顾客群像锚点，不需要主角；所有角色无台词无音色需求。"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "菜市场外街(清晨)",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "菜市场通道(清晨)",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "蔬菜摊",
+    "voice": ""
+   },
+   {
+    "id": "scene_4",
+    "type": "scene",
+    "name": "水产区",
+    "voice": ""
+   },
+   {
+    "id": "scene_5",
+    "type": "scene",
+    "name": "肉案区",
+    "voice": ""
+   },
+   {
+    "id": "scene_6",
+    "type": "scene",
+    "name": "早点摊",
+    "voice": ""
+   },
+   {
+    "id": "scene_7",
+    "type": "scene",
+    "name": "菜市场通道(早晨)",
+    "voice": ""
+   },
+   {
+    "id": "scene_8",
+    "type": "scene",
+    "name": "菜市场全景",
+    "voice": ""
+   },
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "蔬菜摊女摊主",
+    "voice": "Cherry"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "水产摊男摊主",
+    "voice": "Ethan"
+   },
+   {
+    "id": "char_3",
+    "type": "character",
+    "name": "肉贩",
+    "voice": "Moon"
+   }
+  ]
+ },
+ "elapsed": 21.1
+}

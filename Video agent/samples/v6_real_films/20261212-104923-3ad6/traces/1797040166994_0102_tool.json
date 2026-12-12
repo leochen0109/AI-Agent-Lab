@@ -1,0 +1,32 @@
+{
+ "stage": "tool",
+ "ts": 1797040166.994858,
+ "name": "update_settings",
+ "raw_arguments": "{\"aspect\": \"9:16\", \"target_duration\": 60, \"narrative_mode\": \"dialogue\", \"language\": \"zh\", \"style_prompt\": \"真实摄影质感，明亮自然的居家直播间，柔和日光，浅景深，绿植清新色调，竖屏构图，人物口播自然可信\"}",
+ "arguments": {
+  "aspect": "9:16",
+  "target_duration": 60,
+  "narrative_mode": "dialogue",
+  "language": "zh",
+  "style_prompt": "真实摄影质感，明亮自然的居家直播间，柔和日光，浅景深，绿植清新色调，竖屏构图，人物口播自然可信"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "9:16",
+   "style_id": "custom",
+   "style_name": "自定义",
+   "style_prompt": "真实摄影质感，明亮自然的居家直播间，柔和日光，浅景深，绿植清新色调，竖屏构图，人物口播自然可信",
+   "negative_prompt": "",
+   "target_duration": 60,
+   "narrative_mode": "dialogue",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

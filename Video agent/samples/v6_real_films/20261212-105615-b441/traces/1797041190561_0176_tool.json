@@ -1,0 +1,53 @@
+{
+ "stage": "tool",
+ "ts": 1797041190.5616195,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"anchors\"}",
+ "arguments": {
+  "from_step": "anchors"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "anchors": {
+   "rendered": 7,
+   "failed": 1,
+   "errors": [
+    "qwen-image-3.0-pro 生成失败 Throttling.RateQuota: Requests rate limit exceeded, please try again later. For details, see: https://help.aliyun.com/zh/model-studio/error-code#rate-limit"
+   ],
+   "mode": "real"
+  },
+  "storyboard": {
+   "segments": 4,
+   "shots": 17,
+   "total_duration": 55,
+   "list": [
+    "G01 13s：S01 / S02 / S03 / S04",
+    "G02 13s：S05 / S06 / S07 / S08",
+    "G03 14s：S09 / S10 / S11 / S12",
+    "G04 15s：S13 / S14 / S15 / S16 / S17"
+   ],
+   "est_video_cost_cny": 39.6
+  },
+  "videos": {
+   "rendered": [
+    "G01",
+    "G02",
+    "G03",
+    "G04"
+   ],
+   "failed": [],
+   "errors": [],
+   "failed_reasons": {},
+   "real": true,
+   "est_cost_cny": 39.6
+  },
+  "film": {
+   "video": "render/final_110603.mp4",
+   "duration": 54.4,
+   "segments": 4,
+   "real_segments": 4,
+   "audio": "native"
+  }
+ },
+ "elapsed": 559.9
+}

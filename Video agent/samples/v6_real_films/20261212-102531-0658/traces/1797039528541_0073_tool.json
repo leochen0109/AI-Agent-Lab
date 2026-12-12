@@ -1,0 +1,36 @@
+{
+ "stage": "tool",
+ "ts": 1797039528.5416422,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"videos\"}",
+ "arguments": {
+  "from_step": "videos"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "videos": {
+   "rendered": [
+    "G01",
+    "G02",
+    "G03",
+    "G04",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "failed": [],
+   "errors": [],
+   "failed_reasons": {},
+   "real": true,
+   "est_cost_cny": 36.0
+  },
+  "film": {
+   "video": "render/final_103825.mp4",
+   "duration": 49.3,
+   "segments": 7,
+   "real_segments": 7,
+   "audio": "native"
+  }
+ },
+ "elapsed": 424.4
+}

@@ -1,0 +1,43 @@
+{
+ "stage": "tool",
+ "ts": 1797040198.1520643,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "主播",
+    "voice": "Cherry"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "居家直播间",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "老绿萝盆栽",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "空陶盆",
+    "voice": ""
+   },
+   {
+    "id": "prop_3",
+    "type": "prop",
+    "name": "小剪刀",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 10.2
+}

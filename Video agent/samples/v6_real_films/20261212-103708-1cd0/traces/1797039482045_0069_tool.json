@@ -1,0 +1,67 @@
+{
+ "stage": "tool",
+ "ts": 1797039482.0454304,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "通勤女生",
+    "voice": "Cherry"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "城市地铁口台阶旁",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "地铁口外开阔人行道",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "两侧梧桐树的城市骑行道",
+    "voice": ""
+   },
+   {
+    "id": "scene_4",
+    "type": "scene",
+    "name": "现代写字楼园区内部柏油路",
+    "voice": ""
+   },
+   {
+    "id": "scene_5",
+    "type": "scene",
+    "name": "写字楼一楼电梯等候区",
+    "voice": ""
+   },
+   {
+    "id": "scene_6",
+    "type": "scene",
+    "name": "开放式办公区工位桌下",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "折叠滑板车(展开)",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "折叠滑板车(折叠)",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 19.2
+}

@@ -1,0 +1,633 @@
+{
+ "stage": "tool",
+ "ts": 1797039277.9690917,
+ "name": "get_project_state",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "title": "90 秒横屏短片",
+  "settings": {
+   "aspect": "16:9",
+   "style_id": "cinematic_realism",
+   "style_name": "电影级写实",
+   "style_prompt": "cinematic photorealism, live-action film still, natural human proportions, realistic skin texture, motivated lighting, 35mm lens, shallow depth of field, subtle film grain, volumetric atmosphere, professional color grading, realistic production design, grounded emotional performance, high-end movie frame",
+   "negative_prompt": "cartoon, anime, 3d render, plastic skin, over-smoothed face, over-sharpened, low quality, blurry, watermark, logo, text, captions, deformed hands, extra fingers",
+   "target_duration": 90,
+   "narrative_mode": "dialogue",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "media_mode": "real",
+  "script": {
+   "title": "90 秒横屏短片",
+   "logline": "90 秒横屏短片，民国时期的上海。老照相馆里，年轻学徒阿青不小心打碎了师傅珍藏多年的一块玻璃底片——那是一张全家福的底片",
+   "scenes": 3,
+   "lines": 26
+  },
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "阿青",
+    "has_image": true,
+    "locked": false,
+    "voice": "Ethan"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "师傅",
+    "has_image": true,
+    "locked": false,
+    "voice": "Eldric Sage"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "老照相馆(夜)",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "老照相馆(清晨)",
+    "has_image": true,
+    "locked": false,
+    "voice": "",
+    "variant_of": "老照相馆(夜)"
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "全家福玻璃底片",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "全家福玻璃底片(碎片)",
+    "has_image": true,
+    "locked": false,
+    "voice": "",
+    "variant_of": "全家福玻璃底片"
+   },
+   {
+    "id": "prop_3",
+    "type": "prop",
+    "name": "木匣",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "prop_4",
+    "type": "prop",
+    "name": "木匣(开盖)",
+    "has_image": true,
+    "locked": false,
+    "voice": "",
+    "variant_of": "木匣"
+   },
+   {
+    "id": "prop_5",
+    "type": "prop",
+    "name": "新全家福照片",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   }
+  ],
+  "shots": [
+   {
+    "id": "S01",
+    "size": "全景",
+    "dur": 3,
+    "action": "煤油灯昏黄光中，阿青踮脚举鸡毛掸子擦拭高处木架，手肘向右一顶碰到架沿黑布包裹的木",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S02",
+    "size": "特写",
+    "dur": 2,
+    "action": "木匣砸在深色木地板上弹开盖子，玻璃底片摔出碎成数瓣，碎片向四周迸射，断面反射煤油",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S03",
+    "size": "近景",
+    "dur": 3,
+    "action": "阿青僵住，鸡毛掸子从手中滑落，他缓缓低头看向地面，瞳孔收缩，嘴唇微张吐出低语。",
+    "dialogue": "糟了……这是师傅那张……",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S04",
+    "size": "特写",
+    "dur": 3,
+    "action": "阿青双膝跪地，手指小心翼翼将碎片拼拢，锋利边缘割破右手食指，一颗血珠滴落在底片碎",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S05",
+    "size": "近景",
+    "dur": 2,
+    "action": "阿青抬头望向墙上师傅年轻时的泛黄照片，咬住下唇，眉头从紧锁渐渐松开，眼神转为坚定",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S06",
+    "size": "中景",
+    "dur": 6,
+    "action": "阿青仍跪在地上，目光从墙上照片收回凝视前方虚空，右手无意识比划位置，低声自语前半",
+    "dialogue": "我记得那张照片的样子。四个人……左边坐着的是师娘，",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S07",
+    "size": "特写",
+    "dur": 5,
+    "action": "阿青目光凝视前方，像在脑中重建画面，语气越来越确定地说出后半句，神情坚定准备起身",
+    "dialogue": "右边是师傅，后头站着一男一女两个孩子。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S08",
+    "size": "中景",
+    "dur": 3,
+    "action": "阿青起身快步走向柜子翻出旗袍和长衫，转身将它们分别搭在藤椅和木凳上，动作急切但小",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S09",
+    "size": "特写",
+    "dur": 3,
+    "action": "阿青把礼帽搁在长衫领口上方充当头部，又拿圆纸团画上五官贴在旗袍领口，手指笨拙地调",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S10",
+    "size": "全景",
+    "dur": 3,
+    "action": "阿青把两套小童装立在后排木凳上，自己退后一步站到后排右侧充当其中一个孩子，四组人",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S11",
+    "size": "中景",
+    "dur": 3,
+    "action": "阿青快步绕到大画幅相机后方，拉好黑布罩住头和机身，双手调整焦距旋钮，快门线捏在右",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S12",
+    "size": "特写",
+    "dur": 2,
+    "action": "黑布下阿青深吸一口气胸腔起伏，右手拇指按下快门线按钮，随即镁粉闪光炸亮，画面瞬间",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S13",
+    "size": "特写",
+    "dur": 3,
+    "action": "晨光从雕花木窗斜射桌面，照亮湿漉漉的新照片——四个衣物撑起的人形粗糙却完整；旁边",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S14",
+    "size": "中景",
+    "dur": 3,
+    "action": "门被推开，师傅拄拐杖跨入门槛，花白头发一丝不苟，目光先落在碎底片上再移到新照片，",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S15",
+    "size": "近景",
+    "dur": 6,
+    "action": "阿青垂头站在桌旁一步外，包扎的手指绞着围裙边，抬眼偷看师傅又迅速低下，嘴唇颤动开",
+    "dialogue": "师傅，昨晚我擦架子，碰掉了您的木匣。底片碎了，我拼不回去……",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S16",
+    "size": "中景",
+    "dur": 6,
+    "action": "阿青更低地垂下头，双手绞紧围裙，声音放慢说出补救措施和自己的无力感。",
+    "dialogue": "我照着记忆重新拍了一张，可我知道代替不了。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S17",
+    "size": "特写",
+    "dur": 2,
+    "action": "师傅枯瘦的手拿起新照片，拇指缓缓摩挲照片边缘，指腹感受着粗糙的相纸纹理，久久不语",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S18",
+    "size": "近景",
+    "dur": 2,
+    "action": "师傅目光落在照片上，眼眶微微泛红但没有泪，嘴唇轻启吐出一句话，声音平静如叙述天气",
+    "dialogue": "三十二年了。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S19",
+    "size": "特写",
+    "dur": 1,
+    "action": "阿青微微抬头，眉头轻蹙，眼中带着不解与小心翼翼的试探，轻声唤了一句。",
+    "dialogue": "师傅？",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S20",
+    "size": "中景",
+    "dur": 6,
+    "action": "师傅目光从照片移向窗外晨光，瞳孔似在看很远的地方，语速极慢地讲述拍照那天的情景。",
+    "dialogue": "民国十一年拍的。拍照那天，你师娘特意给孩子换了新衣裳。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S21",
+    "size": "近景",
+    "dur": 6,
+    "action": "师傅目光仍望向窗外虚空，喉结滚动一下，语句末尾微微发紧地说出离散经过。",
+    "dialogue": "第二天日本人进了租界，我们往法租界跑，人挤散了。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S22",
+    "size": "特写",
+    "dur": 2,
+    "action": "师傅把照片轻轻放回桌面，手掌覆压其上，五指微张像是怕它被风吹走，指尖轻颤。",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S23",
+    "size": "近景",
+    "dur": 4,
+    "action": "师傅手掌仍压着照片，目光低垂，用隐忍到近乎平淡的声音说出寻找的徒劳。",
+    "dialogue": "后来我找遍了上海滩，再没找着。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S24",
+    "size": "中景",
+    "dur": 5,
+    "action": "师傅抬起头，目光从桌面移向虚空，声音更轻地说出底片的意义，嘴唇抿紧。",
+    "dialogue": "这块底片，是他们留给我的最后一样东西。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S25",
+    "size": "近景",
+    "dur": 2,
+    "action": "师傅转头看向阿青，目光在他包扎的手指上停了一瞬，眉头微动，温和地开口。",
+    "dialogue": "手伸出来。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S26",
+    "size": "特写",
+    "dur": 3,
+    "action": "阿青伸出右手，师傅从长衫口袋掏出旧手帕，慢慢解开原来的布条重新裹紧伤口，动作笨拙",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S27",
+    "size": "中景",
+    "dur": 4,
+    "action": "师傅松开阿青的手，目光平视前方，嘴角有一丝极淡的苦笑，说出释然的话。",
+    "dialogue": "东西碎了就碎了。人还在就好。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S28",
+    "size": "特写",
+    "dur": 3,
+    "action": "师傅双手把新照片和拼好的碎底片并排放入木匣旧棉纸上，合上盖子扣紧铜搭扣，推到桌面",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S29",
+    "size": "近景",
+    "dur": 4,
+    "action": "师傅目光正视阿青，皱纹深刻的脸上神情郑重，一字一句说出托付。",
+    "dialogue": "替我收着。往后这馆子是你的。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S30",
+    "size": "中景",
+    "dur": 3,
+    "action": "阿青双手接过木匣抱在胸前，晨光打在两人身上；师傅转身拄杖走向暗房，背影佝偻却步态",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S31",
+    "size": "特写",
+    "dur": 6,
+    "action": "木匣半开，新照片与碎底片并排躺在旧棉纸上；晨光缓缓移向照片表面，浮尘在光柱中飘浮",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S32",
+    "size": "大特写",
+    "dur": 6,
+    "action": "晨光完全覆盖照片表面，四个笨拙的人形清晰可见，光线继续缓移照亮旁边碎底片的裂缝网",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   }
+  ],
+  "pipeline": "native",
+  "segments": [
+   {
+    "id": "G01",
+    "dur": 8,
+    "shots": [
+     "S01",
+     "S02",
+     "S03"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G02",
+    "dur": 16,
+    "shots": [
+     "S04",
+     "S05",
+     "S06",
+     "S07"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G03",
+    "dur": 9,
+    "shots": [
+     "S08",
+     "S09",
+     "S10"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G04",
+    "dur": 5,
+    "shots": [
+     "S11",
+     "S12"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G05",
+    "dur": 6,
+    "shots": [
+     "S13",
+     "S14"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G06",
+    "dur": 12,
+    "shots": [
+     "S15",
+     "S16"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G07",
+    "dur": 11,
+    "shots": [
+     "S17",
+     "S18",
+     "S19",
+     "S20"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G08",
+    "dur": 17,
+    "shots": [
+     "S21",
+     "S22",
+     "S23",
+     "S24"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G09",
+    "dur": 9,
+    "shots": [
+     "S25",
+     "S26",
+     "S27"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G10",
+    "dur": 10,
+    "shots": [
+     "S28",
+     "S29",
+     "S30"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G11",
+    "dur": 12,
+    "shots": [
+     "S31",
+     "S32"
+    ],
+    "status": "pending",
+    "video": false
+   }
+  ],
+  "uploads": [],
+  "output": {},
+  "bgm": "",
+  "stale_stages": {},
+  "problems": [
+   "木匣: 剧情里「木匣」会被分开/打碎/拼合，请把「木匣」画成完整状态，再为每个部分各做一个变体锚点：名称写成「木匣(左半)」「木匣(右半)」（或「木匣(碎片)」），variant_of 填「木匣」，visual_prompt 写这一部分单独看时的样子（形状、断口），不要写另一半",
+   "G02: 片段时长 16 秒，必须在 5-15 秒之间：太短就并入相邻片段，太长就拆成两个片段",
+   "G08: 片段时长 17 秒，必须在 5-15 秒之间：太短就并入相邻片段，太长就拆成两个片段"
+  ],
+  "reviewer_notes": [
+   "S15: 台词/旁白约 24 字，6 秒内语速偏快，可接受",
+   "S20: 台词/旁白约 24 字，6 秒内语速偏快，可接受",
+   "S31: 台词/旁白约 24 字，6 秒内语速偏快，可接受",
+   "S32: 台词/旁白约 29 字，6 秒内语速偏快，可接受"
+  ],
+  "reviewer_note": "复核员意见仅供参考，不阻止继续生成；可在汇报中简要提及"
+ },
+ "elapsed": 0.0
+}

@@ -1,0 +1,45 @@
+{
+ "stage": "tool",
+ "ts": 1797038839.3876967,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"anchors\"}",
+ "arguments": {
+  "from_step": "anchors"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "anchors": {
+   "rendered": 0,
+   "failed": 7,
+   "errors": [
+    "qwen-image-3.0-pro 生成失败 Throttling.RateQuota: Requests rate limit exceeded, please try again later. For details, see: https://help.aliyun.com/zh/model-studio/error-code#rate-limit",
+    "qwen-image-3.0-pro 生成失败 Throttling.RateQuota: Requests rate limit exceeded, please try again later. For details, see: https://help.aliyun.com/zh/model-studio/error-code#rate-limit",
+    "qwen-image-3.0-pro 生成失败 Throttling.RateQuota: Requests rate limit exceeded, please try again later. For details, see: https://help.aliyun.com/zh/model-studio/error-code#rate-limit"
+   ],
+   "mode": "real"
+  },
+  "storyboard": {
+   "segments": 5,
+   "shots": 18,
+   "total_duration": 53,
+   "list": [
+    "G01 11s：S01 / S02 / S03 / S04",
+    "G02 14s：S05 / S06 / S07 / S08 / S09",
+    "G03 6s：S10 / S11",
+    "G04 15s：S12 / S13 / S14 / S15 / S16",
+    "G05 7s：S17 / S18"
+   ],
+   "est_video_cost_cny": 38.16,
+   "problems": [
+    "分镜: 总时长 53 秒，与目标 45 秒相差超过 15%"
+   ]
+  },
+  "needs_user": true,
+  "problems": [
+   "分镜: 总时长 53 秒，与目标 45 秒相差超过 15%"
+  ],
+  "note": "团队修改一次后仍有以上问题。请告诉用户并询问怎么处理，本轮不要继续生成。",
+  "stopped_before": "videos"
+ },
+ "elapsed": 46.4
+}

@@ -1,0 +1,26 @@
+{
+ "stage": "tool",
+ "ts": 1797039013.7110949,
+ "name": "plan_storyboard",
+ "raw_arguments": "{\"instruction\": \"当前56秒仍偏长，再压缩到50-52秒：G05（11秒）和G07（13秒）各减2-3秒，删掉或缩短一个次要镜头，其余保持不变。\"}",
+ "arguments": {
+  "instruction": "当前56秒仍偏长，再压缩到50-52秒：G05（11秒）和G07（13秒）各减2-3秒，删掉或缩短一个次要镜头，其余保持不变。"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "segments": 7,
+  "shots": 19,
+  "total_duration": 56,
+  "list": [
+   "G01 9s：S01 / S02 / S03",
+   "G02 6s：S04 / S05",
+   "G03 5s：S06 / S07",
+   "G04 6s：S08 / S09",
+   "G05 11s：S10 / S11 / S12 / S13",
+   "G06 6s：S14 / S15",
+   "G07 13s：S16 / S17 / S18 / S19"
+  ],
+  "est_video_cost_cny": 40.32
+ },
+ "elapsed": 26.2
+}

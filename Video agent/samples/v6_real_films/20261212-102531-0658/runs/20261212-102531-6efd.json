@@ -1,0 +1,31 @@
+{
+ "id": "20261212-102531-6efd",
+ "kind": "agent_turn",
+ "label": "Agent：50 秒竖屏：一只橘猫偷偷把主人的拖鞋一只只藏进纸箱，主人回",
+ "params": {
+  "mode": "create",
+  "skill": ""
+ },
+ "status": "done",
+ "started": 1797038731.2632356,
+ "updated": 1797038948.8822155,
+ "ended": 1797038948.870716,
+ "progress": {
+  "done": 2,
+  "total": 2,
+  "label": "片段分镜完成"
+ },
+ "done_items": [
+  "anchor:char_2",
+  "anchor:char_1",
+  "anchor:scene_1",
+  "anchor:char_3",
+  "anchor:prop_1",
+  "anchor:prop_2"
+ ],
+ "resume_of": "",
+ "cost_start": 0.0,
+ "cost_used": 1.2,
+ "result": null,
+ "error": ""
+}

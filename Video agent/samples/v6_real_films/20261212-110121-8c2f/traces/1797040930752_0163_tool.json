@@ -1,0 +1,73 @@
+{
+ "stage": "tool",
+ "ts": 1797040930.752581,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "老李",
+    "voice": "Vincent"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "阿芳",
+    "voice": "Sunny"
+   },
+   {
+    "id": "char_3",
+    "type": "character",
+    "name": "大刘",
+    "voice": "Kai"
+   },
+   {
+    "id": "char_4",
+    "type": "character",
+    "name": "小周",
+    "voice": "Serena"
+   },
+   {
+    "id": "char_5",
+    "type": "character",
+    "name": "陈伯",
+    "voice": "Arthur"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "老街巷口(暴雨夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "面馆门前(暴雨夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "陈伯门前(暴雨夜·沙袋墙前)",
+    "voice": ""
+   },
+   {
+    "id": "scene_4",
+    "type": "scene",
+    "name": "陈伯门前(暴雨夜·沙袋墙后)",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "沙袋",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 21.4
+}

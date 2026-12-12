@@ -1,0 +1,19 @@
+{
+ "stage": "tool",
+ "ts": 1797039102.553487,
+ "name": "render_anchor_images",
+ "raw_arguments": "{\"anchor_ids\": \n[\"scene_2\"]\n\n}",
+ "arguments": {
+  "anchor_ids": [
+   "scene_2"
+  ]
+ },
+ "model": "qwen4-max",
+ "result": {
+  "rendered": 1,
+  "failed": 0,
+  "errors": [],
+  "mode": "real"
+ },
+ "elapsed": 81.9
+}

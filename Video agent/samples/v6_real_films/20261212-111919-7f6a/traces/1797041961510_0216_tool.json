@@ -1,0 +1,106 @@
+{
+ "stage": "tool",
+ "ts": 1797041961.510522,
+ "name": "list_styles",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": [
+  {
+   "id": "guofeng_anime",
+   "name": "国风动漫",
+   "desc": "古风 · 唯美 · 2D 动画"
+  },
+  {
+   "id": "guoman_3d",
+   "name": "3D国漫",
+   "desc": "仙侠 · 高精度 3D"
+  },
+  {
+   "id": "q_cartoon",
+   "name": "Q版卡通",
+   "desc": "可爱 · 圆润 · 明快"
+  },
+  {
+   "id": "commercial_ad",
+   "name": "商业广告",
+   "desc": "高级质感 · 棚拍光"
+  },
+  {
+   "id": "cinematic_realism",
+   "name": "电影级写实",
+   "desc": "自然光 · 胶片颗粒 · 真实表演"
+  },
+  {
+   "id": "classic_film_noir",
+   "name": "经典黑色电影",
+   "desc": "黑白 · 高反差 · 悬疑压迫"
+  },
+  {
+   "id": "japanese_film_look",
+   "name": "日式胶片风格",
+   "desc": "克制 · 自然主义 · 淡淡情绪"
+  },
+  {
+   "id": "hong_kong_cinema",
+   "name": "港片风格",
+   "desc": "霓虹 · 街头 · 手持能量"
+  },
+  {
+   "id": "symmetric_pastel_cinema",
+   "name": "对称童话电影",
+   "desc": "中轴 · 粉彩 · 荒诞童话"
+  },
+  {
+   "id": "warm_hand_drawn_anime",
+   "name": "温暖手绘动画",
+   "desc": "水彩背景 · 自然光 · 冒险童话"
+  },
+  {
+   "id": "modern_cel_anime",
+   "name": "现代赛璐璐日漫",
+   "desc": "清晰线稿 · 明快色彩 · 通用日漫"
+  },
+  {
+   "id": "80s_90s_urban_anime",
+   "name": "八九十年代都市日漫",
+   "desc": "复古赛璐璐 · 都市夜景 · 时装感"
+  },
+  {
+   "id": "fashion_battle_anime",
+   "name": "时尚战斗日漫",
+   "desc": "高挑人物 · 黑白高反差 · 能量视觉"
+  },
+  {
+   "id": "stylized_3d_animation",
+   "name": "高质感3D动画",
+   "desc": "圆润 · 表情生动 · 电影级动画"
+  },
+  {
+   "id": "graphic_novel",
+   "name": "美漫图像小说",
+   "desc": "粗线 · 英雄剪影 · 高反差光影"
+  },
+  {
+   "id": "painterly_3d_series",
+   "name": "厚涂3D剧集动画",
+   "desc": "3D结构 · 2D厚涂笔触 · 暗调情绪"
+  },
+  {
+   "id": "dark_fantasy",
+   "name": "暗黑奇幻插画",
+   "desc": "明暗对比 · 古迹 · 史诗氛围"
+  },
+  {
+   "id": "chinese_ink_fantasy",
+   "name": "东方水墨奇幻",
+   "desc": "水墨晕染 · 宣纸纹理 · 诗意留白"
+  },
+  {
+   "id": "clay_stop_motion",
+   "name": "黏土定格动画",
+   "desc": "手工质感 · 微缩场景 · 温馨"
+  }
+ ],
+ "elapsed": 0.0
+}

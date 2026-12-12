@@ -2,6 +2,14 @@
 
 This folder stores clean, sanitized, gzip-compressed SQLite snapshots (`0` API keys / secrets verified) so you can sync verified benchmark runs across machines without re-running paid LLM evaluations or committing live WAL files under `data/`.
 
+## Update 2026-12-12 (V6.2, formal dataset v4)
+
+- `ldps_v62_realdata.db.gz` (about 0.55 MB): the live database after V6.1 and V6.2, integrity check ok, 0 keys by the `sk-` scan. Local absolute paths were made relative to the repo root (13 cells; the user folder reads `<HOME>`). It holds the formal version v4 `dv_26121239845a7a` (15 real samples: dev 10, val 4, hidden 1; 9 pass, 6 fail), the 71-task taxonomy tags, the 18 real film runs and the reviews. Hidden samples stay masked in the UI as before.
+- `v6_formal_v4.jsonl`: the 14 public samples of v4 (dev + val, the hidden one is left out), one line each: task (title, prompt, category), Rubric and its criteria, the execution (project id, duration, cost, the path of its folder and preview under `Video agent/samples/v6_real_films/`), the label, the annotation and the review.
+- Films: metadata and 480p previews are in `Video agent/samples/v6_real_films/`, full 1080p films are attachments of the GitHub Release `v6.2.0`.
+
+Restore it the same way as below, with `ldps_v62_realdata.db.gz` in place of `ldps_v53_realdata.db.gz`. Film playback in the labeling page needs the full films in `Video agent/data/projects/<id>/render/`: download them from the release and put each one there as `final_restored.mp4`.
+
 ## Update 2026-12-08 (tax-v2, merged into Task samples)
 
 What is in `ldps_v53_realdata.db.gz` (2.4 MB compressed, integrity check ok, 0 API keys or secrets by a pattern scan on `sk-`, `Bearer`, `AKIA`, `DASHSCOPE_API_KEY`). A fresh rebuild from the live database after the UI merge produced the same content, so the file was not re-committed.

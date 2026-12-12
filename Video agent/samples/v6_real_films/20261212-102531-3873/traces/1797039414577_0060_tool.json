@@ -1,0 +1,43 @@
+{
+ "stage": "tool",
+ "ts": 1797039414.5771616,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"anchors\"}",
+ "arguments": {
+  "from_step": "anchors"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "anchors": {
+   "rendered": 5,
+   "failed": 2,
+   "errors": [
+    "qwen-image-3.0-pro 生成失败 Throttling.RateQuota: Requests rate limit exceeded, please try again later. For details, see: https://help.aliyun.com/zh/model-studio/error-code#rate-limit",
+    "qwen-image-3.0-pro 生成失败 Throttling.RateQuota: Requests rate limit exceeded, please try again later. For details, see: https://help.aliyun.com/zh/model-studio/error-code#rate-limit"
+   ],
+   "mode": "real"
+  },
+  "videos": {
+   "rendered": [
+    "G01",
+    "G02",
+    "G03",
+    "G04",
+    "G05"
+   ],
+   "failed": [],
+   "errors": [],
+   "failed_reasons": {},
+   "real": true,
+   "est_cost_cny": 31.68
+  },
+  "film": {
+   "video": "render/final_103632.mp4",
+   "duration": 43.9,
+   "segments": 5,
+   "real_segments": 5,
+   "audio": "native"
+  }
+ },
+ "elapsed": 511.3
+}

@@ -1,0 +1,35 @@
+{
+ "id": "20261212-130753-f86d",
+ "kind": "agent_turn",
+ "label": "Agent：60 秒横屏：山村钟楼每天多敲一下，小学老师调查后发现，敲钟",
+ "params": {
+  "mode": "create",
+  "skill": ""
+ },
+ "status": "done",
+ "started": 1797048473.9519477,
+ "updated": 1797049250.6068976,
+ "ended": 1797049250.6053529,
+ "progress": {
+  "done": 6,
+  "total": 6,
+  "label": "合成成片"
+ },
+ "done_items": [
+  "anchor:char_1",
+  "anchor:char_2",
+  "anchor:scene_1",
+  "anchor:scene_2",
+  "anchor:scene_5",
+  "anchor:scene_3",
+  "anchor:scene_4",
+  "anchor:prop_1",
+  "anchor:prop_3",
+  "anchor:prop_2"
+ ],
+ "resume_of": "",
+ "cost_start": 0.0,
+ "cost_used": 48.08,
+ "result": null,
+ "error": ""
+}

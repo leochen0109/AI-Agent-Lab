@@ -1,0 +1,61 @@
+{
+ "stage": "tool",
+ "ts": 1797040628.639299,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "女老师",
+    "voice": "Maia"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "老守钟人",
+    "voice": "Arthur"
+   },
+   {
+    "id": "char_3",
+    "type": "character",
+    "name": "村民甲",
+    "voice": "Vincent"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "山村全景与钟楼",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "夜晚钟楼内部",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "小学操场",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "刻痕木杖",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "铜钟",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 19.6
+}

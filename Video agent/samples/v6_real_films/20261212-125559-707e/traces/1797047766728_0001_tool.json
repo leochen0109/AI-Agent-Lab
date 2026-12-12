@@ -1,0 +1,29 @@
+{
+ "stage": "tool",
+ "ts": 1797047766.7282217,
+ "name": "update_settings",
+ "raw_arguments": "{\"narrative_mode\": \"narration\", \"style_prompt\": \"真实电影感生活广告风格，自然晨光，浅景深，手持轻微晃动，城市通勤氛围，色调清透温暖，竖屏构图，产品细节特写清晰锐利\"}",
+ "arguments": {
+  "narrative_mode": "narration",
+  "style_prompt": "真实电影感生活广告风格，自然晨光，浅景深，手持轻微晃动，城市通勤氛围，色调清透温暖，竖屏构图，产品细节特写清晰锐利"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "9:16",
+   "style_id": "custom",
+   "style_name": "自定义",
+   "style_prompt": "真实电影感生活广告风格，自然晨光，浅景深，手持轻微晃动，城市通勤氛围，色调清透温暖，竖屏构图，产品细节特写清晰锐利",
+   "negative_prompt": "",
+   "target_duration": 60,
+   "narrative_mode": "narration",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

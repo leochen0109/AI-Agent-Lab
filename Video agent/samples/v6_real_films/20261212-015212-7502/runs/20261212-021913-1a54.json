@@ -1,0 +1,35 @@
+{
+ "id": "20261212-021913-1a54",
+ "kind": "render_segments",
+ "label": "摄影 · 生成片段视频（原生音视频）",
+ "params": {
+  "ids": [
+   "G03"
+  ],
+  "force": true
+ },
+ "status": "done",
+ "started": 1797009553.2009797,
+ "updated": 1797009834.3637514,
+ "ended": 1797009834.3532283,
+ "progress": {
+  "done": 1,
+  "total": 1,
+  "label": "生成片段视频（原生音视频）"
+ },
+ "done_items": [],
+ "resume_of": "",
+ "cost_start": 121.12,
+ "cost_used": 12.96,
+ "result": {
+  "rendered": [
+   "G03"
+  ],
+  "failed": [],
+  "errors": [],
+  "failed_reasons": {},
+  "real": true,
+  "est_cost_cny": 12.96
+ },
+ "error": ""
+}

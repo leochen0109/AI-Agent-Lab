@@ -1,0 +1,67 @@
+{
+ "stage": "tool",
+ "ts": 1797047810.9254925,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "通勤女生",
+    "voice": "Cherry"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "地铁口台阶",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "路边人行道",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "城市街道/林荫非机动车道",
+    "voice": ""
+   },
+   {
+    "id": "scene_4",
+    "type": "scene",
+    "name": "写字楼大堂",
+    "voice": ""
+   },
+   {
+    "id": "scene_5",
+    "type": "scene",
+    "name": "办公区工位",
+    "voice": ""
+   },
+   {
+    "id": "scene_6",
+    "type": "scene",
+    "name": "产品展示棚",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "折叠滑板车(展开)",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "折叠滑板车(折叠)",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 15.7
+}

@@ -1,0 +1,67 @@
+{
+ "stage": "tool",
+ "ts": 1797039615.7537537,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "匠人",
+    "voice": "Eldric Sage"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "髹漆台",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "荫房",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "荫房(夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_4",
+    "type": "scene",
+    "name": "水磨台",
+    "voice": ""
+   },
+   {
+    "id": "scene_5",
+    "type": "scene",
+    "name": "推光台",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "茶盘",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "茶盘(木胎)",
+    "voice": ""
+   },
+   {
+    "id": "prop_3",
+    "type": "prop",
+    "name": "茶盘(镜面)",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 30.5
+}

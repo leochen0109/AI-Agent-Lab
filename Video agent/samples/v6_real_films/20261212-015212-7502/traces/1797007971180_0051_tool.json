@@ -1,0 +1,61 @@
+{
+ "stage": "tool",
+ "ts": 1797007971.180716,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "老张",
+    "voice": "Arthur"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "小张",
+    "voice": "Ethan"
+   },
+   {
+    "id": "char_3",
+    "type": "character",
+    "name": "顾客",
+    "voice": "Dylan"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "面馆店堂(日)",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "面馆店堂(夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "面馆门口",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "祖传擀面杖",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "手擀面碗",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 10.1
+}

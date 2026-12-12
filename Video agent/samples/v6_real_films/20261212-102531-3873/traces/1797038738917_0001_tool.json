@@ -1,0 +1,32 @@
+{
+ "stage": "tool",
+ "ts": 1797038738.9177234,
+ "name": "update_settings",
+ "raw_arguments": "{\"aspect\": \"16:9\", \"target_duration\": 45, \"narrative_mode\": \"dialogue\", \"language\": \"zh\", \"style_prompt\": \"电影感写实风格，雨夜都市，冷蓝色调与便利店暖黄灯光对比，浅景深，湿润反光的地面，细腻胶片质感，柔和光晕\"}",
+ "arguments": {
+  "aspect": "16:9",
+  "target_duration": 45,
+  "narrative_mode": "dialogue",
+  "language": "zh",
+  "style_prompt": "电影感写实风格，雨夜都市，冷蓝色调与便利店暖黄灯光对比，浅景深，湿润反光的地面，细腻胶片质感，柔和光晕"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "settings": {
+   "aspect": "16:9",
+   "style_id": "custom",
+   "style_name": "自定义",
+   "style_prompt": "电影感写实风格，雨夜都市，冷蓝色调与便利店暖黄灯光对比，浅景深，湿润反光的地面，细腻胶片质感，柔和光晕",
+   "negative_prompt": "",
+   "target_duration": 45,
+   "narrative_mode": "dialogue",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "notes": [
+   "画风已改：主体设定图、分镜首帧和镜头视频需要重新生成"
+  ]
+ },
+ "elapsed": 0.0
+}

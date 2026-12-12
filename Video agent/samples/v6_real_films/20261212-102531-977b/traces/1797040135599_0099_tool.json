@@ -1,0 +1,32 @@
+{
+ "stage": "tool",
+ "ts": 1797040135.5998218,
+ "name": "render_segments",
+ "raw_arguments": "{\"accept_issues\": true}",
+ "arguments": {
+  "accept_issues": true
+ },
+ "model": "qwen4-max",
+ "result": {
+  "rendered": [
+   "G01",
+   "G02",
+   "G03",
+   "G04",
+   "G05",
+   "G06",
+   "G07",
+   "G08",
+   "G09",
+   "G10",
+   "G11",
+   "G12"
+  ],
+  "failed": [],
+  "errors": [],
+  "failed_reasons": {},
+  "real": true,
+  "est_cost_cny": 82.8
+ },
+ "elapsed": 807.8
+}

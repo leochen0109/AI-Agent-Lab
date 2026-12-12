@@ -1,0 +1,402 @@
+{
+ "stage": "tool",
+ "ts": 1797039015.2758353,
+ "name": "get_project_state",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "title": "拖鞋失踪案",
+  "settings": {
+   "aspect": "9:16",
+   "style_id": "warm_hand_drawn_anime",
+   "style_name": "温暖手绘动画",
+   "style_prompt": "warm hand-drawn animated film look, painterly watercolor backgrounds, soft cel-shaded characters, gentle natural light, detailed lived-in environments, whimsical adventure mood, organic shapes, warm earthy palette, handcrafted illustration texture, emotional storybook atmosphere",
+   "negative_prompt": "photorealistic, hard 3d render, CGI plastic look, gritty realism, horror, low quality, blurry, watermark, logo, text, captions, deformed hands",
+   "target_duration": 50,
+   "narrative_mode": "dialogue",
+   "language": "zh",
+   "pipeline": "native",
+   "segment_seconds": 10
+  },
+  "media_mode": "real",
+  "script": {
+   "title": "拖鞋失踪案",
+   "logline": "一只胖橘趁主人上班把拖鞋一只只叼进纸箱藏成小窝，主人回家翻遍全屋才在箱底发现真相，最后只能光脚走开。",
+   "scenes": 3,
+   "lines": 38
+  },
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "胖橘",
+    "has_image": true,
+    "locked": false,
+    "voice": "Cherry"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "主人",
+    "has_image": true,
+    "locked": false,
+    "voice": "Ethan"
+   },
+   {
+    "id": "char_3",
+    "type": "character",
+    "name": "旁白",
+    "has_image": true,
+    "locked": false,
+    "voice": "Rocky"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "客厅",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "客厅(黄昏)",
+    "has_image": false,
+    "locked": false,
+    "voice": "",
+    "variant_of": "客厅"
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "拖鞋",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "纸箱",
+    "has_image": true,
+    "locked": false,
+    "voice": ""
+   }
+  ],
+  "shots": [
+   {
+    "id": "S01",
+    "size": "近景",
+    "dur": 2,
+    "action": "防盗门咔哒合上，钥匙串在门外晃了一下随即消失，门缝光线收窄至一条细线后熄灭。",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S02",
+    "size": "特写",
+    "dur": 4,
+    "action": "沙发底下阴影中，胖橘圆脸缓缓探出半个头，耳朵转向门口方向，瞳孔从圆形缩成一条竖线",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S03",
+    "size": "全景",
+    "dur": 3,
+    "action": "胖橘贴着墙根小跑向玄关，圆肚皮蹭着地板，尾巴压得极低几乎拖地，四肢短粗快速交替。",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S04",
+    "size": "特写",
+    "dur": 3,
+    "action": "胖橘咬住左脚拖鞋后跟提环，倒退着拖行，拖鞋底在浅木地板上划出一道歪斜痕迹，猫腮帮",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S05",
+    "size": "中景",
+    "dur": 3,
+    "action": "胖橘把拖鞋甩进角落旧纸箱，前爪扒住箱沿撑起上半身往里瞄，胡须抖动，随后回头看空荡",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S06",
+    "size": "中景",
+    "dur": 3,
+    "action": "胖橘叼着右脚拖鞋穿过茶几两条木腿之间，拖鞋横卡在腿间，猫猛一甩头挣脱，耳朵往后贴",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S07",
+    "size": "近景",
+    "dur": 2,
+    "action": "胖橘把右脚拖鞋丢进纸箱与左脚并排，低头用鼻尖顶了顶位置使其对齐，胡须满意地抖了两",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S08",
+    "size": "中景",
+    "dur": 3,
+    "action": "胖橘跳上白色鞋柜顶层，爪子勾下一只备用凉拖，落地时屁股先着地弹了一下，随即叼起凉",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S09",
+    "size": "全景",
+    "dur": 3,
+    "action": "阳台晾衣绳下胖橘直立起身扯下一只灰袜子，叼着袜子小跑回纸箱边丢进箱角，然后一屁股",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S10",
+    "size": "中景",
+    "dur": 2,
+    "action": "防盗门推开，主人拎着电脑包进门肩膀垮着，脚在玄关地面来回蹭了两下，眉头皱起低头看",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S11",
+    "size": "特写",
+    "dur": 3,
+    "action": "玄关浅木地板空空如也，夕光拉出长条光斑，只剩一小撮橘色猫毛静静躺在地面微微泛亮。",
+    "dialogue": "我鞋呢？早上还在啊。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S12",
+    "size": "近景",
+    "dur": 3,
+    "action": "主人侧身看向茶几上的胖橘，眉头挑起语气试探；胖橘端坐前爪并拢，眼睛盯着天花板一动",
+    "dialogue": "你是不是知道点什么。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S13",
+    "size": "特写",
+    "dur": 3,
+    "action": "胖橘缓慢转头面向镜头方向，张嘴打了个大大的哈欠，舌头卷成一朵小花，眼睛眯起再睁开",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S14",
+    "size": "全景",
+    "dur": 3,
+    "action": "主人踮脚在客厅转了一圈，手扶墙喘气，视线扫向角落那个鼓出来的旧纸箱，箱沿露出一截",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S15",
+    "size": "近景",
+    "dur": 3,
+    "action": "主人蹲到纸箱前，手指捏住外翻的箱沿慢慢往下压，夕光打在主人侧脸上，箱内空间逐渐暴",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S16",
+    "size": "特写",
+    "dur": 4,
+    "action": "俯拍箱内：三只拖鞋并排摆成半圆，中间铺着折叠毛巾，灰袜子端正搁在一角；胖橘蜷在最",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S17",
+    "size": "近景",
+    "dur": 3,
+    "action": "主人张着嘴，抬起准备问责的手指停在半空，慢慢收回握拳又松开，嘴角抽了一下挤出苦笑",
+    "dialogue": "行吧，这房归你了。",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S18",
+    "size": "全景",
+    "dur": 4,
+    "action": "主人把皮鞋脱在箱外光脚踩上地板脚趾缩了一下，转身光脚走向厨房方向，背影一步一顿，",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   },
+   {
+    "id": "S19",
+    "size": "大特写",
+    "dur": 2,
+    "action": "箱内胖橘睁开一只黄绿色眼睛，眼珠转向主人离开的方向，嘴角胡须往上一挑，爪子往袜子",
+    "dialogue": "",
+    "keyframe": false,
+    "video": false,
+    "status": {
+     "prompts": "done"
+    }
+   }
+  ],
+  "pipeline": "native",
+  "segments": [
+   {
+    "id": "G01",
+    "dur": 9,
+    "shots": [
+     "S01",
+     "S02",
+     "S03"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G02",
+    "dur": 6,
+    "shots": [
+     "S04",
+     "S05"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G03",
+    "dur": 5,
+    "shots": [
+     "S06",
+     "S07"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G04",
+    "dur": 6,
+    "shots": [
+     "S08",
+     "S09"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G05",
+    "dur": 11,
+    "shots": [
+     "S10",
+     "S11",
+     "S12",
+     "S13"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G06",
+    "dur": 6,
+    "shots": [
+     "S14",
+     "S15"
+    ],
+    "status": "pending",
+    "video": false
+   },
+   {
+    "id": "G07",
+    "dur": 13,
+    "shots": [
+     "S16",
+     "S17",
+     "S18",
+     "S19"
+    ],
+    "status": "pending",
+    "video": false
+   }
+  ],
+  "uploads": [],
+  "output": {},
+  "bgm": "",
+  "stale_stages": {}
+ },
+ "elapsed": 0.0
+}

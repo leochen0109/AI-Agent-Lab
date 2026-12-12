@@ -1,0 +1,67 @@
+{
+ "stage": "tool",
+ "ts": 1797047798.291133,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "阿泽",
+    "voice": "Ethan"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "老人",
+    "voice": "Eldric Sage"
+   },
+   {
+    "id": "char_3",
+    "type": "character",
+    "name": "瘸腿花猫",
+    "voice": "Cherry"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "便利店(夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "雨中街道(夜)",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "小区门口(夜)",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "牛奶盒",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "破碗",
+    "voice": ""
+   },
+   {
+    "id": "prop_3",
+    "type": "prop",
+    "name": "七张小票",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 17.6
+}

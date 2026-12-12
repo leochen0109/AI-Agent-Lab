@@ -1,0 +1,55 @@
+{
+ "stage": "tool",
+ "ts": 1797038791.4224977,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "老人",
+    "voice": "Arthur"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "店员",
+    "voice": "Ethan"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "便利店内部",
+    "voice": ""
+   },
+   {
+    "id": "scene_2",
+    "type": "scene",
+    "name": "雨夜街道",
+    "voice": ""
+   },
+   {
+    "id": "scene_3",
+    "type": "scene",
+    "name": "小区门口",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "牛奶盒",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "旧碗盖",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 14.6
+}

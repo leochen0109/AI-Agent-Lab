@@ -1,0 +1,46 @@
+{
+ "stage": "tool",
+ "ts": 1797038945.5211277,
+ "name": "run_production",
+ "raw_arguments": "{\"from_step\": \"anchors\"}",
+ "arguments": {
+  "from_step": "anchors"
+ },
+ "model": "qwen4-max",
+ "result": {
+  "anchors": {
+   "rendered": 6,
+   "failed": 1,
+   "errors": [
+    "qwen-image-3.0-pro 生成失败 Throttling.RateQuota: Requests rate limit exceeded, please try again later. For details, see: https://help.aliyun.com/zh/model-studio/error-code#rate-limit"
+   ],
+   "mode": "real"
+  },
+  "storyboard": {
+   "segments": 8,
+   "shots": 21,
+   "total_duration": 63,
+   "list": [
+    "G01 9s：S01 / S02 / S03",
+    "G02 6s：S04 / S05",
+    "G03 5s：S06 / S07",
+    "G04 6s：S08 / S09",
+    "G05 10s：S10 / S11 / S12",
+    "G06 8s：S13 / S14 / S15",
+    "G07 6s：S16 / S17",
+    "G08 13s：S18 / S19 / S20 / S21"
+   ],
+   "est_video_cost_cny": 45.36,
+   "problems": [
+    "分镜: 总时长 63 秒，与目标 50 秒相差超过 15%"
+   ]
+  },
+  "needs_user": true,
+  "problems": [
+   "分镜: 总时长 63 秒，与目标 50 秒相差超过 15%"
+  ],
+  "note": "团队修改一次后仍有以上问题。请告诉用户并询问怎么处理，本轮不要继续生成。",
+  "stopped_before": "videos"
+ },
+ "elapsed": 167.1
+}

@@ -1,0 +1,43 @@
+{
+ "stage": "tool",
+ "ts": 1797040530.0117102,
+ "name": "design_anchors",
+ "raw_arguments": "{}",
+ "arguments": {},
+ "model": "qwen4-max",
+ "result": {
+  "anchors": [
+   {
+    "id": "char_1",
+    "type": "character",
+    "name": "老陈",
+    "voice": "Arthur"
+   },
+   {
+    "id": "char_2",
+    "type": "character",
+    "name": "老周",
+    "voice": "Eldric Sage"
+   },
+   {
+    "id": "scene_1",
+    "type": "scene",
+    "name": "老棋社",
+    "voice": ""
+   },
+   {
+    "id": "prop_1",
+    "type": "prop",
+    "name": "红车棋子",
+    "voice": ""
+   },
+   {
+    "id": "prop_2",
+    "type": "prop",
+    "name": "搪瓷茶缸",
+    "voice": ""
+   }
+  ]
+ },
+ "elapsed": 13.0
+}
