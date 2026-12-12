@@ -114,7 +114,8 @@ function renderFoot() {
 function route() {
   const h = location.hash.replace(/^#\/?/, '') || 'home';
   const [r, arg] = h.split('/');
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
+  if (S.fxStop) { S.fxStop(); S.fxStop = null; }          // V6.2: the home animation stops when the page changes
+  $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
   clearInterval(S.poll); S.poll = null;
   if (r !== 'agent') { S.pid = null; renderFoot(); }
   if (r === 'home') return renderHome();
@@ -219,9 +220,10 @@ function applySkillDefaults(id) {
 async function renderHome() {
   const cats = ['全部', ...new Set(S.meta.skills.map(s => s.category))];
   const skills = S.meta.skills.filter(s => S.homeCat === '全部' || s.category === S.homeCat);
+  if (S.fxStop) { S.fxStop(); S.fxStop = null; }
   $('#main').innerHTML = `<div class="home">
-    <div class="hero"><h1>你想创作什么，告诉 <b>Agent</b></h1><div class="orb"></div></div>
-    ${composerHTML(true)}
+    <div class="hero"><h1>你想创作什么，告诉 Agent</h1></div>
+    <div class="cwrap">${window.VAFX ? VAFX.mascot() : ''}${composerHTML(true)}</div>
     <div class="chips">${S.meta.skills.slice(0, 5).map(s => `<span class="pill" data-skill="${s.id}">/ ${esc(s.name)}</span>`).join('')}
       <span class="pill" id="moreSkills">更多技能 ›</span></div>
     <div class="tabs">${cats.map(c => `<button class="${c === S.homeCat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
@@ -230,8 +232,19 @@ async function renderHome() {
         <span class="cname">${esc(s.name)}</span></div>
       <div class="meta"><b>${esc(s.tagline)}</b><span>例：${esc(s.example)}</span></div></div>`).join('')}</div>
     <h3 class="sec">最近项目</h3><div class="pgrid" id="recent"></div>
-  </div>`;
+  </div>
+  <section class="fxhero" aria-label="一句话拍成短片">
+    <canvas id="fxc" aria-hidden="true"></canvas>
+    <h2>一句话 · 拍成短片</h2>
+    <form class="fxbar" id="fxbar"><button type="button" class="iconbtn" id="fxup" title="上传图片 / 剧本txt / 音乐">＋</button>
+      <label for="fxin" class="sr">创作需求</label><input id="fxin" placeholder="输入创意或粘贴剧本，回车开始创作" autocomplete="off">
+      <button class="send" type="submit" title="开始创作">➤</button></form>
+    <div class="fxnote">内容由 AI 生成，请谨慎甄别</div>
+  </section>`;
   bindComposer(sendHome);
+  if (window.VAFX) S.fxStop = VAFX.mount($('#fxc'));
+  $('#fxup').onclick = () => $('#cup') && $('#cup').click();
+  $('#fxbar').onsubmit = e => { e.preventDefault(); const v = $('#fxin').value.trim(); if (!v) return $('#fxin').focus(); S.draft.text = v; const ta = $('#cin'); if (ta) ta.value = v; sendHome(); };
   $$('[data-skill]').forEach(p => p.onclick = () => { S.draft.skill = p.dataset.skill; applySkillDefaults(p.dataset.skill); renderHome(); });
   $('#moreSkills').onclick = () => { const ta = $('#cin'); ta.value = '/'; S.draft.text = '/'; ta.focus(); skillMenu(ta); };
   $$('[data-cat]').forEach(b => b.onclick = () => { S.homeCat = b.dataset.cat; renderHome(); });

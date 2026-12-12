@@ -10,6 +10,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import fsutil
 from .settings import PROJECTS_DIR, LIBRARY_DIR
 
 _cache: dict[str, dict] = {}
@@ -122,9 +123,7 @@ def save(p: dict) -> None:
         p["updated_at"] = time.time()
         p["rev"] = p.get("rev", 0) + 1
         f = project_dir(p["id"]) / "project.json"
-        tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(f)
+        fsutil.write_text(f, json.dumps(p, ensure_ascii=False, indent=1))     # V6.2: survives a locked project.json on Windows
 
 
 @contextmanager

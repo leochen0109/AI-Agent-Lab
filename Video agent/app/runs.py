@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import store
+from . import fsutil, store
 
 ACTIVE, DONE, FAILED, CANCELLED, INTERRUPTED = "running", "done", "failed", "cancelled", "interrupted"
 _lock = threading.RLock()
@@ -38,9 +38,7 @@ def _path(pid: str, run_id: str) -> Path:
 
 def _write(pid: str, run: dict) -> None:
     p = _path(pid, run["id"])
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(run, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    tmp.replace(p)
+    fsutil.write_text(p, json.dumps(run, ensure_ascii=False, indent=1, default=str))
 
 
 def get(pid: str, run_id: str) -> dict | None:

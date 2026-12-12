@@ -20,7 +20,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from .. import llm, media, settings
+from .. import fsutil, llm, media, settings
 from ..agents.skills import SKILLS
 from .cover_prompts import NEGATIVE, prompt_for
 
@@ -54,9 +54,7 @@ def _read(path: Path, default):
 
 def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(path)
+    fsutil.write_text(path, json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def candidates() -> dict:

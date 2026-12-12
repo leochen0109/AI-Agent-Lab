@@ -16,6 +16,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from . import fsutil
+
 FPS = 25
 
 _FFMPEG = None
@@ -412,7 +414,7 @@ def restore_length(synced: str | Path, source: str | Path, out: str | Path, tole
     tmp = out.with_name(f"_full_{out.name}")
     run(["-i", synced, "-i", source, "-filter_complex", graph, *maps,
          "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-t", f"{want:.3f}", tmp])
-    os.replace(tmp, out)
+    fsutil.replace(tmp, out)
     return out
 
 

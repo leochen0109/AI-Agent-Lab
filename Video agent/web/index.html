@@ -4,25 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>万镜 Agent · 本地版</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=6.2.0">
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="logo"><span class="dot">✦</span>万镜 Agent</div>
-    <nav class="nav" id="nav">
-      <a href="#/home" data-r="home">⌂ 首页</a>
-      <a href="#/agent" data-r="agent">✧ Agent <span class="badge">Beta</span></a>
-      <a href="#/projects" data-r="projects">▤ 项目</a>
-      <a href="#/assets" data-r="assets">◈ 资产</a>
-      <div class="grp"></div>
-      <a href="#/settings" data-r="settings">⚙ 设置</a>
+    <div class="logo"><span class="dot"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 3v8l6-4z" fill="#fff"/></svg></span>万镜 Agent<span class="loc">本地版</span></div>
+    <nav class="nav" id="nav" aria-label="主导航">
+      <a href="#/home" data-r="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7 8 2.5 13.5 7v6.5h-11z"/></svg>首页</a>
+      <a href="#/agent" data-r="agent"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 7-7M10 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></svg>Agent <span class="badge">Beta</span></a>
+      <a href="#/assets" data-r="assets"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg>资产</a>
+    </nav>
+    <nav class="nav" aria-label="作品与设置">
+      <a href="#/projects" data-r="projects"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m7 6 3 2-3 2z"/></svg>我的项目</a>
+      <a href="#/settings" data-r="settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.5"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2"/></svg>设置</a>
     </nav>
     <div class="foot" id="foot"></div>
   </aside>
   <main class="main" id="main"></main>
 </div>
 <input type="file" id="filepick" multiple hidden>
-<script src="/static/app.js"></script>
+<script src="/static/fx.js?v=6.2.0"></script>
+<script src="/static/app.js?v=6.2.0"></script>
 </body>
 </html>

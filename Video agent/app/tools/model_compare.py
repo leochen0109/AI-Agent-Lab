@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import settings, store
+from .. import fsutil, settings, store
 from ..pipeline import WIDE_SIZES, shot_type
 
 BASE = settings.DATA_DIR / "model_compare"
@@ -37,9 +37,7 @@ def _read(p: Path, d):
 
 def _write(p: Path, data) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    fsutil.write_text(p, json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def pick_shots(pid: str) -> dict:
