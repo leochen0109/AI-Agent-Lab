@@ -7,6 +7,13 @@ requirements into structured, versioned evaluation tasks, run them through agent
 result against a weighted rubric, route uncertain cases to human review, and compare versions on a frozen
 benchmark so you know whether a change actually helped, what broke, and what to fix next.
 
+**Current version 6.3.0 (V6 line, 2026-12-13).** Since V6 the platform supplies post-training data for a model team:
+video taxonomy `tax-video-v1` (3DCodeFactory structure, 10 domains, 56 leaves) with coverage and gap-driven task derivation;
+per-task rubrics `rubric-video-v2` that state how each check is verified and how per-segment results are combined;
+a three-layer labeling funnel (rules, qwen4-max for text, qwen3.8-omni-flash for the film, then review) with attribution
+to the stage that failed; versioned datasets and Harbor export. The UI is Chinese only; see
+[README.zh-CN.md](README.zh-CN.md) and [`../V6_Spec.md`](../V6_Spec.md). The notes below describe 5.3 and earlier.
+
 Version **5.3.0**. Specifications: [`docs/V5.3_Spec.md`](docs/V5.3_Spec.md) (V5.3: Stage 8 closed-loop auto-improvement that
 reads dev failures only and promotes a candidate only when dev rises with no val regression; explicit model selection
 (`GET/POST /api/models`); half-batch recovery of truncated text-judge JSON; bounded RSI reserved for V6.0),

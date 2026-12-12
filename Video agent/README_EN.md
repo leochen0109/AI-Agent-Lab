@@ -6,11 +6,13 @@
 
 An unofficial local replica of the Agent mode of Alibaba Cloud's WonderClip (万镜一刻), built on Alibaba Cloud Model Studio (DashScope): Qwen + Wan 2.7 + Qwen3-TTS.
 
-[中文](README.md) · [English](README_EN.md) · Version 5.2.2 · [AI-Agent-Lab](https://github.com/leochen0109/AI-Agent-Lab)
+[中文](README.md) · [English](README_EN.md) · Version 6.3.0 · [AI-Agent-Lab](https://github.com/leochen0109/AI-Agent-Lab)
 
 </div>
 
 > Unofficial open-source project, not affiliated with Alibaba Cloud or WonderClip. Bring your own DashScope API key.
+
+> **V6 note.** Since V6 the agent uses qwen4-max, qwen-image-3.0-pro, happywan-prime (native audio, no dubbing or lip-sync step) and qwen3.8-omni-flash. Scripts are split into 5-45 s segments generated in one call each, with 1-6 s shots that state start and end states. V6.3 adds checks that every mentioned subject has its reference image, explicit requirements are met and duration fits; each segment is reviewed after generation and retried once. The Chinese [README](README.md) is current; the feature list below describes V5.
 
 ![home](docs/images/home.png)
 

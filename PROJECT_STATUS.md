@@ -16,7 +16,7 @@
 - Native board replay on the stored S4 and Chen Mo projects adjusted their planned integer durations from 115 to 103 seconds and 76 to 69 seconds. These are plans, not newly generated films. The slipper reference was recovered for G01. The scooter's six prompts passed the shared vocabulary check.
 - Per-segment review defaults on, with one retry for failed content. Infrastructure failures are separately reported. Settings API tests saved 100, 150 and 200 CNY and rejected a negative cap. The default process-wide pacing is 12 image submissions and 10 video submissions per minute for the two current model IDs, configurable through model_rpm.
 - Formal relabel workflow is in Agent Eval Studio/scripts/relabel_v4.py. With no flags it rehearses against SQLite snapshots. Model staging and publication are separate explicit steps. Do not re-run paid work to inspect a version.
-- V6.3 is a local working-tree update from 7161697. No push. Earlier release notes below are historical.
+- V6.3 pushed to GitHub main as 9ff424f on 2026-12-13 (tag v6.2.0 pushed by Leo). Manual labeling now uses tax-video-v1. First derived task (D10L02, ramen) run to film and labelled pass; open issues: run estimate assumes 720P while the agent renders 1080P, and attribution does not yet compare against anchor images. Earlier release notes below are historical.
 
 ## 0. V6.1 status (2026-12-12, after the final retag; sections below are history)
 

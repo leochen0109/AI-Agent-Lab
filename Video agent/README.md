@@ -7,7 +7,7 @@
 本地复刻阿里云「万镜一刻（WonderClip）」的 Agent 模式，基于阿里云百炼四个核心模型：qwen4-max、qwen-image-3.0-pro、happywan-prime、qwen3.8-omni-flash
 
 [![Repo](https://img.shields.io/badge/GitHub-AI--Agent--Lab-181717?logo=github)](https://github.com/leochen0109/AI-Agent-Lab)
-![Version](https://img.shields.io/badge/version-6.1.0-7c5cff)
+![Version](https://img.shields.io/badge/version-6.3.0-7c5cff)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -27,6 +27,7 @@
 - **专业故事板**：景别、角度、运镜、时长、台词、旁白、出镜主体、转场、提示词全部可编辑，单镜重绘，历史版本一键切换。
 - **声音直出（V6）**：台词、旁白、音效和配乐都写进片段提示词，由 happywan-prime 一次生成并对上口型；流程里没有配音、口型、配乐、语音识别环节。
 - **一次多镜头（V6）**：导演把剧本拆成片段（每次调用 5-45 秒，默认 10 秒）和镜头（1-4 秒，每个镜头一个事件、写明起止状态），同一片段里的相邻镜头一次生成。
+- **质量闸门（V6.3）**：检查镜头里提到的主体是否绑定参考图、原文硬约束是否落实、时长是否贴近目标；视频逐段生成，每段由 qwen3.8-omni-flash 自检，不过重生成一次；图片和视频提交按分钟限速；经典流水线移到 `app/classic/`。
 - **接入开源 / 官方 Skill（V6.1）**：剧本按 screenwriting-skills，分镜按 clipshot 的镜头表规则，片段提示词按 HappyWan 官方提示词指南（happywan-pe）的结构；规则集中在 `app/agents/craft.py`，带反 slop 检查。
 - **自动剪辑**：拼接、混音、定时字幕（另导出 SRT）、背景音乐、淡入淡出，导出 MP4。
 - **改哪里只重做哪里**：「把第 3 镜改成特写」「白璃换成红衣服」「台词更有张力」，Agent 只返工受影响的部分。
