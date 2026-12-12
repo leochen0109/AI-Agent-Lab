@@ -11,6 +11,7 @@ from typing import Any
 
 from .. import llm, trace, v54, validate
 from ..providers.dashscope import VOICES
+from . import craft
 from . import skills as sk
 
 NARRATIVE = {
@@ -90,13 +91,33 @@ def _checked(stage: str, project: dict, system: str, user: str, temperature: flo
         try:
             data2, issues2 = _ask(stage, project, system, fix, 0.3, check, attempt=2, repair_of=issues)
             # a repair may not trade a reviewer note for a hard rule failure
-            if (_hard_count(issues2), len(issues2)) <= (_hard_count(issues), len(issues)):
+            # an empty answer has no rule failures, so it would always "win": a repair that lost the content is never taken
+            # (2026-12-12 text-stage eval: an empty script replaced a real one and the director made up another story)
+            lost = bool(_items(stage, data)) and not _items(stage, data2)
+            if not lost and (_hard_count(issues2), len(issues2)) <= (_hard_count(issues), len(issues)):
                 data, issues = data2, issues2
+                if isinstance(data, dict):
+                    data["_repaired"] = True
         except llm.LLMError as e:  # keep the first answer and report its problems
             print(f"[{stage}] repair call failed: {e}")
     data = _normalize_stage_dict(stage, data)
+    if stage in _MUST_HAVE and not _items(stage, data):
+        raise llm.LLMError(f"{_MUST_HAVE[stage]}两次都没有返回内容，请重试")
     data["_issues"] = issues
     return data
+
+
+_MUST_HAVE = {"script": "编剧", "storyboard": "分镜师"}      # stages whose output is useless when empty
+
+
+def _items(stage: str, data: Any) -> int:
+    """How many items the stage's main list holds (scenes, shots, anchors ...); 0 when it is missing or empty."""
+    key = _LIST_KEYS.get(stage)
+    if not key:
+        return 1
+    d = _normalize_stage_dict(stage, data)
+    v = d.get(key)
+    return len(v) if isinstance(v, list) else 0
 
 
 def _target(project: dict, instruction: str = "") -> float | None:
@@ -116,6 +137,7 @@ SCREENWRITER_SYS = """你是「万镜」视频创作团队的编剧 Agent，擅�
 - 名字固定：同一角色/场景在全剧中只用一个名字。scene 的 location 用简短固定的场景名。
 - 台词和旁白朗读总时长不得超过目标时长；单句不超过 40 字，长句拆成多行。
 - 不要出现真实存在的名人、品牌 logo 或受版权保护的角色。
+{craft}
 只输出 JSON，结构：
 {
  "title": "片名",
@@ -131,7 +153,7 @@ SCREENWRITER_SYS = """你是「万镜」视频创作团队的编剧 Agent，擅�
       {"type": "narration", "speaker": "旁白", "text": "旁白内容"}
     ]}
  ]
-}"""
+}""".replace("{craft}", craft.SCRIPT_CRAFT)
 
 
 ENGLISH_SCRIPT = ("Language: ENGLISH. Write title, logline, summary, every dialogue line and every narration line in "
@@ -178,12 +200,75 @@ def write_script(project: dict, brief: str, instruction: str = "") -> dict:
                                                     0.85, check)), source, keep)
 
 
+def _txt(v) -> str:
+    """Any model value as plain text: lists are joined, objects give their text-like field."""
+    if v is None:
+        return ""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, (int, float)):
+        return str(v)
+    if isinstance(v, list):
+        return "；".join(x for x in (_txt(i) for i in v) if x)
+    if isinstance(v, dict):
+        for k in ("text", "line", "content", "value", "description", "name"):
+            if v.get(k):
+                return _txt(v[k])
+    return ""
+
+
+def _line(raw, kind: str = "") -> dict | None:
+    """One script line from whatever the model wrote: {"type","speaker","text"}, {"character","line"}, a bare string."""
+    if isinstance(raw, str):
+        return {"type": kind or "action", "text": raw} if raw.strip() else None
+    if not isinstance(raw, dict):
+        return None
+    text = _txt(raw.get("text") or raw.get("line") or raw.get("content"))
+    if not text.strip():
+        return None
+    typ = raw.get("type") if raw.get("type") in validate.LINE_TYPES else kind
+    speaker = _txt(raw.get("speaker") or raw.get("character") or raw.get("role"))
+    if not typ:
+        typ = "dialogue" if speaker and validate.base_name(speaker) not in validate.NARRATORS else ("narration" if speaker else "action")
+    out = {"type": typ, "text": text}
+    if speaker and typ != "action":
+        out["speaker"] = speaker
+    if raw.get("emotion"):
+        out["emotion"] = _txt(raw["emotion"])
+    return out
+
+
 def _clean_script(data: dict) -> dict:
-    scenes = data.get("scenes") or []
+    """Normalise the screenwriter's output. Models sometimes answer with scenes shaped as {action: [...], dialogue:
+    [{character, line}]} or with objects where text is expected; every text field leaves here as a string."""
+    scenes = [sc for sc in (data.get("scenes") or []) if isinstance(sc, dict)]
+    out = []
     for i, sc in enumerate(scenes, 1):
-        sc.setdefault("id", f"sc{i}")
-        sc["lines"] = [l for l in (sc.get("lines") or []) if l.get("text")]
-    data["scenes"] = scenes
+        lines = []
+        for raw in sc.get("lines") or []:
+            ln = _line(raw)
+            if ln:
+                lines.append(ln)
+        if not lines:              # alternative shape: separate action / dialogue / narration lists
+            for kind, key in (("action", "action"), ("dialogue", "dialogue"), ("narration", "narration")):
+                vals = sc.get(key)
+                for raw in (vals if isinstance(vals, list) else [vals] if vals else []):
+                    ln = _line(raw, kind)
+                    if ln:
+                        lines.append(ln)
+        clean = {k: _txt(sc.get(k)) for k in ("heading", "location", "summary")}
+        clean["time"] = _txt(sc.get("time") or sc.get("time_of_day"))
+        clean["id"] = _txt(sc.get("id") or sc.get("scene_id")) or f"sc{i}"
+        clean["lines"] = lines
+        for k, v in sc.items():           # keep anything else the model added, as long as it is not a text field
+            if k not in clean and k not in ("lines", "action", "dialogue", "narration", "time_of_day", "scene_id"):
+                clean[k] = v
+        if lines or clean["location"] or clean["heading"]:
+            out.append(clean)
+    data["scenes"] = out
+    for k in ("title", "logline", "summary", "style_suggestion"):
+        if k in data:
+            data[k] = _txt(data[k])
     return data
 
 
@@ -218,6 +303,8 @@ ANCHOR_SYS = """你是「万镜」视频创作团队的主体设计师（美术�
 - 角色：只描述长期固定的外观（性别、年龄感、脸型五官、发型发色、体型、标志性服装与配色、配饰），不要写表情和动作。
   不要写手里拿着、怀里抱着、背着的物件或某个姿势：设定图会喂给每个镜头，写进去的物件会出现在所有镜头里。
   这类物件如需保持一致，做成道具锚点。也不要写“手中无物”“空手”这类否定描述，镜头里角色可能拿东西。
+  会在剧情里被摘下、掉落、交出、打碎或拼合的随身物件（玉佩、项链、戒指、信物、钥匙）即使是戴在身上的，也不要写进角色外观，
+  只做道具锚点：写进角色外观后，参考图会让它出现在每个镜头的身上，掉落之后也还挂在脖子上。
 - 不要把会在剧情中改变的临时状态写进锚点：淋湿、弄脏、受伤、流泪、满或空、日落前后的色调。锚点写故事开始时最常见的中性状态，
   变化之后的样子做成状态变体锚点；场景锚点不写动态（奔跑、涟漪、飘动）。
 - 状态变体：同一角色换装或脱下外套、同一场景在不同时间/天气/光线下（如暴风雨夜与风平浪静的黎明）、同一道具的不同状态
@@ -225,6 +312,9 @@ ANCHOR_SYS = """你是「万镜」视频创作团队的主体设计师（美术�
   visual_prompt 写该状态下的完整外观。基础锚点也要写明它是哪种状态。
   逐场检查剧本：同一角色前后出现「穿着/脱下雨衣外套」「淋湿/干爽」，同一场景前后出现「暴风雨/风平浪静」「白天/夜晚」
   （包括各场 time 字段的日/夜），就必须有对应的变体锚点，不能只做一个基础锚点。
+- 会被分开、打碎或拼合的道具（掰成两半的玉佩、断成两截的长命锁、撕开的信）：基础锚点画完整的样子，
+  再为每个部分各做一个变体锚点，名称写成「道具名(左半)」「道具名(右半)」或「道具名(碎片)」，variant_of 填基础锚点，
+  visual_prompt 只写这一部分单独存在时的样子（形状、断口、还剩哪些纹样）。各部分的设定图会以完整道具的图为参考来画，保证拼起来对得上。
 - 剧本里每个有台词的角色都要有角色锚点；每个场景的 location 都要有场景锚点，名称与剧本 location 一致（变体加括号）。
 - 场景：描述空间结构、关键陈设、材质、光线时间、色调氛围，不含人物。
 - 道具：只提取对剧情重要、会反复出现的物件（最多 4 个），描述形状、材质、颜色、细节。

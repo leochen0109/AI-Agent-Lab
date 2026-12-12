@@ -27,18 +27,15 @@ def test_truncated_lipsync_output_is_restored_to_source_length(tmp_path):
     assert media.probe(out)["width"] == 320
 
 
-@pytest.mark.parametrize("model, post", [("wan3.0-video-prime", True), ("happywan-prime", True), ("happywan", True), ("wan2.7-i2v", False)])
-def test_wan3_dialogue_uses_post_lipsync_instead_of_driving_audio(tmp_path, monkeypatch, model, post):
+@pytest.mark.parametrize("model, overlay", [("wan3.0-video-prime", True), ("happywan-prime", True), ("happywan", True), ("wan2.7-i2v", False)])
+def test_wan3_dialogue_keeps_an_existing_voice_without_a_lipsync_model(tmp_path, monkeypatch, model, overlay):
+    # V6: no lip-sync model is called; for models that cannot take driving audio the old voice file is laid over
     calls = {}
 
     class FakeDS:
         def video(self, prompt, out, **kw):
             calls["audio"] = kw["audio"]
             return _clip(out, 4.0, "blue")
-
-        def post_lipsync(self, video_path, audio_path, out, cancelled=None):
-            calls["post"] = True
-            return _clip(out, 1.4, "red")
 
     pid = pipeline.store.new_project(title="lip")["id"]
     m = pipeline.Media(pid)
@@ -48,12 +45,12 @@ def test_wan3_dialogue_uses_post_lipsync_instead_of_driving_audio(tmp_path, monk
     (tmp_path / "k.png").write_bytes(b"png")
     out, real = m.video("p", tmp_path / "s.mp4", mode="i2v", image=tmp_path / "k.png", refs=[], audio=audio,
                         duration=4, aspect="16:9", negative="", movement="", shot={"id": "S10", "shot_size": "近景"})
-    assert calls.get("post", False) is post
-    assert (calls["audio"] is None) is post
+    assert (calls["audio"] is None) is overlay
     assert abs(media.stream_duration(out, "v") - 4.0) < 0.1
+    assert not media.lipsync_failure_marker(out).exists()
 
 
-def test_post_lipsync_prompt_forbids_captions(tmp_path, monkeypatch):
+def test_overlaid_voice_prompt_forbids_captions(tmp_path, monkeypatch):
     seen = []
 
     class FakeDS:
@@ -61,12 +58,9 @@ def test_post_lipsync_prompt_forbids_captions(tmp_path, monkeypatch):
             seen.append(prompt)
             return _clip(out, 4.0, "blue")
 
-        def post_lipsync(self, v, a, out, **k):
-            return _clip(out, 4.0, "red")
-
     pid = pipeline.store.new_project(title="cap")["id"]
     m = pipeline.Media(pid)
-    m.ds, m.s = FakeDS(), {**m.s, "video_model": "wan3.0-video-prime", "lipsync_strategy": "auto"}
+    m.ds, m.s = FakeDS(), {**m.s, "video_model": "wan3.0-video-prime", "lipsync_strategy": "auto", "dialogue_audio": "tts_drive"}
     monkeypatch.setattr(qa, "check_budget", lambda *a, **k: None)
     audio = media.silent_wav(tmp_path / "a.wav", 3.0)
     (tmp_path / "k.png").write_bytes(b"png")
@@ -75,24 +69,10 @@ def test_post_lipsync_prompt_forbids_captions(tmp_path, monkeypatch):
     assert "不出现任何字幕" in seen[0]
 
 
-def test_failed_post_lipsync_is_visible_and_keeps_the_voice(tmp_path, monkeypatch):
-    class FakeDS:
-        def video(self, prompt, out, **kw):
-            return _clip(out, 4.0, "blue")
-
-        def post_lipsync(self, *a, **k):
-            raise RuntimeError("no face")
-
-    pid = pipeline.store.new_project(title="lipfail")["id"]
-    m = pipeline.Media(pid)
-    m.ds, m.s = FakeDS(), {**m.s, "video_model": "wan3.0-video-prime", "lipsync_strategy": "auto"}
-    monkeypatch.setattr(qa, "check_budget", lambda *a, **k: None)
-    audio = media.silent_wav(tmp_path / "a.wav", 3.0)
-    (tmp_path / "k.png").write_bytes(b"png")
-    out, _ = m.video("p", tmp_path / "s.mp4", mode="i2v", image=tmp_path / "k.png", refs=[], audio=audio,
-                     duration=4, aspect="16:9", negative="", movement="", shot={"id": "S10", "shot_size": "近景"})
-    assert out.exists() and abs(media.stream_duration(out, "a") - 4.0) < 0.15
-    assert "no face" in media.lipsync_failure_marker(out).read_text(encoding="utf-8")
+def test_an_old_lipsync_failure_marker_still_fails_qa(tmp_path):
+    # projects made before V6 can carry a marker from a failed lip-sync call; QA keeps reporting it
+    out = _clip(tmp_path / "s.mp4", 4.0, "blue")
+    media.lipsync_failure_marker(out).write_text("no face", encoding="utf-8")
     res = qa.evaluate_shot_video(None, {}, {"id": "S10", "action": "说话", "duration": 4}, out, check_audio=False)
     assert res["hard_fail"] and any("口型后处理失败" in r for r in res["l1_failures"])
 

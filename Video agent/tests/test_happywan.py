@@ -38,12 +38,12 @@ def test_t2v_and_r2v_use_the_media_protocol(client, model):  # noqa: F811
 
 
 def test_sota_defaults_are_happywan_and_wan3_stays_selectable():
-    assert settings.DEFAULTS["video_model"] == "happywan-prime" and settings.DEFAULTS["video_fallback_model"] == "happywan"
+    # V6 (产品优化方案 S1): four core models only, no video fallback slot
+    assert settings.DEFAULTS["video_model"] == "happywan-prime" and settings.DEFAULTS["video_fallback_model"] == ""
     assert models_catalog.sota_defaults()["video_model"] == "happywan-prime"
-    assert models_catalog.sota_defaults()["video_fallback_model"] == "happywan"
+    assert "video_fallback_model" not in models_catalog.sota_defaults()
     vids = {m["id"]: m for m in models_catalog.domains()["video"]["models"]}
-    assert vids["happywan-prime"]["sota"] and vids["happywan"]["sota"]
-    assert {"wan3.0-video-prime", "wan3.0-video"} <= set(vids) and not vids["wan3.0-video-prime"]["sota"]
+    assert list(vids) == ["happywan-prime"] and vids["happywan-prime"]["sota"]
     assert settings.DEFAULTS["allow_model_fallback"] is False
 
 

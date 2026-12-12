@@ -341,3 +341,34 @@ h3.sec{margin:38px 0 12px;font-size:16px}
 .mpick .sbadge{flex:0 0 auto;align-self:center}
 .sotabox .notice{margin-top:10px;font-size:12.5px;color:var(--sub)}
 .sotabox .notice.warn{color:#ffcf7a}
+
+/* ---- V6 native pipeline: segments, review-mode strip */
+.rmstrip{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}
+.rmstrip .rm{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px 8px;font-size:12px}
+.rmstrip .rm b{font-weight:500;color:var(--sub)}
+.rmstrip .rm em{font-style:normal;color:var(--mute);font-size:11px}
+.hint{font-size:12px;color:var(--mute);margin:-4px 0 12px}
+.segcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
+.seghead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card2)}
+.seghead b{font-size:15px}
+.seghead .btn{margin-left:auto}
+.segbody{display:grid;grid-template-columns:minmax(260px,42%) 1fr;gap:14px;padding:12px 14px}
+.segmedia video,.segmedia .ph{width:100%;aspect-ratio:16/9;border-radius:10px;background:#000;display:grid;place-items:center;color:var(--mute)}
+.segmedia.v video,.segmedia.v .ph{aspect-ratio:9/16;max-height:440px}
+.segmedia .snd{font-size:12px;color:var(--sub);margin-top:8px;display:grid;gap:2px}
+.segshots{display:grid;gap:10px}
+.shotrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg2);display:grid;gap:6px}
+.shotrow .sh-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.shotrow .sh-h .tc{font-size:11px;color:var(--mute);margin-right:4px}
+.shotrow .sh-h select,.shotrow .sh-h input{padding:3px 6px;font-size:12px}
+.shotrow .sh-h input[type=number]{width:52px}
+.shotrow .sh-h .btn{margin-left:auto}
+.shotrow textarea{width:100%;resize:vertical;font-size:13px}
+.shotrow .r{display:flex;gap:6px}
+.segcard details{padding:0 14px 12px}
+.segcard summary{cursor:pointer;color:var(--sub);font-size:12px}
+.segcard .refs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.segcard .ref{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:3px 8px 3px 3px}
+.segcard .ref img{width:34px;height:34px;object-fit:cover;border-radius:6px;cursor:zoom-in}
+.segprompt{white-space:pre-wrap;font-size:12px;line-height:1.6;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--sub);max-height:340px;overflow:auto}
+@media (max-width:1100px){.segbody{grid-template-columns:1fr}}

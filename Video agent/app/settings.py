@@ -46,15 +46,15 @@ DEFAULTS: dict = {
     "llm_base_url": "",                # empty -> {dashscope}/compatible-mode/v1
     "llm_api_key": "",                 # empty -> dashscope_api_key
     "llm_model": "qwen4-max",             # V5.4: SOTA presets verified 2026-12-07 (see app/models_catalog.py)
-    "llm_fallback_models": ["qwen3.6-plus", "qwen-max", "qwen-plus"],
+    "llm_fallback_models": [],         # V6 (方案 S1): four core models only, no silent fallbacks
     "vl_model": "qwen4-max",               # verified 200 with image input
-    "vl_fallback_models": ["qwen3-vl-plus"],
+    "vl_fallback_models": [],
 
     # ---- generation models (V3 quality-first defaults, §2.1 & §3.1) ----
-    "image_model": "wan2.7-image-pro",     # t2i + i2i (up to 9 reference images)
+    "image_model": "qwen-image-3.0-pro",   # V6 (Leo, 2026-12-12): Qwen-Image 3.0, t2i + i2i with 1-3 references
     "video_model": "happywan-prime",       # highest verified tier (2026-12-08); wan3.0-video-prime stays selectable
-    "video_fallback_model": "happywan",      # only used when allow_model_fallback is on
-    "r2v_model": "wan2.7-r2v",             # reference images -> video
+    "video_fallback_model": "",             # V6: removed (kept only so classic code paths read an empty value)
+    "r2v_model": "",                       # V6: removed (classic only)
     "video_resolution": "1080P",           # V3 quality-first: 1080P default
     "tts_model": "qwen3-tts-flash",       # qwen3-tts-instruct-flash returns HTTP 404 on the project key
     "narrator_voice": "Ethan",
@@ -62,7 +62,7 @@ DEFAULTS: dict = {
     # ---- behaviour ----
     "media_mode": "auto",        # auto: real if a DashScope key exists, else mock; real; mock
     "video_mode": "i2v",         # i2v | r2v | animatic (Ken-Burns from keyframes, free)
-    "dialogue_audio": "tts_drive",  # tts_drive: TTS drives lip-sync | overlay | native (model speaks)
+    "dialogue_audio": "native",     # V6: the video model speaks (dialogue, narration, sfx, music); tts_drive/overlay are classic only
     "lipsync_strategy": "auto",  # V3 (§3.2): auto | wan3_drive | wan3_native | post_lipsync | tts_drive | overlay
     "lipsync_model": "videoretalk",
     "chain_last_frame": False,   # V3 (§3.3): optional last-frame continuity reference across same-scene shots
@@ -77,12 +77,12 @@ DEFAULTS: dict = {
     "budget_limit_cny": 500.0,   # per-project CNY budget circuit breaker
     "run_cap_cny": 80.0,         # cap for one QA / repair / 1080P production run, on top of the project cap
     # a claimed state contradiction is checked by two independent models; both must confirm it
-    "state_confirm_models": ["qwen3.6-plus", "qwen3-vl-plus"],
+    "state_confirm_models": ["qwen4-max", "qwen3.8-omni-flash"],   # V6: two of the four core models, both must agree
     # model checks allowed to fail a shot on their own; only add one after calibration (spec §5.5)
     "qa_autofail_checks": [],
     "asr_model": "qwen-audio-3.1-asr-flash",  # V2.2: word timestamps for the narration timing check
-    "omni_model": "qwen3.5-omni-plus",
-    "omni_fallback_models": ["qwen3.8-omni-flash", "qwen3-omni-flash"],
+    "omni_model": "qwen3.8-omni-flash",   # V6 core model 4: QA of picture + native sound
+    "omni_fallback_models": [],
     "image_workers": 3,
     "video_workers": 2,
     "watermark": False,
@@ -96,8 +96,8 @@ DEFAULTS: dict = {
     "allow_silent_assemble": False,   # True: let a film go out with dialogue shots that have no voice (default: block)
     "render_height": 1080,       # final film short side: 720 or 1080
     "render_crf": 18,            # x264 quality for the final film (lower = better)
-    "auto_bgm": True,            # add a score when no BGM was uploaded
-    "bgm_source": "ai",          # ai (qwen-audio-3.1-tts-next, falls back to procedural) | ambient | none
+    "auto_bgm": False,           # V6: the video model writes its own score; no post-production music call
+    "bgm_source": "none",        # V6: none (ai / ambient are classic only)
     "music_model": "qwen-audio-3.1-tts-next",
     "duck_db": 10.0,             # music drop while someone speaks (spec §7.2)
     "target_lufs": -16.0,
@@ -105,14 +105,19 @@ DEFAULTS: dict = {
     "cover_budget_cny": 10.0,    # homepage cover candidates (spec §3)
     # shot type -> video model, set only after a blind comparison (spec §11); lip-sync shots stay on wan2.7-i2v
     "video_model_routes": {},
+    # ---- V6 native audio-video pipeline (../V6_Spec.md) ----
+    "pipeline_default": "native",     # native: HappyWan renders segments with native audio | classic: V5 keyframe + TTS
+    "segment_seconds": 10,            # target length of one HappyWan call (5-45 s, default 10); several shots per segment
 }
 
 SECRET_KEYS = ("dashscope_api_key", "llm_api_key")
 # probed on the project key (2026-12-05): these names return 404 / 403
 KNOWN_UNAVAILABLE = {"qwen-vl-max", "qwen3-vl-max", "qwen-vl-max-latest", "fun-music-v1", "fun-music-preview",
                      "qwen3-tts-instruct-flash"}   # 404 on 2026-12-07
-MODEL_KEYS = ("llm_model", "vl_model", "image_model", "video_model", "video_fallback_model", "r2v_model",
-              "tts_model", "omni_model", "asr_model", "music_model", "lipsync_model")
+# V6 (方案 S1): the four core models. vl_model follows llm_model (qwen4-max thinks and looks).
+MODEL_KEYS = ("llm_model", "vl_model", "image_model", "video_model", "omni_model")
+# classic V5 slots: never shown, never called by the native pipeline, kept only so old code paths read a value
+CLASSIC_MODEL_KEYS = ("video_fallback_model", "r2v_model", "tts_model", "lipsync_model", "asr_model", "music_model")
 CAPABILITIES_FILE = DATA_DIR / "model_capabilities.json"
 DEMO = False   # set by `python run.py --demo`
 _lock = threading.Lock()
@@ -152,6 +157,8 @@ def save(patch: dict) -> dict:
             if k in SECRET_KEYS and isinstance(v, str) and v.startswith("****"):
                 continue
             current[k] = v
+        if "llm_model" in patch and "vl_model" not in patch:
+            current["vl_model"] = patch["llm_model"]   # one thinking-and-seeing model
         SETTINGS_FILE.write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
     return load()
 

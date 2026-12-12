@@ -244,7 +244,7 @@ async function renderHome() {
 }
 function projCard(p) {
   return `<div class="pcard" data-open="${p.id}"><div class="th" style="background-image:url('${p.cover ? F(p.cover, p.id) : ''}')"></div>
-    <div class="t">${esc(p.title || '未命名')}<small>${p.shots} 个镜头 · ${p.has_video ? '已出片' : '制作中'} · ${ago(p.updated_at)}</small></div>
+    <div class="t">${esc(p.title || '未命名')}<small>${p.shots} 个镜头 · ${p.has_video ? '已出片' : '制作中'} · ${p.has_video && p.made_at ? '出片于 ' + ago(p.made_at) : ago(p.updated_at)}</small></div>
     <button class="del" data-delp="${p.id}">删除</button></div>`;
 }
 function bindProjCards() {
@@ -427,7 +427,7 @@ function editing() {
 }
 function renderPanel(force) {
   const p = S.proj;
-  const sig = JSON.stringify([S.tab, p.cost, p.runs, S.tab === 'ab' ? null : p.ab, p.script, p.anchors, p.shots, p.output, p.settings, p.quick, p.bgm, p.running, S.scriptEdit, p.media_mode]);
+  const sig = JSON.stringify([S.tab, p.cost, p.runs, S.tab === 'ab' ? null : p.ab, p.script, p.anchors, p.shots, p.segments, p.review_modes, p.output, p.settings, p.quick, p.bgm, p.running, S.scriptEdit, p.media_mode]);
   if (!force && sig === S.panelSig) return;
   if (!force && editing()) return;
   S.panelSig = sig;
@@ -438,7 +438,33 @@ function renderPanel(force) {
 const disabled = () => S.proj.running ? 'disabled' : '';
 
 // ---- live production stage tracker
+const isNative = (p = S.proj) => !!(p && p.settings && p.settings.pipeline === 'native');
+const RM = { auto_pass: ['ok', '自动通过'], auto_fixed: ['ok', '已自动修复'], needs_user: ['warn', '需人工确认'],
+  user_confirmed: ['', '人工已确认'], pending: ['', '未执行'] };
+function reviewStrip(p) {
+  const rm = p.review_modes || [];
+  if (!rm.length) return '';
+  return `<div class="rmstrip" title="每个环节的审核方式（V6 A8）">${rm.map(m => { const [c, t] = RM[m.mode] || ['', m.mode];
+    return `<span class="rm"><b>${esc(m.label)}</b><span class="tag ${c}" title="${esc(m.note)}">${t}</span>${m.advisory ? `<em title="评审意见，不阻断">${m.advisory} 条建议</em>` : ''}</span>`; }).join('')}</div>`;
+}
+function nativeStagesHTML() {
+  const p = S.proj, an = p.anchors, sg = p.segments || [];
+  const st = [
+    ['剧本', p.script ? 1 : 0, 1, false, 0],
+    ['主体', an.filter(a => a.image).length, an.length, an.some(a => (a.status || {}).image === 'running'), an.filter(a => (a.status || {}).image === 'failed').length],
+    ['片段分镜', sg.length ? 1 : 0, 1, false, 0],
+    ['片段视频', sg.filter(g => g.status === 'done').length, sg.length, sg.some(g => g.status === 'running'), sg.filter(g => g.status === 'failed').length],
+    ['成片', p.output && p.output.video && !p.output.stale ? 1 : 0, 1, false, 0],
+  ];
+  const cur = p.chat.slice().reverse().find(e => e.role === 'tool' && e.status === 'running');
+  return `<div class="stages">${st.map(([n, d, t, r, f]) => {
+    const cls = r ? 'run' : (t && d >= t ? 'ok' : d ? 'part' : '');
+    return `<div class="stg ${cls}"><b>${n}</b><span>${t > 1 || n === '片段视频' || n === '主体' ? `${d}/${t}` : (d ? '✓' : '—')}</span>${f ? `<em>${f} 失败</em>` : ''}</div>`;
+  }).join('<i class="arr">›</i>')}</div>${reviewStrip(p)}
+  ${cur ? `<div class="nowbar"><span class="st running"></span>${esc(cur.label)}${cur.progress ? ` · ${esc(cur.progress.label)} ${cur.progress.done}/${cur.progress.total}` : ''}<span class="stat" style="margin-left:auto">${Math.round(Date.now() / 1000 - cur.started)}s</span></div>` : ''}`;
+}
 function stagesHTML() {
+  if (isNative()) return nativeStagesHTML();
   const p = S.proj, sh = p.shots, an = p.anchors;
   const cnt = (arr, f) => arr.filter(f).length;
   const run = (arr, k) => arr.some(x => (x.status || {})[k] === 'running');
@@ -555,7 +581,7 @@ function attention(p) {
   const add = (sid, msg) => { if (!sid) return; (per[sid] = per[sid] || []).push(msg); };
   const found = ['script', 'anchors', 'storyboard', 'prompts'].flatMap(k => (p.checks || {})[k] || []);
   found.forEach(i => add(i.where, i.message));
-  const missing = shots.filter(x => String(x.dialogue || '').trim() && !x.audio && !x.video_has_voice).map(x => x.id);
+  const missing = (p.settings && p.settings.pipeline === 'native') ? [] : shots.filter(x => String(x.dialogue || '').trim() && !x.audio && !x.video_has_voice).map(x => x.id);
   missing.forEach(id => add(id, '对白镜头没有配音，成片会被拦截，请点「重配」'));
   ((p.gate || {}).keys || []).forEach(k => { const [code, sid] = String(k).split(':'); add(sid, '未解决的检查：' + code); });
   const stale = Object.values(p.stale_stages || {});
@@ -584,7 +610,49 @@ function notesHTML(s) {
   const notes = (Array.isArray(s.notes) ? s.notes : []).filter(n => n && String(n).trim());
   return notes.length ? `<div class="snotes">${notes.map(n => `<span class="ninfo">ℹ ${esc(n)}</span>`).join('')}</div>` : '';
 }
+const SEGST = { done: ['ok', '已生成'], stale: ['warn', '内容已改·待重做'], failed: ['err', '失败'], running: ['run', '生成中'], pending: ['', '待生成'] };
+function nativeBoardHTML() {
+  const p = S.proj, sh = p.shots, sg = p.segments || [];
+  const total = sh.reduce((a, s) => a + (+s.duration || 0), 0);
+  const tb = `<div class="toolbar">
+    <button class="btn" data-act="plan_storyboard" ${disabled()}>${sg.length ? '重新规划分镜' : '生成分镜'}</button>
+    <button class="btn" data-act="render_segments" ${disabled()} ${sg.length ? '' : 'hidden'}>生成片段视频（只做未生成/已过期）</button>
+    <button class="btn pri" data-act="assemble" ${disabled()} ${sg.length ? '' : 'hidden'}>合成成片</button>
+    <span class="stat">${sg.length} 个片段 · ${sh.length} 个镜头 · 共 ${total}s · 平均每镜 ${sh.length ? (total / sh.length).toFixed(1) : 0}s${p.est_video_cost_cny ? ` · 全部生成约 ¥${p.est_video_cost_cny}` : ''}</span></div>
+    <div class="hint">原生音视频：每个片段一次调用 HappyWan，片段内多个镜头切换，对白、旁白、音效、配乐一起生成。改镜头只会让它所在的片段过期。</div>`;
+  if (!sg.length) return tb + `<div class="empty"><b>还没有分镜</b>导演 Agent 会把剧本拆成片段（约 ${p.settings.segment_seconds || 10} 秒一次生成）和镜头（1-4 秒，每个镜头一个事件，写明起止状态）。</div>`;
+  const vert = p.settings.aspect === '9:16';
+  const chars = p.anchors.filter(a => a.type === 'character'), props = p.anchors.filter(a => a.type === 'prop');
+  const byId = Object.fromEntries(sh.map(s => [s.id, s]));
+  const anc = Object.fromEntries(p.anchors.map(a => [a.id, a]));
+  return tb + problemsHTML(p) + sg.map(g => {
+    const [sc, stt] = SEGST[g.status] || ['', g.status || '待生成'];
+    const media = g.video ? `<video src="${F(g.video)}" controls preload="none"></video>` : `<div class="ph">${g.status === 'running' ? '片段生成中…' : '尚未生成'}</div>`;
+    const refs = (g.refs || []).map((id, i) => anc[id] ? `<span class="ref">${anc[id].image ? `<img src="${F(anc[id].image)}" data-zoom="${F(anc[id].image)}">` : ''}@图${i + 1} ${esc(anc[id].name)}</span>` : '').join('');
+    const rows = (g.shot_ids || []).map(id => byId[id]).filter(Boolean).map(s => {
+      const chip = (a, field, on) => `<button class="achip ${on ? 'on' : ''}" data-chip="${field}" data-sid="${s.id}" data-name="${esc(a.name)}">${esc(a.name)}</button>`;
+      return `<div class="shotrow" id="shot-${s.id}"><div class="sh-h"><b>${s.id}</b><span class="tc">${s.offset}-${(+s.offset) + (+s.duration)}s</span>
+          ${sel(SHOT_SIZES, s.shot_size, `data-sf="shot_size" data-sid="${s.id}"`)}${sel(ANGLES, s.angle, `data-sf="angle" data-sid="${s.id}"`)}${sel(MOVES, s.movement, `data-sf="movement" data-sid="${s.id}"`)}
+          <input type="number" min="1" max="6" value="${s.duration}" data-sf="duration" data-sid="${s.id}" title="时长(秒)">s
+          <button class="btn sm ghost danger" data-x="delShot" data-sid="${s.id}" ${disabled()}>删除</button></div>
+        <textarea data-sf="action" data-sid="${s.id}" rows="2">${esc(s.action)}</textarea>
+        <div class="r"><input data-sf="start_state" data-sid="${s.id}" value="${esc(s.start_state || '')}" placeholder="起：镜头开始时的状态" style="flex:1" title="一个镜头只写一个事件：起止状态"><input data-sf="end_state" data-sid="${s.id}" value="${esc(s.end_state || '')}" placeholder="止：镜头结束时的状态" style="flex:1"></div>
+        <div class="r">${speakerSelect(s, chars)}<input data-sf="dialogue" data-sid="${s.id}" value="${esc(s.dialogue)}" placeholder="台词（模型原生说出）" style="flex:1"><input data-sf="tone" data-sid="${s.id}" value="${esc(s.tone || '')}" placeholder="语气" style="width:18%"></div>
+        <div class="r"><input data-sf="narration" data-sid="${s.id}" value="${esc(s.narration)}" placeholder="旁白（画外音）" style="flex:1"><input data-sf="sfx" data-sid="${s.id}" value="${esc(s.sfx || '')}" placeholder="音效" style="width:34%"></div>
+        <div class="achips">${chars.map(a => chip(a, 'characters', (s.characters || []).includes(a.name))).join('')}${props.map(a => chip(a, 'props', (s.props || []).includes(a.name))).join('')}</div></div>`;
+    }).join('');
+    return `<div class="segcard" id="seg-${g.id}"><div class="seghead"><b>${g.id}</b><span class="tag ${sc}">${stt}</span>
+        <span class="stat">${g.duration}s · ${(g.shot_ids || []).length} 个镜头 · 场景 ${esc(g.scene || '—')}${g.beat ? ` · ${esc(g.beat)}` : ''}</span>
+        <button class="btn sm" data-act="render_segments" data-ids="${g.id}" data-force="1" ${disabled()}>${g.video ? '重新生成本片段' : '生成本片段'}</button></div>
+      <div class="segbody"><div class="segmedia ${vert ? 'v' : ''}">${media}
+          <div class="snd">${g.music ? `<div>♪ ${esc(g.music)}</div>` : ''}${g.ambience ? `<div>≈ ${esc(g.ambience)}</div>` : ''}</div>
+          ${g.error ? `<div class="err-t">${esc(g.error)}</div>` : ''}</div>
+        <div class="segshots">${rows}</div></div>
+      <details><summary>发送给 HappyWan 的片段提示词 · 参考图 ${(g.refs || []).length} 张</summary><div class="refs">${refs}</div><pre class="segprompt">${esc(g.prompt || '')}</pre></details></div>`;
+  }).join('');
+}
 function boardHTML() {
+  if (isNative()) return nativeBoardHTML();
   const p = S.proj; const sh = p.shots;
   const total = sh.reduce((a, s) => a + (+s.duration || 0), 0);
   const vm = S.meta.settings.video_mode;
@@ -774,6 +842,7 @@ async function loadAB() {
 
 // ---- film
 function filmHTML() {
+  if (isNative()) return nativeFilmHTML();
   const p = S.proj; const o = p.output || {};
   const quick = (p.quick || []).slice().reverse();
   const real = p.shots.filter(s => s.video_real).length;
@@ -787,10 +856,27 @@ function filmHTML() {
     <div class="toolbar" style="margin-top:14px">
       <button class="btn pri" data-act="assemble" ${disabled()} ${p.shots.length ? '' : 'hidden'}>${o.video ? '重新合成' : '合成成片'}</button>
       <label class="stat"><input type="checkbox" id="subs" ${S.meta.settings.burn_subtitles ? 'checked' : ''}> 烧录字幕</label>
-      <span class="stat">配乐：${p.bgm ? '已上传' : ({ ai: 'AI 生成（失败时自动用程序合成）', ambient: '程序合成', none: '无' }[S.meta.settings.bgm_source || 'ai'])}</span><button class="btn sm" data-x="bgm">上传配乐</button>${p.bgm ? `<button class="btn sm ghost danger" data-x="bgmDel">移除配乐</button>` : ''}
+      <span class="stat">配乐：${p.bgm ? '已上传' : ({ ai: 'AI 生成（失败时自动用程序合成）', ambient: '程序合成', none: '无' }[S.meta.settings.bgm_source || 'none'])}</span><button class="btn sm" data-x="bgm">上传配乐</button>${p.bgm ? `<button class="btn sm ghost danger" data-x="bgmDel">移除配乐</button>` : ''}
       <span class="stat">${real}/${p.shots.length} 镜已有 AI 视频</span></div>
     ${quick.length ? `<h3 class="sec">图片 / 视频模式生成</h3><div class="qgrid">${quick.map(q => q.kind === 'image' ? `<img src="${F(q.path)}" data-zoom="${F(q.path)}" title="${esc(q.prompt)}">` : `<video src="${F(q.path)}" controls title="${esc(q.prompt)}"></video>`).join('')}</div>` : ''}
   </div>`;
+}
+
+function nativeFilmHTML() {
+  const p = S.proj; const o = p.output || {}; const sg = p.segments || [];
+  const done = sg.filter(g => g.status === 'done').length;
+  return `<div class="film">
+    ${o.video && o.stale ? `<div class="warnbox">分镜或片段有更新，当前成片不是最新版本，建议重新合成。</div>` : ''}
+    ${o.video ? `<video src="${F(o.video)}" controls ${o.cover ? `poster="${F(o.cover)}"` : ''}></video>
+      <div class="info"><span class="stat">时长 ${o.duration}s · 成片 ${esc(o.resolution || '')}${o.size_mb ? ' · ' + o.size_mb + ' MB' : ''}${o.loudness && o.loudness.lufs != null ? ` · 响度 ${o.loudness.lufs} LUFS` : ''}</span>
+      <span class="stat">${o.segments} 个片段 · ${o.real_segments} 个为 HappyWan 原生音视频${o.real_segments < o.segments ? '，其余为模拟占位' : ''}</span>
+      <span class="stat">${esc(o.bgm_note || '')}</span>
+      <a class="btn" href="${F(o.video)}" download="${esc(p.title)}.mp4">⬇ 下载 MP4</a><a class="btn" href="${F(o.srt)}" download="${esc(p.title)}.srt">⬇ 字幕 SRT</a><a class="btn" href="/api/projects/${p.id}/bundle.zip" download="${esc(p.title || p.id)}_bundle.zip">📦 导出成片包 (ZIP)</a></div>`
+      : `<div class="empty"><b>还没有成片</b>${sg.length ? `片段视频 ${done}/${sg.length} 已生成，全部生成后点「合成成片」。` : '完成分镜和片段视频后由剪辑 Agent 拼接、加字幕。'}</div>`}
+    <div class="toolbar" style="margin-top:14px">
+      <button class="btn pri" data-act="assemble" ${disabled()} ${sg.length ? '' : 'hidden'}>${o.video ? '重新合成' : '合成成片'}</button>
+      <label class="stat"><input type="checkbox" id="subs" ${S.meta.settings.burn_subtitles ? 'checked' : ''}> 烧录字幕</label>
+      <span class="stat">声音：对白、旁白、音效、配乐全部由视频模型原生生成</span></div></div>`;
 }
 
 // ---- project settings
@@ -801,8 +887,9 @@ function psettingsHTML() {
     <div class="row"><label>目标时长（秒）</label><input type="number" data-ps="target_duration" value="${st.target_duration}" min="10" max="300"></div>
     <div class="row"><label>语言 / Language</label><select data-ps="language">${[['zh', '中文'], ['en', 'English']].map(([k, v]) => `<option value="${k}" ${(st.language || 'zh') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="row"><label>叙事方式</label><select data-ps="narrative_mode">${[['dialogue','对白演绎'],['narration','旁白解说'],['first_person','第一人称解说']].map(([k, v]) => `<option value="${k}" ${st.narrative_mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    ${isNative() ? `<div class="row"><label>每段一次生成（秒）</label><input type="number" data-ps="segment_seconds" value="${st.segment_seconds || 10}" min="5" max="45" title="HappyWan 一次调用的片段长度（5-45 秒），约每 3 秒一个镜头"></div>` : ''}
     <div class="row"><label>旁白音色</label><select data-ps="narrator_voice"><option value="">默认</option>${S.meta.voices.map(v => `<option value="${esc(v.id)}" ${st.narrator_voice === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
-    <div class="row"><label>同场景尾帧衔接</label><input type="checkbox" data-ps="chain_last_frame" ${st.chain_last_frame ? 'checked' : ''} style="justify-self:start"></div>
+    ${isNative() ? '' : `<div class="row"><label>同场景尾帧衔接</label><input type="checkbox" data-ps="chain_last_frame" ${st.chain_last_frame ? 'checked' : ''} style="justify-self:start"></div>`}
     <h3>视觉风格 <span class="stat">当前：${esc(st.style_name || '未指定')}</span></h3>
     <div class="stylegrid">${S.meta.styles.map(s => `<div data-style="${s.id}" class="${st.style_id === s.id ? 'on' : ''}">${esc(s.name_zh)}<small>${esc(s.subtitle_zh || '')}</small></div>`).join('')}</div>
     <h3>画风提示词（可自定义）</h3><textarea data-ps="style_prompt" rows="3">${esc(st.style_prompt)}</textarea>
@@ -1009,47 +1096,29 @@ async function renderSettings() {
       <input data-k="${k}" value="${esc(cur)}" placeholder="自定义模型名" class="${custom ? '' : 'hidden'}"><span class="sbadge" data-sb="${k}"></span></div>${help ? `<small>${help}</small>` : ''}</div>`;
   };
   const sotaBox = `<div class="sotabox"><div class="sotah"><div><b>当前使用的模型</b><span class="stat"> · 预设核验日期 ${esc(cat.verified_on)}</span></div>
-      <button class="btn pri" id="applySota" title="只改模型名称；API Key 和其他设置保持不变">一键应用 SOTA 预设 / Apply SOTA Defaults</button></div>
+      <button class="btn pri" id="applySota" title="只改模型名称；API Key 和其他设置保持不变">一键应用推荐预设</button></div>
     <div class="sotagrid">${cat.slots.map(x => `<div class="sotacell ${x.is_sota ? 'ok' : 'old'}"><span class="k">${esc(x.label)}</span><code>${esc(x.current || '（未设置）')}</code>
-      <span class="sbadge ${x.is_sota ? 'sota' : 'old'}">${x.is_sota ? 'SOTA' : `非 SOTA · 推荐 ${esc(x.default)}`}</span></div>`).join('')}</div>
-    <div class="notice ${s.allow_model_fallback ? 'warn' : ''}">${s.allow_model_fallback
-      ? '⚠ 已开启自动回退：所选模型失败时会改用备用模型。'
-      : '手动选择模式：只调用你选的模型，失败时直接报错，不会悄悄换模型（allow_model_fallback 关闭）。'}</div></div>`;
+      <span class="sbadge ${x.is_sota ? 'sota' : 'old'}">${x.is_sota ? '推荐' : `非推荐 · 建议 ${esc(x.default)}`}</span></div>`).join('')}</div>
+    <div class="stat" style="margin-top:6px">只保留四个核心模型：思考与看图、图像生成、视频生成（自带对白、旁白、音效、配乐）、质检。不再有配音、口型、配乐、语音识别环节。</div>
+    <div class="notice">只调用你选的模型，失败时直接报错，不会悄悄换模型。</div></div>`;
   $('#main').innerHTML = `<div class="page"><h2>设置</h2><div class="desc">所有配置保存在本地 data/settings.json。Key 只保存在你的电脑上。</div>${sotaBox}<div class="form">
     <h3>阿里云百炼 · DashScope</h3>
     ${row('dashscope_api_key', 'DashScope API Key', '在 百炼控制台 → API-KEY 获取。填写后图片/视频/配音使用真实模型；不填则为免费的模拟模式。', 'password')}
     ${row('dashscope_region', '地域', '', 'text', [['cn', '中国内地（北京）dashscope.aliyuncs.com'], ['intl', '国际（新加坡）dashscope-intl.aliyuncs.com']])}
     ${row('dashscope_base_url', '自定义 Base URL', '可选，留空按地域自动选择')}
-    <h3>大模型（Agent 大脑）</h3>
-    ${row('llm_base_url', 'LLM Base URL', '留空 = 百炼 OpenAI 兼容接口。也可以填 DeepSeek / OpenAI / 本地 LM Studio（http://127.0.0.1:1234/v1）等任何 OpenAI 兼容接口。')}
+    <h3>四个核心模型</h3>
+    ${pick('llm_model', 'Agent 思考、读图、写剧本和分镜，需要支持 function calling；识别上传图片和质检看图也用它。')}
+    ${pick('image_model', '生成主体设定图（角色、场景、道具）和首帧，作为「图1、图2…」喂给视频模型保持一致。使用 qwen-image-3.0-pro（多参考图 i2i 已实测通过）。')}
+    ${pick('video_model', 'happywan-prime：一次生成 2-45 秒，自带对白、旁白、音效和配乐，口型与声音一致；提示词可写多镜头，最多 50 张参考图。')}
+    ${pick('omni_model', '质检：同时检查成片的画面和声音。')}
+    <h3>接口与生成参数</h3>
+    ${row('llm_base_url', 'LLM Base URL', '留空 = 百炼 OpenAI 兼容接口。')}
     ${row('llm_api_key', 'LLM API Key', '留空 = 使用上面的 DashScope Key', 'password')}
-    ${pick('llm_model', '需要支持 function calling。')}
-    ${row('allow_model_fallback', '允许失败时自动回退备用模型', '默认关闭：只调用你选的模型，失败时直接报错，不会悄悄换模型。开启后才会使用下面的备用模型、镜头类型路由和 kf2v 回退', 'checkbox')}
-    ${row('llm_fallback_models', '备用模型', '逗号分隔，仅在允许自动回退时依次尝试')}
-    ${pick('vl_model', '用于识别上传图片、质检分镜')}
-    <h3>生成模型（V3 质量优先）</h3>
-    ${pick('image_model', '支持多参考图保持一致性。qwen-image-3.0 系列的多参考图 i2i 协议未验证，标记为实验')}
-    ${pick('video_model', '')}
-    ${pick('video_fallback_model', '仅在允许自动回退时使用：主模型不支持首尾帧或口型参数时换用')}
-    ${pick('r2v_model', '')}
-    ${row('video_resolution', '视频分辨率', '', 'text', [['1080P', '1080P（V3 默认高清）'], ['720P', '720P']])}
-    ${pick('tts_model', 'qwen3-tts-instruct-flash 在当前 Key 上返回 404；选 instruct 版需要你的账号确实可用')}
-    ${pick('lipsync_model', '')}
-    ${pick('asr_model', '用于旁白时间轴检查')}
-    ${pick('music_model', '')}
-    ${pick('omni_model', '')}
-    ${row('narrator_voice', '默认旁白音色', '', 'text', S.meta.voices.map(v => [v.id, v.name]))}
+    ${row('segment_seconds', '每段一次生成（秒）', '一次 HappyWan 调用的片段长度，5-45 秒（默认 10），约每 3 秒一个镜头；越长同一次生成里的镜头越连贯，重做一个片段的成本也越高', 'number')}
+    ${row('video_resolution', '视频分辨率', 'HappyWan 按秒计费：约 ¥0.36/s（480P）、¥0.72/s（720P）、¥1.44/s（1080P）', 'text', [['1080P', '1080P'], ['720P', '720P'], ['480P', '480P']])}
     <h3>行为</h3>
     ${row('media_mode', '生成模式', '', 'text', [['auto', '自动（有 Key 用真实模型）'], ['real', '真实模型'], ['mock', '模拟（不花钱，用于调试流程）']])}
-    ${row('video_mode', '镜头视频方式', '', 'text', [['i2v', '首帧图生视频（推荐，一致性最好）'], ['r2v', '参考图生视频'], ['animatic', '动态分镜（免费，Ken Burns）']])}
-    ${row('lipsync_strategy', '台词口型策略（V3）', '远景/背影镜头会自动改为后期叠加配音，避免强行张嘴崩脸', 'text', [['auto', '自动择优（先试主模型驱动，回退口型/2.7）'], ['wan3_drive', 'Wan 3.0 音频驱动（不支持时回退）'], ['wan3_native', 'Wan 3.0 原生对白口型'], ['post_lipsync', 'Wan 3.0 画面 + VideoRetalk 口型后处理'], ['tts_drive', '固定 Wan 2.7 音频驱动口型'], ['overlay', '纯画面 + TTS 后期混音']])}
-    ${row('chain_last_frame', '同场景尾帧衔接', '同一场景连续镜头把上一镜尾帧作为连续性参考图', 'checkbox')}
-    ${row('keyframe_review', '质检 Agent', '用视觉模型检查首帧与主体一致性，不合格自动重画一次（更贵更慢）', 'checkbox')}
-    ${row('video_review', '视频模型质检', '默认关闭：只检查流程错误（文件缺失或损坏、台词语音不符、口型处理失败、接口拒绝）。开启后用模型评审画面（另外收费）', 'checkbox')}
-    ${row('video_max_attempts', '单镜头视频生成次数', '默认 1：一次运行里每个镜头只生成一次视频', 'number')}
     ${row('burn_subtitles', '烧录字幕', '', 'checkbox')}
-    ${row('auto_bgm', '自动配乐', '未上传配乐时自动加配乐', 'checkbox')}
-    ${row('bgm_source', '配乐来源', '', 'text', [['ai', 'AI 生成（qwen-audio-3.1-tts-next，失败时用程序合成）'], ['ambient', '程序合成'], ['none', '不加配乐']])}
     ${row('run_cap_cny', '单次运行上限（元）', '每次质检或修复运行最多花费', 'number')}
     ${row('render_height', '成片分辨率', '', 'text', [['1080', '1080p（高清）'], ['720', '720p（更快）']])}
     ${row('render_crf', '成片画质 CRF', '越小越清晰，建议 16-20', 'number')}
@@ -1061,10 +1130,8 @@ async function renderSettings() {
     <h3>模型能力探测（V3 质量优先）</h3><div id="probeBox" class="stat">加载中…</div>
     <h3>首页封面</h3><div id="coverBox" class="stat">加载中…</div>
     <h3>服务状态</h3><div id="svcBox" class="stat">加载中…</div>
-    <h3>模型盲选对比（Wan 3.0 Prime / Wan 3.0 / Wan 2.7）</h3><div id="mcBox" class="stat">加载中…</div>
-    <h3>质检校准</h3><div id="calBox" class="stat">加载中…</div>
   </div></div>`;
-  loadProbe(); loadCovers(); loadService(); loadModelCompare(); loadCalibration();
+  loadProbe(); loadCovers(); loadService();
   const modelInfo = (k, v) => { const m = cat.domains[slot[k].domain].models.find(x => x.id === v); return m || null; };
   const refreshBadge = k => {
     const v = ($(`input[data-k="${k}"]`).value || '').trim(); const m = modelInfo(k, v); const b = $(`[data-sb="${k}"]`);
@@ -1094,7 +1161,7 @@ async function renderSettings() {
   api('GET', '/api/models/available?live=1').then(d => {
     const extra = (d.live && d.live.extra) || [];
     if (!extra.length) return;
-    ['llm_model', 'vl_model'].forEach(k => {
+    ['llm_model'].forEach(k => {
       const sel = $(`select[data-mpick="${k}"]`); if (!sel) return;
       const g = document.createElement('optgroup'); g.label = '百炼实时列表（未核验）';
       extra.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = id; g.appendChild(o); });

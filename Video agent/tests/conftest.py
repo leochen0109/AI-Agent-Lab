@@ -18,6 +18,7 @@ from app.demo_llm import DemoLLM  # noqa: E402
 @pytest.fixture(autouse=True)
 def offline():
     llm.set_backend(DemoLLM())
-    settings.save({"media_mode": "mock", "dashscope_api_key": "", "dashscope_base_url": ""})
+    # legacy suites test the classic pipeline; tests/test_v6_native.py switches projects to native explicitly
+    settings.save({"media_mode": "mock", "dashscope_api_key": "", "dashscope_base_url": "", "pipeline_default": "classic"})
     yield
     llm.set_backend(None)

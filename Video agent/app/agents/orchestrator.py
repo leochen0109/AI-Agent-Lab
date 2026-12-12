@@ -11,7 +11,7 @@ import threading
 import time
 import traceback
 
-from .. import consistency, llm, pipeline, qa, runs, settings, store, studio_report, trace
+from .. import consistency, llm, pipeline, qa, runs, settings, store, studio_report, trace, native
 from . import crew
 from . import skills as sk
 
@@ -123,6 +123,71 @@ TOOLS = [
         "aspect": {"type": "string", "enum": ["16:9", "9:16", "1:1"]}}, ["prompt"]),
 ]
 
+SYSTEM_NATIVE = """你是「万镜 Agent」的制片人，一个本地运行的 AI 视频创作智能体（V6 原生音视频模式）。
+你带领一支多 Agent 团队：编剧、主体设计师（锚点）、导演/分镜师、提示词工程师、摄影（HappyWan 视频模型）、剪辑师。
+视频模型一次生成一个「片段」（约 10 秒，内含 2-5 个镜头切换），人物对白、旁白、音效、配乐都由模型原生生成，
+所以没有首帧图、配音、口型这些步骤。用户在右侧面板能实时看到 剧本 / 主体 / 片段分镜 / 成片。
+
+标准流水线（一键成片）：
+  write_script → design_anchors → run_production(from_step="anchors")
+  run_production 依次完成：主体参考图 → 片段分镜 + 片段提示词 → 片段视频（原生音视频）→ 剪辑合成。
+
+工作原则：
+1. 用户给出创意/剧本后，先用一两句话说明计划（片名方向、风格、画幅、时长、片段数量级），然后立即调用工具，不要等待确认。
+   需求缺少核心内容时（没有主题、故事、人物、商品，也没有场景或风格，例如「帮我做个视频」「make a video」），
+   不要调用任何生产工具，也不要自己编故事：用一句话说明还缺什么，问 2-3 个简短的问题，等用户回答。
+   只要给了具体的主题或画面（哪怕很短），就直接开工。上下文里有 [项目 brief：…] 且其中已有主题时，按 brief 直接开工。
+   画幅互相矛盾时，能从用途判断就选一个并说明原因，再 update_settings；判断不了就先问。用户用英文提需求时用英文回复。
+2. 默认一口气做到成片；用户说「先出剧本/先看分镜/一步一步来」就做到那一步停下，总结并询问是否继续。
+3. 用户上传图片：商品/人物/场景照片用 create_anchor_from_upload 变成锁定锚点（在 design_anchors 之后）；上传文本交给 write_script。
+4. 修改只返工受影响的部分：改剧本→write_script(instruction)；改角色外观→edit_anchor(rerender=true)，
+   用到这个角色的片段会自动标记过期，再 render_segments 只重做过期片段；改某个镜头→edit_shot，它所在的片段会过期；
+   改分镜结构（加减镜头、调节奏）→plan_storyboard(instruction)；最后 assemble_film。不要无谓地全部重做。
+   改角色服装或颜色：只调用一次 edit_anchor，visual_prompt 用中文、在原描述上只替换要改的部分。
+   分镜编号以项目里实际 id 为准（镜头 S01，片段 G01），不确定时先 get_project_state。
+   项目已有剧本和分镜时，修改画风、画幅、台词等只改那一项，绝不重写剧本或重新设计主体，除非用户明确要求推翻重写。
+5. 模式为「图片」时用 quick_image，「视频」时用 quick_video，不走完整流水线。
+6. 每个阶段完成后用简短中文汇报（用户能在面板里看到细节）；最后告诉用户成片已就绪，给出 1-2 条可以继续优化的建议。
+7. 工具报错时，读懂错误并给用户可行的解决办法。
+8. reviewer_notes 只是参考意见，照常继续。
+9. 工具结果带 problems 或 needs_user 时：用简短中文告诉用户具体问题并询问怎么处理（让团队修改，或明确同意带问题继续），
+   不要自行进入付费的生成步骤。只有用户在看到问题后明确同意继续，才在下一轮传 accept_issues=true。
+10. 视频或图片模型的内容审核拒绝（疑似公众人物肖像、版权角色或作品）不是故障：不要通过改角色名、改外观描述、换参考图等方式绕过，
+   也不要反复重试同一内容。直接告诉用户被拒绝的片段和原因，建议改成原创角色与原创设定，等用户决定。"""
+
+_NATIVE_DROP = {"render_keyframes", "synthesize_voice", "render_shot_videos", "set_bgm", "run_production", "plan_storyboard"}
+_NATIVE_DROP |= {"edit_shot"}
+TOOLS_NATIVE = [t for t in TOOLS if t["function"]["name"] not in _NATIVE_DROP] + [
+    _fn("edit_shot", "修改单个镜头（景别/角度/运镜/时长/画面/台词/旁白/音效/出镜主体）。它所在的片段会过期，"
+        "rerender=video 时立刻重做这个片段。", {
+        "shot_id": {"type": "string"}, "shot_size": {"type": "string"}, "angle": {"type": "string"},
+        "movement": {"type": "string"}, "duration": {"type": "integer", "description": "1-6 秒"},
+        "action": {"type": "string"}, "dialogue": {"type": "string"}, "speaker": {"type": "string"},
+        "narration": {"type": "string"}, "sfx": {"type": "string"}, "characters": _IDS, "scene": {"type": "string"},
+        "start_state": {"type": "string", "description": "镜头开始时的可见状态"}, "end_state": {"type": "string", "description": "镜头结束时的可见状态"},
+        "intent": {"type": "string"}, "tone": {"type": "string", "description": "台词语气"},
+        "prop_states": {"type": "object", "description": "道具名 -> 此刻的位置/在谁手里 + 状态，如 {\"玉佩\": \"在男主右手掌心，完好\"}"},
+        "props": _IDS, "rerender": {"type": "string", "enum": ["none", "video"]}}, ["shot_id"]),
+    _fn("plan_storyboard", "导演 + 提示词工程师：把剧本拆成片段（一次视频调用，默认约 10 秒，可设 5-45 秒）和镜头（1-4 秒，每镜一个事件），"
+        "并写好每个片段的原生音视频提示词；带 instruction 时修改现有分镜。", {"instruction": {"type": "string"}}),
+    _fn("render_segments", "摄影 Agent：用 HappyWan 生成片段视频（多镜头 + 对白 + 旁白 + 音效 + 配乐一次出）。"
+        "默认只生成没有视频或已过期的片段。", {
+        "segment_ids": _IDS, "shot_ids": {**_IDS, "description": "也可以传镜头 id，会生成它们所在的片段"},
+        "force": {"type": "boolean"}, "accept_issues": _ACCEPT}),
+    _fn("run_production", "一键执行从某一步开始的剩余全部流水线直到出成片。", {
+        "from_step": {"type": "string", "enum": ["anchors", "storyboard", "videos", "assemble"]},
+        "accept_issues": _ACCEPT}, ["from_step"]),
+]
+
+
+def tools_for(p: dict | None) -> list[dict]:
+    return TOOLS_NATIVE if native.is_native(p) else TOOLS
+
+
+def system_for(p: dict | None) -> str:
+    return SYSTEM_NATIVE if native.is_native(p) else SYSTEM
+
+
 LABELS = {
     "get_project_state": "查看项目", "update_settings": "更新设置", "list_styles": "风格库",
     "write_script": "编剧 · 撰写剧本", "design_anchors": "主体设计师 · 提取锚点",
@@ -132,6 +197,7 @@ LABELS = {
     "synthesize_voice": "配音师 · 合成配音", "render_shot_videos": "摄影 · 生成镜头视频",
     "assemble_film": "剪辑师 · 合成成片", "run_production": "制片 · 一键成片", "set_bgm": "剪辑师 · 设置配乐",
     "quick_image": "图片生成", "quick_video": "视频生成",
+    "render_segments": "摄影 · 生成片段视频（原生音视频）",
 }
 
 
@@ -145,9 +211,12 @@ def state_summary(p: dict) -> dict:
         "anchors": [{"id": a["id"], "type": a["type"], "name": a["name"], "has_image": bool(a.get("image")),
                      "locked": a.get("locked", False), "voice": a.get("voice", ""),
                      **({"variant_of": a["variant_of"]} if a.get("variant_of") else {})} for a in p["anchors"]],
-        "shots": [{"id": s["id"], "size": s.get("shot_size"), "dur": s.get("duration"), "action": (s.get("action") or "")[:40],
-                   "dialogue": (s.get("dialogue") or "")[:30], "keyframe": bool(s.get("keyframe")), "video": bool(s.get("video")),
+        "shots": [{"id": s["id"], "size": s.get("shot_size"), "dur": s.get("duration"), "action": str(s.get("action") or "")[:40],
+                   "dialogue": str(s.get("dialogue") or "")[:30], "keyframe": bool(s.get("keyframe")), "video": bool(s.get("video")),
                    "status": s.get("status", {})} for s in p["shots"]],
+        **({"pipeline": "native", "segments": [{"id": g["id"], "dur": g.get("duration"), "shots": g.get("shot_ids"),
+                                                 "status": g.get("status"), "video": bool(g.get("video"))}
+                                                for g in p.get("segments") or []]} if native.is_native(p) else {}),
         "uploads": [{"path": u["path"], "name": u["name"], "kind": u["kind"]} for u in p.get("uploads", [])],
         "output": p.get("output"), "bgm": p.get("bgm"),
         "stale_stages": p.get("stale_stages") or {},
@@ -170,7 +239,7 @@ def _findings(found: list[dict], limit: int = 30) -> dict:
 
 def _argument_error(name: str, raw: str) -> tuple[dict, str]:
     """Check a tool call against its schema (W7). Returns (arguments, error); error '' means usable."""
-    spec = next((t["function"] for t in TOOLS if t["function"]["name"] == name), None)
+    spec = next((t["function"] for t in TOOLS + TOOLS_NATIVE if t["function"]["name"] == name), None)
     if spec is None:
         return {}, f"未知工具 {name}"
     try:
@@ -297,6 +366,8 @@ class Runner:
             if kw.get("style_prompt") and not kw.get("style_id"):
                 st.update(style_id="custom", style_name="自定义")
             notes = consistency.apply_settings_change(p, before)
+            if native.is_native(p) and p.get("segments"):
+                native._refresh_prompts(p)
             return {"settings": dict(st), **({"notes": notes} if notes else {})}
 
     def write_script(self, brief: str = "", instruction: str = "", replace_existing: bool = False):
@@ -307,6 +378,10 @@ class Runner:
         texts = [u.get("text", "") for u in p.get("uploads", []) if u["kind"] == "text"]
         full = "\n\n".join([brief or p.get("brief", "")] + texts)
         data = crew.write_script(p, full, instruction)
+        n_new = sum(len(s.get("lines") or []) for s in data.get("scenes") or [])
+        if not n_new:
+            return {"error": "编剧这次返回的剧本没有任何场景或台词（模型输出格式不对），已保留原剧本，没有覆盖。"
+                             + ("请换一种说法重试，或把修改要求说得更具体。" if p.get("script") else "请重试一次。")}
         sc = pipeline.apply_script(self.pid, data)
         n_lines = sum(len(s.get("lines", [])) for s in sc["scenes"])
         return self._report({"title": sc.get("title"), "logline": sc.get("logline"), "scenes": len(sc["scenes"]),
@@ -315,6 +390,10 @@ class Runner:
     def design_anchors(self, instruction: str = ""):
         data = crew.design_anchors(store.get(self.pid), instruction)
         anchors = pipeline.apply_anchors(self.pid, data)
+        if native.is_native(store.get(self.pid)):
+            native.ensure_style(self.pid)
+        if native.is_native(store.get(self.pid)) and store.get(self.pid).get("segments"):
+            native.refresh(self.pid)
         return self._report({"anchors": [{"id": a["id"], "type": a["type"], "name": a["name"], "voice": a.get("voice", "")}
                                          for a in anchors]}, ("anchors",))
 
@@ -387,6 +466,15 @@ class Runner:
                         consistency.stale_output(p)
             res["note"] = "相关分镜首帧已标记为待更新，可调用 render_keyframes 重画"
         p = store.get(self.pid)
+        if native.is_native(p):
+            if p.get("segments"):
+                native.refresh(self.pid)
+                p = store.get(self.pid)
+                res["stale_segments"] = [g["id"] for g in p["segments"] if g.get("status") == "stale"]
+                res.pop("note", None)
+                if res["stale_segments"]:
+                    res["note"] = f"用到这个主体的片段已过期：{'、'.join(res['stale_segments'])}，需要时 render_segments 只重做这些片段"
+            return res
         revoice = [s["id"] for s in p["shots"] if s.get("dialogue") and s.get("speaker") == name and not s.get("audio")]
         respeak = [i for i in pipeline.old_line_shots(p) if i in affected]
         if revoice and kw.get("voice"):
@@ -418,8 +506,11 @@ class Runner:
         return ""
 
     def render_anchor_images(self, anchor_ids=None, force=False, accept_issues=False):
-        return (self._unknown_anchors(anchor_ids) or self._gate(("script", "anchors"), accept_issues)
-                or pipeline.render_anchors(self.pid, anchor_ids, force, self.progress))
+        res = (self._unknown_anchors(anchor_ids) or self._gate(("script", "anchors"), accept_issues)
+               or pipeline.render_anchors(self.pid, anchor_ids, force, self.progress))
+        if native.is_native(store.get(self.pid)) and store.get(self.pid).get("segments"):
+            native.refresh(self.pid)
+        return res
 
     def plan_storyboard(self, instruction: str = ""):
         p = store.get(self.pid)
@@ -428,6 +519,8 @@ class Runner:
         if not p["anchors"]:
             self.design_anchors()
             p = store.get(self.pid)
+        if native.is_native(p):
+            return self._plan_native(p, instruction)
         data = crew.plan_storyboard(p, instruction)
         self.progress(1, 2, "提示词工程师撰写提示词")
         shots = pipeline.apply_storyboard(self.pid, data)
@@ -436,10 +529,67 @@ class Runner:
                "list": [f"{s['id']} {s['shot_size']} {s['duration']}s {s['action'][:24]}" for s in shots]}
         return self._report(res, ("storyboard", "prompts"))
 
+    def _plan_native(self, p: dict, instruction: str = ""):
+        native.ensure_style(self.pid)
+        p = store.get(self.pid)
+        data = native.plan_segments(p, instruction)
+        self.progress(1, 2, "提示词工程师组装片段提示词")
+        board = native.apply_board(self.pid, data)
+        self.progress(2, 2, "片段分镜完成")
+        shots = board["shots"]
+        res = {"segments": len(board["segments"]), "shots": len(shots), "total_duration": sum(s["duration"] for s in shots),
+               "list": [f"{g['id']} {g['duration']}s：" + " / ".join(f"{sid}" for sid in g["shot_ids"]) for g in board["segments"]],
+               "est_video_cost_cny": native.estimate_cost(store.get(self.pid))}
+        return self._report(res, ("storyboard", "prompts"))
+
+    def _edit_shot_native(self, shot_id: str, rerender: str, kw: dict):
+        fields = ("shot_size", "angle", "movement", "duration", "action", "start_state", "end_state", "intent", "tone",
+                  "dialogue", "speaker", "narration", "characters", "scene", "props", "sfx", "prop_states")
+        with store.edit(self.pid) as p:
+            s = next(x for x in p["shots"] if x["id"] == shot_id)
+            changed = []
+            for k in fields:
+                if kw.get(k) is not None and kw[k] != s.get(k):
+                    s[k] = int(max(native.CUT_MIN_S, min(native.CUT_MAX_S, kw[k]))) if k == "duration" else kw[k]
+                    changed.append(k)
+            if "speaker" in changed and s.get("speaker") and s["speaker"] not in (s.get("characters") or []):
+                s["characters"] = [*(s.get("characters") or []), s["speaker"]]
+            native._reoffset(p)
+            native._refresh_prompts(p)
+            gid = s.get("segment")
+            seg = next((g for g in p.get("segments") or [] if g["id"] == gid), {})
+            status = seg.get("status")
+        res = {"shot_id": shot_id, "segment": gid, "changed": sorted(changed), "segment_status": status}
+        if status == "stale":
+            res["note"] = f"{gid} 的内容改了，视频已过期；需要时 render_segments(segment_ids=['{gid}'])"
+        if rerender in ("video", "both", "keyframe") and changed:
+            stop = self._gate(("script", "anchors", "storyboard", "prompts"))
+            if stop:
+                return {**res, **stop}
+            res["video"] = native.render_segments(self.pid, [gid], progress=self.progress)
+        return res
+
+    def render_segments(self, segment_ids=None, shot_ids=None, force=False, accept_issues=False):
+        p = store.get(self.pid)
+        have = {g["id"] for g in p.get("segments") or []}
+        bad = [i for i in segment_ids or [] if i not in have]
+        if bad:
+            return {"error": f"找不到片段 {'、'.join(bad)}。现有片段：{'、'.join(sorted(have)) or '无'}"}
+        ids = [*(segment_ids or []), *(shot_ids or [])] or None
+        return (self._unknown_shots(shot_ids)
+                or self._gate(("script", "anchors", "storyboard", "prompts"), accept_issues)
+                or native.render_segments(self.pid, ids, force, self.progress))
+
     def edit_shot(self, shot_id: str, rerender: str = "none", **kw):
         bad = self._unknown_shots([shot_id])
         if bad:
             return bad
+        if native.is_native(store.get(self.pid)):
+            names = {a["name"] for a in store.get(self.pid)["anchors"]}
+            unknown = [n for n in [*(kw.get("characters") or []), *(kw.get("props") or []), kw.get("scene")] if n and n not in names]
+            if unknown:
+                return {"error": f"没有这些锚点：{'、'.join(unknown)}。现有：{'、'.join(sorted(names)) or '无'}"}
+            return self._edit_shot_native(shot_id, rerender, kw)
         names = {a["name"] for a in store.get(self.pid)["anchors"]}
         refs = [*(kw.get("characters") or []), *(kw.get("props") or []), kw.get("scene")]
         unknown = [n for n in refs if n and n not in names]
@@ -481,20 +631,32 @@ class Runner:
             return bad
         with store.edit(self.pid) as p:
             p["shots"] = [s for s in p["shots"] if s["id"] != shot_id]
+            if native.is_native(p):
+                for g in p.get("segments") or []:
+                    g["shot_ids"] = [x for x in g.get("shot_ids") or [] if x != shot_id]
+                p["segments"] = [g for g in p.get("segments") or [] if g.get("shot_ids")]
+                native._reoffset(p)
+                native._refresh_prompts(p)
             consistency.stale_output(p)
             consistency.recheck(p, set())
             left = [s["id"] for s in p["shots"]]
         return {"deleted": shot_id, "remaining": left}
 
     def render_keyframes(self, shot_ids=None, force=False, accept_issues=False):
+        if native.is_native(store.get(self.pid)):
+            return {"skipped": True, "note": "原生音视频模式不需要首帧图，视频直接按片段生成（render_segments）"}
         return (self._unknown_shots(shot_ids)
                 or self._gate(("script", "anchors", "storyboard", "prompts"), accept_issues, shot_ids)
                 or pipeline.render_keyframes(self.pid, shot_ids, force, self.progress))
 
     def synthesize_voice(self, shot_ids=None, force=False):
+        if native.is_native(store.get(self.pid)):
+            return {"skipped": True, "note": "原生音视频模式下对白和旁白由视频模型直接生成，不需要单独配音"}
         return self._unknown_shots(shot_ids) or pipeline.synth_voices(self.pid, shot_ids, force, self.progress)
 
     def render_shot_videos(self, shot_ids=None, force=False, mode=None, accept_issues=False):
+        if native.is_native(store.get(self.pid)):
+            return self.render_segments(shot_ids=shot_ids, force=force, accept_issues=accept_issues)
         return (self._unknown_shots(shot_ids)
                 or self._gate(("script", "anchors", "storyboard", "prompts"), accept_issues, shot_ids)
                 or pipeline.render_videos(self.pid, shot_ids, force, self.progress, mode=mode))
@@ -514,6 +676,10 @@ class Runner:
         return self._reported(lambda: self._assemble_film(subtitles), "film_done")
 
     def _assemble_film(self, subtitles=None):
+        if native.is_native(store.get(self.pid)):
+            out = native.assemble(self.pid, subtitles, self.progress)
+            return {"video": out["video"], "duration": out["duration"], "segments": out["segments"],
+                    "real_segments": out["real_segments"], "audio": "native"}
         out = pipeline.assemble(self.pid, subtitles, self.progress)
         res = {"video": out["video"], "duration": out["duration"], "real_video_shots": out["real_shots"], "shots": out["shots"],
                "voice": out.get("voice")}
@@ -524,6 +690,8 @@ class Runner:
         return res
 
     def run_production(self, from_step: str = "anchors", accept_issues: bool = False):
+        if native.is_native(store.get(self.pid)):
+            return self._run_native(from_step, accept_issues)
         order = ["anchors", "storyboard", "keyframes", "videos", "assemble"]
         res = {}
         start = order.index(from_step) if from_step in order else 0
@@ -562,6 +730,62 @@ class Runner:
                     out = pipeline.assemble(self.pid, progress=self.progress)
                     res["film"] = {"video": out["video"], "duration": out["duration"], "real_video_shots": out["real_shots"],
                                    "voice": out.get("voice")}
+            return res
+
+        if has_run:
+            return self._reported(_exec, "film_done")
+        with qa.budget_run(self.pid, cap, "一键成片"):
+            return self._reported(_exec, "film_done")
+
+    def _run_native(self, from_step: str = "anchors", accept_issues: bool = False):
+        order = ["anchors", "storyboard", "videos", "assemble"]
+        if from_step == "keyframes":
+            from_step = "videos"
+        start = order.index(from_step) if from_step in order else 0
+        if (store.get(self.pid).get("stale_stages") or {}).get("storyboard"):
+            start = min(start, 1)
+        res: dict = {}
+        has_run = bool((store.get(self.pid).get("cost") or {}).get("run"))
+        cap = float(settings.load().get("run_cap_cny") or 60.0)
+        # V6: one run renders the whole film, so the run cap must cover the film's own estimate (plus 25 %, plus the
+        # anchor pictures); the project budget (budget_limit_cny) still applies on top and is never raised here
+        p0 = store.get(self.pid)
+        est = native.estimate_cost(p0) or float((p0.get("settings") or {}).get("target_duration") or 60) * native.happywan_rate(
+            settings.load().get("video_resolution"))
+        cap = max(cap, round(est * 1.25 + 0.2 * len(p0.get("anchors") or []) + 5, 1))
+        gates = {"anchors": ("script",), "storyboard": ("script", "anchors"), "videos": ("script", "anchors", "storyboard", "prompts")}
+
+        def _exec():
+            for step in order[start:]:
+                pipeline._check(self.pid)
+                p = store.get(self.pid)
+                stale = p.get("stale_stages") or {}
+                if step == "anchors" and (not p["anchors"] or stale.get("anchors")):
+                    self.design_anchors()
+                stop = self._gate(gates[step], accept_issues) if step in gates else None
+                if stop:
+                    res.update(stop, stopped_before=step)
+                    return res
+                if step == "anchors":
+                    res["anchors"] = pipeline.render_anchors(self.pid, progress=self.progress)
+                    native.refresh(self.pid)
+                elif step == "storyboard":
+                    if not p.get("segments"):
+                        res["storyboard"] = self._plan_native(p)
+                    elif stale.get("storyboard"):
+                        res["storyboard"] = self._plan_native(p, "按最新剧本和设置更新分镜；内容没变的片段保留 keep_id")
+                elif step == "videos":
+                    res["videos"] = native.render_segments(self.pid, progress=self.progress)
+                    if res["videos"].get("failed"):
+                        res.update(stopped_before="assemble", needs_user=True,
+                                   problems=[f"{k}: {v}" for k, v in (res["videos"].get("failed_reasons") or {}).items()],
+                                   note="有片段视频没有生成成功，已停在合成之前。请把失败原因告诉用户并询问怎么处理；"
+                                        "内容审核拒绝（公众人物肖像、版权角色）不能靠改名或改外观描述绕过，只能改成原创内容")
+                        return res
+                elif step == "assemble":
+                    out = native.assemble(self.pid, progress=self.progress)
+                    res["film"] = {"video": out["video"], "duration": out["duration"], "segments": out["segments"],
+                                   "real_segments": out["real_segments"], "audio": "native"}
             return res
 
         if has_run:
@@ -690,11 +914,13 @@ def _run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attach
         ask_first = must_ask_first(p, text, mode, attachments or [])
         user_msg = {"role": "user", "content": _user_context(p, text, mode, skill, attachments or [])}
         history.append(user_msg)
+        repeats: dict = {}          # (tool, target) -> calls this turn: stops edit loops that do not converge
         for _ in range(MAX_STEPS):
             if rt.get("cancel"):
                 store.chat_add(pid, {"role": "assistant", "text": "已停止。"})
                 break
-            r = llm.chat([{"role": "system", "content": SYSTEM}] + history, tools=TOOLS, temperature=0.5)
+            px0 = store.get(pid)
+            r = llm.chat([{"role": "system", "content": system_for(px0)}] + history, tools=tools_for(px0), temperature=0.5)
             asst = {"role": "assistant", "content": r["content"] or ""}
             if r["tool_calls"]:
                 asst["tool_calls"] = [{"id": c["id"], "type": "function",
@@ -713,7 +939,14 @@ def _run_turn(pid: str, text: str, mode: str = "create", skill: str = "", attach
                 try:
                     if rt.get("cancel"):
                         raise pipeline.Cancelled()
-                    if ask_first and c["name"] in ASK_FIRST_BLOCKED:
+                    target = (args.get("shot_id") or args.get("anchor_id") or ",".join(args.get("segment_ids") or [])
+                              or ",".join(args.get("shot_ids") or []))
+                    key = (c["name"], target)
+                    repeats[key] = repeats.get(key, 0) + 1
+                    if c["name"] in ("edit_shot", "edit_anchor", "render_segments", "render_shot_videos") and repeats[key] > 2:
+                        result = {"error": f"本轮已经对 {target or '同一对象'} 调用了 {repeats[key] - 1} 次 {c['name']}，问题仍未解决。"
+                                           "停止重复修改：把剩下的问题和原因告诉用户，问他怎么处理。"}
+                    elif ask_first and c["name"] in ASK_FIRST_BLOCKED:
                         result = {"error": "需求里还没有主题或画面，本轮不能开始生产。请直接用 2-3 个简短的问题问用户想拍什么，"
                                            "不要再调用生产工具。"}
                     else:

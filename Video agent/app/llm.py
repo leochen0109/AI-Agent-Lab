@@ -91,7 +91,7 @@ def _client():
     key = settings.llm_key(s)
     if not key:
         raise LLMError("还没有配置大模型 API Key。请到「设置」里填写 DashScope API Key（或任意 OpenAI 兼容接口）。")
-    return OpenAI(base_url=settings.llm_base(s), api_key=key, timeout=180, max_retries=0)
+    return OpenAI(base_url=settings.llm_base(s), api_key=key, timeout=420, max_retries=0)   # V6: long briefs on qwen4-max can take > 3 min
 
 
 def _model_chain(primary: str, fallbacks: list[str]) -> list[str]:

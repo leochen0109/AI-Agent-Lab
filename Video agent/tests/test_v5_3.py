@@ -59,7 +59,7 @@ def test_english_projects_send_english_instructions_to_writer_and_director():
     assert "Language: ENGLISH" in rec.users[0] and "never Chinese" in rec.users[0]
     with store.edit(pid) as p:
         p["script"] = script
-    board = Recorder({"shots": []})
+    board = Recorder({"shots": [{"id": "S01", "duration": 3, "action": "He climbs the stairs"}]})   # an empty board is now an error
     llm.set_backend(board)
     crew.plan_storyboard(store.get(pid))
     assert "Copy dialogue and narration from the script verbatim in English" in board.users[0]
@@ -80,26 +80,8 @@ class Resp:
         return self._body
 
 
-def tts_payloads(monkeypatch, tmp_path, **kw):
-    sent = []
-
-    def fake_post(url, headers=None, json=None, timeout=None, **_):
-        sent.append(json)
-        return Resp(body={"output": {"audio": {"data": ""}}})
-
-    monkeypatch.setattr(ds.requests, "post", fake_post)
-    client = ds.DashScope({**settings.DEFAULTS, "dashscope_api_key": "sk-test123456"})
-    try:
-        client.tts(kw.pop("text"), tmp_path / "a.wav", **kw)
-    except Exception:
-        pass                                     # the fake reply carries no audio; only the request matters
-    return sent[0]["input"]
 
 
-def test_tts_sends_english_for_english_projects_and_english_text(monkeypatch, tmp_path):
-    assert tts_payloads(monkeypatch, tmp_path, text="你好，借你一把伞。")["language_type"] == "Chinese"
-    assert tts_payloads(monkeypatch, tmp_path, text="你好", language="en")["language_type"] == "English"
-    assert tts_payloads(monkeypatch, tmp_path, text="Where are you going tonight?")["language_type"] == "English"
 
 
 def test_voice_synthesis_passes_the_project_language(monkeypatch):
@@ -217,7 +199,7 @@ def test_video_uses_only_the_selected_model_unless_fallback_is_allowed(monkeypat
 def test_fallback_is_off_by_default_and_reported_in_meta():
     assert settings.DEFAULTS["allow_model_fallback"] is False
     v = c.get("/api/meta").json()["version"]
-    assert v["app_version"] == "5.3.0"
+    assert v["app_version"] == "6.1.0"   # V6 Rev 4: skills in the harness, 5-45 s segments, no dubbing
     assert v["settings"]["allow_model_fallback"] is False
 
 

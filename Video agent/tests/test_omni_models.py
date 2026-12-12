@@ -180,16 +180,13 @@ def test_non_omni_models_are_untouched(monkeypatch):
     assert llm.is_omni("QWEN3.8-OMNI-FLASH") and not llm.is_omni("qwen4-max") and not llm.is_omni(None)
 
 
-def test_catalogue_offers_omni_as_llm_and_vl_but_keeps_qwen4_max_recommended():
+def test_catalogue_keeps_qwen4_max_recommended_and_omni_for_qa():
     d = models_catalog.domains()
-    for dom in ("llm", "vl"):
-        models = {m["id"]: m for m in d[dom]["models"]}
-        for omni in ("qwen3.5-omni-plus", "qwen3.8-omni-flash"):
-            assert omni in models and models[omni]["tag"] == "Omni" and not models[omni]["sota"]
-        assert models["qwen4-max"]["sota"] and models["qwen4-max"]["tag"] == ""
+    assert [m["id"] for m in d["llm"]["models"]] == ["qwen4-max"] and d["llm"]["models"][0]["sota"]
+    assert [m["id"] for m in d["omni"]["models"]] == ["qwen3.8-omni-flash"]
     assert models_catalog.sota_defaults()["llm_model"] == "qwen4-max" and models_catalog.sota_defaults()["vl_model"] == "qwen4-max"
     assert settings.DEFAULTS["llm_model"] == "qwen4-max" and settings.DEFAULTS["allow_model_fallback"] is False
-    assert models_catalog.sota_defaults()["omni_model"] == "qwen3.5-omni-plus"        # the Omni slot is unchanged
+    assert models_catalog.sota_defaults()["omni_model"] == "qwen3.8-omni-flash"   # V6 core model 4
 
 
 # ---------------------------------------------------------------- qwen4 thinking default

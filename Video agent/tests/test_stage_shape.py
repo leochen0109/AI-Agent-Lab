@@ -34,3 +34,22 @@ def test_normalize_keeps_dicts_and_boxes_scalars():
     assert crew._normalize_stage_dict("anchors", d) is d
     assert crew._normalize_stage_dict("storyboard", "oops") == {"raw": "oops"}
     assert crew._normalize_stage_dict("anchors", None) == {"raw": None}
+
+
+# 2026-12-12 text-stage eval: an empty repair (no rule failures, so it "won") replaced a real script
+def test_an_empty_repair_never_replaces_real_content(monkeypatch):
+    scenes = [{"id": "sc1"}, {"id": "sc2"}]
+    replies = iter([{"scenes": scenes}, {"scenes": []}])
+    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: next(replies))
+    p = store.new_project(brief="大梁年间的半仙")
+    check = lambda d: [validate.issue("total_duration", "剧本", "太短")] if d.get("scenes") else []  # noqa: E731
+    data = crew._checked("script", p, "sys", "user", 0.5, check)
+    assert data["scenes"] == scenes and not data.get("_repaired") and data["_issues"]
+
+
+def test_a_script_or_storyboard_that_stays_empty_is_an_error_not_a_silent_pass(monkeypatch):
+    for stage, key in (("script", "scenes"), ("storyboard", "shots")):
+        monkeypatch.setattr(llm, "chat_json", lambda *a, **k: {key: []})
+        p = store.new_project(brief="橘猫藏拖鞋")
+        with pytest.raises(llm.LLMError):
+            crew._checked(stage, p, "sys", "user", 0.5, lambda d: [])

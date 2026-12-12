@@ -15,7 +15,7 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import ab, calibration, consistency, eval_bridge, llm, models_catalog, pipeline, qa, runs, settings, store, trace, version
+from . import ab, calibration, consistency, eval_bridge, llm, models_catalog, pipeline, qa, runs, settings, store, trace, version, native
 from .agents import orchestrator as orch
 from .agents import skills as sk
 from .providers.dashscope import VOICES, DashScope
@@ -232,6 +232,9 @@ def get_project(pid: str, rev: int = -1):
     out["media_mode"] = settings.project_media_mode(p)
     out.setdefault("llm_usage", {"calls": 0, "input_tokens": 0, "output_tokens": 0})
     out["runs"] = runs.list_runs(pid, 8)
+    if native.is_native(p):
+        out["review_modes"] = native.review_modes(p)
+        out["est_video_cost_cny"] = native.estimate_cost(p)
     return out
 
 
@@ -289,9 +292,13 @@ def patch_settings(pid: str, body: dict = Body(...)):
             s = sk.style(body["style_id"])
             if s:
                 st.update(style_id=s["id"], style_name=s["name_zh"], style_prompt=s["positive_prompt"], negative_prompt=s["negative_prompt"])
+        if "segment_seconds" in body:
+            st["segment_seconds"] = int(max(native.SEG_MIN_S, min(native.SEG_HARD_MAX_S, int(body["segment_seconds"] or 10))))
         if "title" in body:
             p["title"] = body["title"]
         consistency.apply_settings_change(p, before)
+        if native.is_native(p) and p.get("segments"):
+            native._refresh_prompts(p)     # style, aspect or narrator changes reach the segment prompts (and stale videos)
         return st
 
 
@@ -369,6 +376,16 @@ _SHOT_FIELDS = ("shot_size", "angle", "movement", "duration", "action", "dialogu
 
 @app.patch("/api/projects/{pid}/shots/{sid}")
 def patch_shot(pid: str, sid: str, body: dict = Body(...)):
+    if native.is_native(store.get(pid)):
+        _p(pid)
+        if not any(x["id"] == sid for x in store.get(pid)["shots"]):
+            raise HTTPException(404)
+        kw = {k: body[k] for k in ("shot_size", "angle", "movement", "duration", "action", "start_state", "end_state", "intent",
+                                   "tone", "dialogue", "speaker", "narration", "characters", "scene", "props", "sfx",
+                                   "prop_states") if k in body and body[k] is not None}
+        if "duration" in kw:
+            kw["duration"] = int(kw["duration"])
+        return orch.Runner(pid)._edit_shot_native(sid, "none", kw)
     with store.edit(pid) as p:
         s = next((x for x in p["shots"] if x["id"] == sid), None)
         if not s:
@@ -421,6 +438,8 @@ def add_shot(pid: str, body: dict = Body(default={})):
 
 @app.delete("/api/projects/{pid}/shots/{sid}")
 def delete_shot(pid: str, sid: str):
+    if native.is_native(store.get(pid)):
+        return orch.Runner(pid).delete_shot(sid)
     with store.edit(pid) as p:
         p["shots"] = [s for s in p["shots"] if s["id"] != sid]
         _renumber(p)
@@ -457,6 +476,7 @@ ACTIONS = {
     "remediate_shot": ("质检 · 修复单个分镜", lambda r, **k: _capped(r.pid, f"修复 {k['shot_id']}", k, lambda: pipeline.remediate_shot(r.pid, k["shot_id"], num_candidates=int(k.get("candidates", 1))))),
     "rescore_shot": ("质检 · 按新规则复评候选", lambda r, **k: _capped(r.pid, f"复评 {k['shot_id']}", k, lambda: pipeline.rescore_shot(r.pid, k["shot_id"]))),
     "fix_timing": ("质检 · 旁白时序检查与修复", lambda r, **k: _capped(r.pid, f"时序 {k['shot_id']}", k, lambda: pipeline.fix_narration_timing(r.pid, k["shot_id"]))),
+    "render_segments": ("摄影 · 生成片段视频（原生音视频）", lambda r, **k: _capped(r.pid, "生成片段视频", k, lambda: r.render_segments(k.get("ids"), None, k.get("force", False)))),
     "assemble": ("剪辑师 · 合成成片", lambda r, **k: r.assemble_film(k.get("subtitles"))),
     "run_production": ("制片 · 一键成片", lambda r, **k: r.run_production(k.get("from_step", "anchors"))),
 }

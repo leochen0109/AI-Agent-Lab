@@ -1,5 +1,30 @@
 # Changelog
 
+## 6.1.0 closing fixes (2026-12-12 afternoon, after the paid runs)
+- Anchor pictures that failed only because the image API was rate limited (Throttling / HTTP 429) are drawn again before the
+  storyboard and the film: up to six extra rounds, one picture at a time, waiting 15, 30, 60, 90, 120 and 180 s
+  (`pipeline.RATE_LIMIT_WAITS`, `is_rate_limited`). Any other failure still goes to the user. In the reruns, N01 hit 429 seven
+  times and ended with all 9 pictures.
+- A stage repair that returned an empty list (no scenes, no shots) no longer replaces a real answer just because an empty answer
+  breaks no rule; a script or storyboard that stays empty is an error (`crew._items`, `_MUST_HAVE`). Found by the real text-stage
+  eval (a 大梁年间 brief came back as an unrelated story); the rerun of the eval passed 5 of 6 (was 2 of 6).
+- Project list: a save that changes nothing is skipped, so start-up housekeeping no longer stamps every project with the server
+  start time ("全都是 54 分钟前"); a finished project shows 出片于 … from `output.made_at`.
+
+## 6.1.0 (2026-12-12): V6 Rev 4, 产品优化方案 S1-S5 (../V6_Spec.md)
+- S1: four core models only (qwen4-max, qwen-image-3.0-pro, happywan-prime, qwen3.8-omni-flash). TTS, AI music and post
+  lip-sync provider calls are removed; `Media.tts` / `Media.music` refuse in real mode, `timing.asr_words` no longer calls ASR,
+  music is never generated (an earlier AI score of a classic project is still reused). The wan2.7-image-pro fallback is removed
+  after the multi-reference test on Leo's key. `state_confirm_models` is two core models (qwen4-max, qwen3.8-omni-flash).
+- S2: `app/agents/craft.py` holds the rules distilled from screenwriting-skills (script), clipshot (storyboard, text half) and the
+  HappyWan prompt guide (happywan-pe). The director writes one event per shot with `start_state`, `end_state`, `action_count`,
+  `intent`, `tone`, and a `beat` per segment; new hard rules `shot_multi_event`, `shot_state_missing`, review notes
+  `review_state_static`, `review_slop`. `compose_prompt` follows overview -> @图N reference binding (只参考X，不参考Y) ->
+  global setting -> shot lines (lines in 「」, sound effects in { }) -> sound bed -> short negatives; it no longer writes 电影感.
+  New `app/tools/eval_text_stage.py` (six fixed briefs, offline and real modes, report under reports/V6/).
+- S3: segments 5-45 s per call (default 10 s), up to about one cut per 3 s.
+- Storyboard page shows each shot's start / end state and line tone, and each segment's core event.
+
 ## Unreleased (2026-12-08): V5.4 polish, from the real run of 《霸总误把女主当成小偷》
 - Reports to Agent Eval Studio: when a film is made, QA stops a run or a run fails, `app/studio_report.py` posts the project id
   to Studio (`/api/local-creations/report`, 3 s timeout, fire and forget, silent if Studio is off). Studio reads the project from

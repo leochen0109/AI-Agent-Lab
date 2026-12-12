@@ -271,32 +271,18 @@ def test_loudnorm_hits_target(tmp_path):
 def test_music_order_and_fallback(tmp_path, monkeypatch):
     pid = _project_with_video(tmp_path, 1)
     d = store.project_dir(pid) / "render"
-    p, kind, note = pipeline._choose_bgm(pid, 10, d, "t1")          # mock mode: never calls the model
-    assert kind.startswith("ambient") and "模拟模式" in note and p.exists()
-
-    monkeypatch.setattr(settings, "media_mode", lambda s=None: "real")
-    calls = []
-
-    def fake_music(self, prompt, out):
-        calls.append(prompt)
-        media.run(["-f", "lavfi", "-i", "sine=frequency=220:duration=5", out])
-        return out
-    monkeypatch.setattr(pipeline.Media, "__init__", lambda self, pid_: (setattr(self, "pid", pid_), setattr(self, "s", settings.load()),
-                                                                         setattr(self, "ds", None)) and None)
-    monkeypatch.setattr(pipeline.Media, "music", fake_music)
-    heard = iter(["", ""])
-    monkeypatch.setattr(timing, "asr_words", lambda *a, **k: {"ok": True, "text": next(heard), "model": "asr"})
+    p, kind, note = pipeline._choose_bgm(pid, 10, d, "t1")          # V6 default: no music is added
+    assert p is None and kind == ""
+    settings.save({"bgm_source": "ambient"})                          # a classic project may still ask for the free score
     p, kind, note = pipeline._choose_bgm(pid, 10, d, "t2")
-    assert kind == "ai" and note == "" and len(calls) == 1 and "纯音乐" in calls[0]
-    assert store.get(pid)["ai_bgm"]["vocal_check"][0]["ok"] is True
-    p2, kind2, _ = pipeline._choose_bgm(pid, 8, d, "t3")              # cached, no new call
-    assert kind2 == "ai" and len(calls) == 1
-
-    with store.edit(pid) as px:
-        px.pop("ai_bgm")
-    monkeypatch.setattr(timing, "asr_words", lambda *a, **k: {"ok": True, "text": "这是一段念出来的提示词", "model": "asr"})
-    p, kind, note = pipeline._choose_bgm(pid, 10, d, "t4")
-    assert kind.startswith("ambient") and "人声" in note and len(calls) == 3   # retried once, then fell back
+    assert kind.startswith("ambient") and p.exists()
+    settings.save({"bgm_source": "ai", "auto_bgm": True})
+    monkeypatch.setattr(settings, "media_mode", lambda s=None: "real")
+    called = []
+    monkeypatch.setattr(pipeline.Media, "music", lambda self, *a: called.append(a))
+    p, kind, note = pipeline._choose_bgm(pid, 10, d, "t3")            # no music model call: falls back to the free score
+    assert kind.startswith("ambient") and called == [] and "V6" in note
+    settings.save({"bgm_source": "none", "auto_bgm": False})
 
 
 def test_uploaded_bgm_wins(tmp_path):
@@ -527,14 +513,3 @@ def test_run_production_records_cost_run(tmp_path):
     assert len(cost_runs) == 1 and cost_runs[0]["label"] == "一键成片" and cost_runs[0]["status"] == "finished"
 
 
-def test_asr_no_words_means_vocal_free(tmp_path, monkeypatch):
-    wav = media.silent_wav(tmp_path / "inst.wav", 1.0)
-
-    class _Resp:
-        status_code = 400
-        text = '{"code":"CLIENT_ERROR","message":"ASR_RESPONSE_HAVE_NO_WORDS"}'
-
-    monkeypatch.setattr(settings, "load", lambda: {**settings.DEFAULTS, "dashscope_api_key": "sk-testkey1234567890"})
-    monkeypatch.setattr(timing.requests, "post", lambda *a, **k: _Resp())
-    r = timing.asr_words(None, wav)
-    assert r["ok"] is True and r["text"] == "" and r.get("no_speech") is True

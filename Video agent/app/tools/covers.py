@@ -87,7 +87,7 @@ def text_check(path: Path) -> dict:
 def _generate_one(skill_id: str, out: Path) -> dict:
     s = settings.load()
     prompt = prompt_for(skill_id)
-    rec = {"file": out.name, "ts": time.time(), "prompt": prompt, "model": s.get("image_model", "wan2.7-image-pro")}
+    rec = {"file": out.name, "ts": time.time(), "prompt": prompt, "model": s.get("image_model", "qwen-image-3.0-pro")}
     if settings.media_mode(s) != "real":
         name = next((x["name"] for x in SKILLS if x["id"] == skill_id), skill_id)
         media.placeholder_image(out, name, "模拟模式下的占位候选（未调用模型）", (1664, 928))

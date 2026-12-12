@@ -17,12 +17,10 @@ regenerate. The first two cost nothing to render.
 """
 from __future__ import annotations
 
-import base64
 import tempfile
 import time
 from pathlib import Path
 
-import requests
 from PIL import Image
 
 from . import llm, media, settings, store
@@ -176,43 +174,8 @@ def locate_region(pid: str | None, shot: dict, video: Path) -> dict:
 
 
 def asr_words(pid: str | None, audio: Path) -> dict:
-    """Word timestamps from qwen-audio-3.1-asr-flash (DashScope synchronous call).
-
-    Measured in this project: the call needs `format` and `sample_rate`; it returns
-    output.sentence.words[] with begin_time / end_time in milliseconds."""
-    from . import qa
-    s = settings.load()
-    key = settings.llm_key(s)
-    if not key:
-        return {"ok": False, "reason": "未配置密钥"}
-    model = s.get("asr_model", "qwen-audio-3.1-asr-flash")
-    audio = Path(audio)
-    rate = _sample_rate(audio)
-    fmt = audio.suffix.lstrip(".").lower() or "wav"
-    body = {"model": model,
-            "input": {"messages": [{"role": "user", "content": [
-                {"audio": f"data:audio/{fmt};base64,{base64.b64encode(audio.read_bytes()).decode()}"}]}]},
-            "parameters": {"format": fmt, "sample_rate": rate or 24000, "asr_options": {"enable_words": True}}}
-    if pid:
-        qa.check_budget(pid, qa.UNIT_COST_CNY["asr"], s)
-    url = "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
-    r = requests.post(url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                      json=body, timeout=90)
-    no_words = r.status_code == 400 and "ASR_RESPONSE_HAVE_NO_WORDS" in (r.text or "")
-    if pid:
-        qa.record_cost_and_call(pid, qa.UNIT_COST_CNY["asr"], {
-            "ts": round(time.time(), 3), "request_type": "asr_words", "model": model,
-            "final_status": "succeeded" if (r.status_code == 200 or no_words) else "failed",
-            **({} if (r.status_code == 200 or no_words) else {"error_reason": r.text[:200]})})
-    if no_words:
-        return {"ok": True, "model": model, "text": "", "words": [], "no_speech": True}
-    if r.status_code != 200:
-        return {"ok": False, "reason": f"HTTP {r.status_code}", "model": model}
-    out = r.json().get("output") or {}
-    sent = out.get("sentence") or (out.get("output") or {}).get("sentence") or {}
-    return {"ok": True, "model": model, "text": sent.get("text") or out.get("text", ""),
-            "words": [{"text": w.get("text", ""), "begin_time": w.get("begin_time"), "end_time": w.get("end_time")}
-                      for w in sent.get("words") or []]}
+    """V6 (产品优化方案 S1): speech recognition is out of the flow. Callers treat this result as "not checked"."""
+    return {"ok": False, "reason": "V6 起不再调用语音识别模型", "removed": True}
 
 
 def _silence_onset(audio: Path) -> float:

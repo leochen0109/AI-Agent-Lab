@@ -31,6 +31,28 @@ class DemoLLM:
                 {"type": "character", "name": "白璃", "description": "白衣狐仙", "visual_prompt": "白发狐耳少女，白色纱裙，红色油纸伞", "gender": "female", "voice": "Cherry"},
                 {"type": "scene", "name": "江南小巷", "description": "雨夜青石板巷", "visual_prompt": "江南雨夜小巷，青石板，灯笼"},
                 {"type": "prop", "name": "红油纸伞", "description": "红色油纸伞", "visual_prompt": "红色油纸伞，竹骨"}], "remove": []}, ensure_ascii=False), "tool_calls": []}
+        if "导演" in sys and "片段" in sys:     # V6 native director: segments with several short shots
+            segs = [
+                {"scene": "江南小巷", "music": "古筝与雨声交织，轻柔", "ambience": "大雨打在青石板上", "transition": "淡入", "shots": [
+                    {"shot_size": "大远景", "angle": "俯视", "movement": "缓慢推进", "duration": 3, "characters": ["沈砚"], "props": [],
+                     "action": "雨夜小巷灯笼摇晃，沈砚抱着书卷在青石板上奔跑，溅起水花", "sfx": "急促的脚步声"},
+                    {"shot_size": "近景", "angle": "平视", "movement": "跟拍", "duration": 2, "characters": ["沈砚"], "props": [],
+                     "action": "沈砚把书护在怀里，雨水顺着发梢滴落，眉头紧皱", "sfx": ""},
+                    {"shot_size": "中景", "angle": "平视", "movement": "右摇", "duration": 4, "characters": ["白璃"], "props": ["红油纸伞"],
+                     "action": "红油纸伞从巷口转出，白璃抬起伞沿，狐耳微动，嘴角带笑", "dialogue": "公子，借你一把伞可好？", "speaker": "白璃"}]},
+                {"scene": "江南小巷", "music": "古筝转为低回的箫声", "ambience": "雨声渐小", "transition": "切", "shots": [
+                    {"shot_size": "特写", "angle": "平视", "movement": "固定", "duration": 3, "characters": ["沈砚"], "props": [],
+                     "action": "沈砚愣住，眼神从伞面移到白璃空着的另一只手上", "dialogue": "姑娘，你的伞呢？", "speaker": "沈砚"},
+                    {"shot_size": "全景", "angle": "仰视", "movement": "升降", "duration": 4, "characters": ["沈砚", "白璃"], "props": ["红油纸伞"],
+                     "action": "镜头升起，两人共撑一把红伞走进雨幕，灯笼光在积水里拉长", "narration": "那一夜的雨，下了整整三年。"}]}]
+            states = [("巷口空无一人，灯笼摇晃", "沈砚跑到巷子中段，衣摆湿透"), ("书卷露在怀外", "书卷被护进怀里"),
+                      ("巷口空着", "白璃撑伞站在巷口，与沈砚对视"), ("沈砚盯着伞面", "沈砚的目光落在白璃空着的手上"),
+                      ("两人站在伞下", "两人并肩走进雨幕深处")]
+            flat = [sh for g in segs for sh in g["shots"]]
+            for sh, (a0, a1) in zip(flat, states):
+                sh.update(start_state=a0, end_state=a1, action_count=1, intent="", tone="")
+            segs[0]["beat"], segs[1]["beat"] = "沈砚雨夜奔跑，白璃撑伞拦下他", "沈砚发现她只有一把伞，两人共撑离去"
+            return {"content": json.dumps({"segments": segs}, ensure_ascii=False), "tool_calls": []}
         if "导演" in sys:
             shots = [
                 {"scene": "江南小巷", "characters": ["沈砚"], "props": [], "shot_size": "全景", "angle": "俯视", "movement": "缓慢推进", "duration": 4, "action": "沈砚抱书在雨中奔跑", "dialogue": "", "speaker": "", "narration": "", "transition": "淡入"},

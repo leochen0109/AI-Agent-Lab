@@ -120,19 +120,6 @@ def header_seconds(path: Path) -> float:
         return w.getnframes() / w.getframerate()
 
 
-@pytest.mark.parametrize("branch", ["url", "base64"])
-def test_obs07_delivered_tts_wav_has_a_real_header(monkeypatch, tmp_path, branch):
-    raw = placeholder_wav(3.68)
-    body = ({"output": {"audio": {"url": "http://a/x.wav"}}} if branch == "url"
-            else {"output": {"audio": {"data": base64.b64encode(raw).decode()}}})
-    monkeypatch.setattr(ds.requests, "post", lambda url, **kw: Resp(body))
-    monkeypatch.setattr(ds.requests, "get", lambda *a, **kw: Resp(content=raw))
-    out = ds.DashScope({**settings.DEFAULTS, "dashscope_api_key": "sk-x"}).tts("你好", tmp_path / "a.wav", voice="Cherry")
-    data_bytes = out.stat().st_size - 44
-    assert data_bytes == int(3.68 * RATE) * SW                                   # no byte was lost or added
-    assert header_seconds(out) == pytest.approx(data_bytes / (RATE * CH * SW), abs=0.05)
-    assert header_seconds(out) == pytest.approx(3.68, abs=0.05)                  # was 44739 s
-    assert media.wav_duration(out) == pytest.approx(3.68, abs=0.05)
 
 
 def test_obs07_fix_wav_header_leaves_good_and_foreign_files_alone(tmp_path):

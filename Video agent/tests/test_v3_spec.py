@@ -30,8 +30,7 @@ def test_v3_quality_first_defaults_and_probe_recommendation(tmp_path, monkeypatc
     assert d["vl_model"] == "qwen4-max"                 # V5.4 SOTA preset
     assert d["video_model"] == "happywan-prime"            # 2026-12-08 SOTA (wan3.0-video-prime stays selectable)
     assert d["video_resolution"] == "1080P"
-    assert d["tts_model"] == "qwen3-tts-flash"            # instruct returns 404 (V5.4)
-    assert d["state_confirm_models"][0] == "qwen3.6-plus"
+    assert d["state_confirm_models"] == ["qwen4-max", "qwen3.8-omni-flash"]   # V6: two core models
 
     models = {
         "qwen3.7-plus": {"available": True},
@@ -51,11 +50,12 @@ def test_v3_quality_first_defaults_and_probe_recommendation(tmp_path, monkeypatc
 
     # Dynamic model_warnings reads CAPABILITIES_FILE
     cap_file = tmp_path / "caps.json"
-    cap_file.write_text(json.dumps({"models": {"videoretalk": {"available": False}, "wan3.0-video": {"available": True}}}),
-                        encoding="utf-8")
+    cap_file.write_text(json.dumps({"models": {"videoretalk": {"available": False}, "wan3.0-video": {"available": True},
+                                               "qwen3.8-omni-flash": {"available": False}}}), encoding="utf-8")
     monkeypatch.setattr(settings, "CAPABILITIES_FILE", cap_file)
     w = settings.model_warnings({**settings.DEFAULTS, "lipsync_model": "videoretalk"})
-    assert any("videoretalk" in x for x in w)
+    assert any("qwen3.8-omni-flash" in x for x in w)        # a core model the probe found unavailable
+    assert not any("videoretalk" in x for x in w)           # V6: the lip-sync slot is out of the flow
 
     c = TestClient(app)
     r = c.get("/api/model_probe").json()
@@ -72,7 +72,7 @@ def test_speaker_face_visibility_and_dialogue_strategy():
     assert pipeline.speaker_face_visible(back) is False
     assert pipeline.resolve_dialogue_strategy(wide, {"lipsync_strategy": "wan3_drive"}) == "overlay"
     assert pipeline.resolve_dialogue_strategy(back, {"lipsync_strategy": "post_lipsync"}) == "overlay"
-    assert pipeline.resolve_dialogue_strategy(close, {"lipsync_strategy": "post_lipsync"}) == "post_lipsync"
+    assert pipeline.resolve_dialogue_strategy(close, {"lipsync_strategy": "post_lipsync"}) == "wan3_drive"   # V6: no lip-sync model
 
 
 def test_physics_negative_and_tts_emotion():
@@ -108,50 +108,7 @@ def test_last_frame_chaining_across_same_scene(tmp_path):
     assert pipeline._chained_prev_frame(pid, snap, snap["shots"][2]) is None  # different scene
 
 
-def test_video_model_fallback_and_post_lipsync_payload(tmp_path, monkeypatch):
-    # Verify post_lipsync request format
-    calls = []
-
-    class Resp:
-        def __init__(self, status=200, body=None):
-            self.status_code, self._body = status, body or {}
-            self.text = json.dumps(self._body)
-        def json(self):
-            return self._body
-        def raise_for_status(self):
-            pass
-        def iter_content(self, n):
-            yield b"mp4data"
-        def __enter__(self):
-            return self
-        def __exit__(self, *a):
-            pass
-
-    def fake_get(url, params=None, headers=None, timeout=None, stream=False):
-        if "uploads" in url:
-            return Resp(body={"data": {"upload_host": "https://oss.test", "upload_dir": "d"}})
-        if "/tasks/" in url:
-            return Resp(body={"output": {"task_status": "SUCCEEDED", "video_url": "https://x/lip.mp4"}})
-        return Resp()
-
-    def fake_post(url, headers=None, json=None, data=None, files=None, timeout=None):
-        calls.append((url, headers, json))
-        if url.startswith("https://oss.test"):
-            return Resp(204)
-        return Resp(body={"output": {"task_id": "t_lip"}})
-
-    monkeypatch.setattr(ds.requests, "get", fake_get)
-    monkeypatch.setattr(ds.requests, "post", fake_post)
-    monkeypatch.setattr(ds.time, "sleep", lambda s: None)
-    v, a, out = tmp_path / "in.mp4", tmp_path / "in.wav", tmp_path / "out.mp4"
-    v.write_bytes(b"v"); a.write_bytes(b"a")
-    client = ds.DashScope({"dashscope_api_key": "sk-test123456"})
-    client.post_lipsync(v, a, out, model="videoretalk")
-    lip_call = next(x for x in calls if "image2video/video-synthesis" in x[0])
-    assert lip_call[2]["model"] == "videoretalk"
-    assert lip_call[2]["input"]["video_url"].startswith("oss://")
-    assert lip_call[2]["input"]["audio_url"].startswith("oss://")
-
+def test_video_model_fallback(tmp_path, monkeypatch):
     # Verify Media.video falls back from wan3.0-video-prime -> wan3.0-video when prime fails
     p = store.new_project(title="fb")
     pid = p["id"]

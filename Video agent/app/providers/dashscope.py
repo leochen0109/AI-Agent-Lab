@@ -353,7 +353,9 @@ class DashScope:
     # ------------------------------------------------------------------ image
     def image(self, prompt: str, out: str | Path, size: str = "1280*1280", refs: list[str | Path] | None = None,
               negative: str = "", model: str | None = None, seed: int | None = None, cancelled=None) -> Path:
-        model = model or self.s.get("image_model", "wan2.7-image-pro")
+        model = model or self.s.get("image_model", "qwen-image-3.0-pro")
+        if model.startswith("qwen-image"):
+            return self._qwen_image(prompt, out, size=size, refs=refs, negative=negative, model=model, seed=seed)
         t0 = time.time()
         tid = ""
         try:
@@ -387,6 +389,48 @@ class DashScope:
             self._audit("image", model, task_id=tid, error_category=cat, error_reason=str(e),
                         elapsed_s=time.time() - t0, final_status="failed")
             raise DashScopeError(str(e), category=cat, task_id=tid, model=model) from e
+
+    def _qwen_image(self, prompt: str, out: str | Path, *, size: str, refs, negative: str, model: str,
+                    seed: int | None) -> Path:
+        """Qwen-Image 3.0 (qwen-image-3.0-pro / qwen-image-3.0): DashScope sync endpoint
+        /api/v1/services/aigc/multimodal-generation/generation; text-to-image, or editing with 1-3 reference images
+        (content = [{image}, ..., {text}]); size W*H between 512*512 and 2048*2048; result at
+        output.choices[0].message.content[0].image (a 24 h URL)."""
+        t0 = time.time()
+        try:
+            refs = list(refs or [])
+            content = [{"image": self.data_uri(r)} for r in refs[:3]] + [{"text": prompt[:4500]}]
+            params: dict = {"n": 1, "size": size, "prompt_extend": True, "prompt_extend_mode": "direct",
+                            "watermark": bool(self.s.get("watermark"))}
+            if negative:
+                params["negative_prompt"] = negative[:500]
+            if seed:
+                params["seed"] = int(seed)
+            payload = {"model": model, "input": {"messages": [{"role": "user", "content": content}]}, "parameters": params}
+            try:
+                r = requests.post(f"{self.base}/api/v1/services/aigc/multimodal-generation/generation",
+                                  headers=self._headers(False), json=payload, timeout=300)
+            except requests.RequestException as e:
+                raise DashScopeError(f"{model} 请求异常: {e}", category=classify_error(exc=e), model=model) from e
+            try:
+                jb = r.json()
+            except Exception as e:  # noqa: BLE001
+                raise DashScopeError(f"{model} 响应非 JSON: {r.text[:200]}", category="Response Parsing Error",
+                                     status_code=r.status_code, model=model) from e
+            if r.status_code != 200 or jb.get("code"):
+                code, msg = jb.get("code") or "", jb.get("message") or r.text[:300]
+                raise DashScopeError(f"{model} 生成失败 {code}: {msg}", category=classify_error(r.status_code, code, msg),
+                                     status_code=r.status_code, api_code=code, model=model)
+            url = self._image_url(jb.get("output") or {})
+            if not url:
+                raise DashScopeError(f"图片结果为空: {str(jb)[:300]}", category="Response Parsing Error", model=model)
+            path = self.download(url, out)
+            self._audit("image", model, http_status=200, elapsed_s=time.time() - t0, final_status="succeeded")
+            return path
+        except DashScopeError as e:
+            self._audit("image", model, http_status=e.status_code, error_category=e.category, error_reason=str(e),
+                        elapsed_s=time.time() - t0, final_status="failed")
+            raise
 
     # ------------------------------------------------------------------ video
     def video(self, prompt: str, out: str | Path, *, mode: str = "i2v", image: str | Path | None = None,
@@ -486,157 +530,59 @@ class DashScope:
                         elapsed_s=time.time() - t0, final_status="failed")
             raise DashScopeError(str(e), category=cat, task_id=tid, model=model) from e
 
-    # ------------------------------------------------------------------ TTS
-    def tts(self, text: str, out: str | Path, voice: str = "Cherry", model: str | None = None,
-            instructions: str = "", language: str = "zh") -> Path:
-        model = model or self.s.get("tts_model", "qwen3-tts-flash")
-        # the instruct voice model is an automatic model switch: only when fallback is allowed and the model
-        # is not known to be missing on this key (it returns 404 as of 2026-12-07)
-        if (instructions and "instruct" not in model and settings.fallback_allowed(self.s)
-                and "qwen3-tts-instruct-flash" not in (settings.probed_unavailable() | settings.KNOWN_UNAVAILABLE)):
-            model_used = "qwen3-tts-instruct-flash"
-        else:
-            model_used = model
-        t0 = time.time()
-        english = language == "en" or settings.text_language(text) == "en"
-        payload = {"model": model_used, "input": {"text": text, "voice": voice,
-                                                  "language_type": "English" if english else "Chinese"}}
-        if instructions and "instruct" in model_used:
-            payload["input"]["instructions"] = instructions
-        try:
-            r = requests.post(f"{self.base}/api/v1/services/aigc/multimodal-generation/generation",
-                              headers=self._headers(False), json=payload, timeout=120)
-            if r.status_code != 200 and model_used != model:
-                model_used = model
-                payload["model"] = model
-                payload["input"].pop("instructions", None)
-                r = requests.post(f"{self.base}/api/v1/services/aigc/multimodal-generation/generation",
-                                  headers=self._headers(False), json=payload, timeout=120)
-        except requests.RequestException as e:
-            cat = classify_error(exc=e)
-            self._audit("tts", model_used, error_category=cat, error_reason=str(e), elapsed_s=time.time() - t0, final_status="failed")
-            raise DashScopeError(f"TTS 请求异常: {e}", category=cat, model=model_used) from e
+    # ------------------------------------------------------------------ HappyWan native audio-video (V6)
+    def video_native(self, prompt: str, out: str | Path, *, refs: list[str | Path] | None = None,
+                     duration: int = 10, ratio: str = "16:9", resolution: str | None = None, audio: bool = True,
+                     model: str | None = None, cancelled=None) -> tuple[Path, dict]:
+        """One HappyWan call: several shots, dialogue, narration, sound effects and music in a single pass.
 
-        if r.status_code != 200:
-            code, msg = "", r.text[:300]
-            try:
-                jb = r.json()
-                code = jb.get("code") or ""
-                msg = jb.get("message") or msg
-            except Exception:
-                pass
-            cat = classify_error(status_code=r.status_code, api_code=code, message=msg)
-            self._audit("tts", model_used, http_status=r.status_code, error_category=cat,
-                        error_reason=msg, elapsed_s=time.time() - t0, final_status="failed")
-            raise DashScopeError(f"TTS 失败: {msg}", category=cat, status_code=r.status_code, api_code=code, model=model_used)
-
-        try:
-            jb = r.json()
-        except Exception as e:
-            self._audit("tts", model_used, http_status=200, error_category="Response Parsing Error",
-                        error_reason=str(e), elapsed_s=time.time() - t0, final_status="failed")
-            raise DashScopeError(f"TTS 响应解析失败: {r.text[:200]}", category="Response Parsing Error", model=model_used) from e
-
-        audio = ((jb.get("output") or {}).get("audio") or {})
-        if audio.get("url"):
-            p = self.download(audio["url"], out)
-            fix_wav_header(p)
-            self._audit("tts", model_used, http_status=200, elapsed_s=time.time() - t0, final_status="succeeded")
-            return p
-        if audio.get("data"):
-            try:
-                out_p = Path(out)
-                out_p.parent.mkdir(parents=True, exist_ok=True)
-                out_p.write_bytes(base64.b64decode(audio["data"]))
-                fix_wav_header(out_p)
-            except OSError as e:
-                self._audit("tts", model_used, http_status=200, error_category="File Storage Error",
-                            error_reason=str(e), elapsed_s=time.time() - t0, final_status="failed")
-                raise DashScopeError(f"保存 TTS 文件失败: {e}", category="File Storage Error", model=model_used) from e
-            self._audit("tts", model_used, http_status=200, elapsed_s=time.time() - t0, final_status="succeeded")
-            return out_p
-        self._audit("tts", model_used, http_status=200, error_category="Response Parsing Error",
-                    error_reason="TTS 结果为空", elapsed_s=time.time() - t0, final_status="failed")
-        raise DashScopeError(f"TTS 结果为空: {r.text[:300]}", category="Response Parsing Error", model=model_used)
-
-
-    # ------------------------------------------------------------------ music (spec §7.1)
-    def music(self, text_prompt: str, out: str | Path, model: str | None = None) -> Path:
-        """Instrumental music from qwen-audio-3.1-tts-next. Synchronous: an async header makes it 403.
-
-        Probed on this key (2026-12-05): 200 OK, 15 s of MP3 in about 21 s, duration follows the prompt."""
-        model = model or self.s.get("music_model", "qwen-audio-3.1-tts-next")
-        t0 = time.time()
-        payload = {"model": model, "input": {"text_prompt": text_prompt},
-                   "parameters": {"format": "mp3", "sample_rate": 24000}}
-        try:
-            r = requests.post(f"{self.base}/api/v1/services/audio/tts/SpeechSynthesizer",
-                              headers=self._headers(False), json=payload, timeout=300)
-        except requests.RequestException as e:
-            cat = classify_error(exc=e)
-            self._audit("music", model, error_category=cat, error_reason=str(e), elapsed_s=time.time() - t0, final_status="failed")
-            raise DashScopeError(f"配乐请求异常: {e}", category=cat, model=model) from e
-        if r.status_code != 200:
-            code, msg = "", r.text[:300]
-            try:
-                jb = r.json()
-                code, msg = jb.get("code") or "", jb.get("message") or msg
-            except Exception:
-                pass
-            cat = classify_error(status_code=r.status_code, api_code=code, message=msg)
-            self._audit("music", model, http_status=r.status_code, error_category=cat, error_reason=msg,
-                        elapsed_s=time.time() - t0, final_status="failed")
-            raise DashScopeError(f"配乐生成失败: {msg}", category=cat, status_code=r.status_code, api_code=code, model=model)
-        audio = ((r.json().get("output") or {}).get("audio") or {})
-        if audio.get("url"):
-            p = self.download(audio["url"], out)
-        elif audio.get("data"):
-            p = Path(out)
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(base64.b64decode(audio["data"]))
-        else:
-            self._audit("music", model, http_status=200, error_category="Response Parsing Error",
-                        error_reason="配乐结果为空", elapsed_s=time.time() - t0, final_status="failed")
-            raise DashScopeError(f"配乐结果为空: {r.text[:200]}", category="Response Parsing Error", model=model)
-        self._audit("music", model, http_status=200, elapsed_s=time.time() - t0, final_status="succeeded")
-        return p
-
-    # ------------------------------------------------------------------ post lip-sync (V3 spec §3.2)
-    def post_lipsync(self, video_path: str | Path, audio_path: str | Path, out: str | Path,
-                     model: str | None = None, cancelled=None) -> Path:
-        """Apply a Bailian talking-head / lip-sync model (e.g. videoretalk) to an existing clip + audio."""
-        model = model or self.s.get("lipsync_model", "videoretalk")
+        With reference images the request runs in reference mode (the prompt cites them as 图1, 图2, ... in array order);
+        without, it is plain text-to-video. first_frame / last_frame are never sent: the API refuses them next to
+        reference_* entries, and references are what keep characters consistent across segments."""
+        model = model or self.s.get("video_model") or "happywan-prime"
+        res = (resolution or self.s.get("video_resolution") or "720P").upper()
+        duration = int(max(2, min(45, round(duration))))
+        headers: dict = {}
         t0 = time.time()
         tid = ""
         try:
-            v_oss = self.upload_temp(video_path, model)
-            a_oss = self.upload_temp(audio_path, model)
-            payload = {
-                "model": model,
-                "input": {"video_url": v_oss, "audio_url": a_oss},
-                "parameters": {"video_extension": False},
-            }
-            tid = self._create("/api/v1/services/aigc/image2video/video-synthesis", payload, {OSS_HEADER: "enable"})
+            media: list[dict] = []
+            for r in (refs or [])[:50]:
+                media.append({"type": "reference_image", "url": self.upload_temp(r, model)})
+                headers[OSS_HEADER] = "enable"
+            payload = {"model": model, "input": {"prompt": prompt[:25000]},
+                       "parameters": {"resolution": res, "ratio": ratio, "duration": duration, "audio": bool(audio),
+                                      "reference_task_type": "reference" if media else "auto",
+                                      "watermark": bool(self.s.get("watermark")), "return_last_frame": True}}
+            if media:
+                payload["input"]["media"] = media
+            tid = self._create("/api/v1/services/aigc/video-generation/video-synthesis", payload, headers)
             self._task("submitted", task_id=tid, kind="video", model=model, out=out)
-            o = self._wait(tid, timeout=900, interval=6, cancelled=cancelled, model=model)
+            o = self._wait(tid, timeout=1800, interval=10, cancelled=cancelled, model=model)
             url = self._video_url(o)
             if not url:
-                raise DashScopeError(f"口型合成结果为空: {str(o)[:300]}", category="Response Parsing Error", task_id=tid, model=model)
-            res_path = self.download(url, out)
+                raise DashScopeError(f"视频结果为空: {str(o)[:300]}", category="Response Parsing Error", task_id=tid, model=model)
+            path = self.download(url, out)
             self._task("done", task_id=tid, kind="video", model=model, out=out)
-            self._audit("lipsync", model, task_id=tid, http_status=200, elapsed_s=time.time() - t0, final_status="succeeded")
-            return res_path
+            self._audit("video", model, task_id=tid, http_status=200, elapsed_s=time.time() - t0, final_status="succeeded")
+            info = {"task_id": tid, "model": model, "usage": o.get("usage") or {}, "orig_prompt": o.get("orig_prompt", ""),
+                    "elapsed_s": round(time.time() - t0, 1)}
+            return path, info
         except DashScopeError as e:
-            self._audit("lipsync", model, task_id=tid or e.task_id, http_status=e.status_code,
+            self._audit("video", model, task_id=tid or e.task_id, http_status=e.status_code,
                         error_category=e.category, error_reason=str(e), elapsed_s=time.time() - t0, final_status="failed")
             raise
         except Exception as e:
             cat = classify_error(exc=e)
-            self._audit("lipsync", model, task_id=tid, error_category=cat, error_reason=str(e),
+            self._audit("video", model, task_id=tid, error_category=cat, error_reason=str(e),
                         elapsed_s=time.time() - t0, final_status="failed")
             raise DashScopeError(str(e), category=cat, task_id=tid, model=model) from e
 
+    # V6 (产品优化方案 S1): TTS, AI music and post lip-sync calls were removed. The video model (happywan-prime)
+    # speaks the dialogue, narration, sound effects and score itself; see app/native.py.
 
+
+# Voice catalogue kept as descriptions only: the native pipeline writes each character's timbre into the prompt
 # Qwen3-TTS voices (subset of the official list, as catalogued in lumenx/src/audio/tts.py)
 VOICES = [
     {"id": "Cherry", "name": "芊悦 · 阳光积极女", "gender": "female"},

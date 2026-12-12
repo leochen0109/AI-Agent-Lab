@@ -13,6 +13,24 @@ https://github.com/HKUDS/ViMax
 Copyright (c) 2025 HKUDS
 - Multi-agent decomposition (screenwriter / storyboard / reference consistency / VLM review) is inspired by ViMax.
 
+## jtydhr88/screenwriting-skills — MIT License (original structure and checklists only)
+https://github.com/jtydhr88/screenwriting-skills
+Copyright (c) 2026 Terry Jia
+- `app/agents/craft.py` SCRIPT_CRAFT is our own short summary of principles from the skills sw-workflow, sw-story-structure,
+  sw-scene-craft, sw-dialogue, sw-character-conflict and the seven-step rule in sw-truby-anatomy. No quoted book text is
+  copied (the repository's NOTICE says quotations from craft books are not relicensed).
+
+## TanShilongMario/clipshot (cinematic-storyboard-design) — MIT License
+https://github.com/TanShilongMario/clipshot
+Copyright (c) 2026 TanShilongMario
+- `app/agents/craft.py` STORYBOARD_CRAFT adapts the text half of the skill: the timecoded shot-table columns, one task per
+  shot, the continuous-move node rule and the camera language of `references/cinematic-language.md` and
+  `references/action-cinematography.md`. The 3x3 grid image and keyframe steps are not used.
+
+## HappyWan prompt guide (happywan-pe)
+- `app/native.py` compose_prompt follows the structure and sound syntax of the official HappyWan prompt guide
+  (overview, reference binding, global setting, shot design; 「」 for lines, { } for sound effects, short negatives).
+
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation
 the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to

@@ -1,6 +1,6 @@
 [project]
 name = "wanjing-agent-local"
-version = "5.3.0"
+version = "6.1.0"
 description = "Unofficial local replica of WonderClip (万镜一刻) Agent mode: chat-driven multi-agent AI video creation on Alibaba Cloud Qwen + Wan"
 readme = "README.md"
 license = { text = "MIT" }

@@ -202,3 +202,27 @@ Each edit item gains `before_snapshot` and `after_snapshot` (state before and af
   (advisory) in the storyboard stage. They run only when the snapshot carries `audio` / `video_has_voice`, so an agent that does not send them is not failed for it.
 - Studio's Media Spot Check (`/api/media-spot`) reads `GET /files/{pid}/{rel}` for anchor images and keyframes and sets `run_cap_cny` through `POST /api/settings` before a real task (restored afterwards).
 
+
+### I8 — V6 Native Audio-Video Projects (2026-12-11, `../V6_Spec.md`)
+- New Video Agent projects carry `settings.pipeline = "native"` (global default `pipeline_default`, older projects keep the classic
+  pipeline). A native project has `segments: [{id, scene, music, ambience, transition, shot_ids, duration, prompt, refs, fingerprint,
+  status, video, video_fp, real, usage}]`; every shot carries `segment` and `offset`, plus `sfx`. There are no keyframes, end frames,
+  TTS files or lip-sync outputs: `output.pipeline = "native"`, `output.segments`, `output.real_segments`.
+- `GET /api/projects/{pid}` adds `review_modes` (A8: per-stage `auto_pass / auto_fixed / needs_user / user_confirmed / pending`) and
+  `est_video_cost_cny` for native projects.
+- Traces (I1): the director stage is named `segments`; each HappyWan call is a `video_call` record with `mode: "native"`, `segment`,
+  `refs`, `duration`, `has_audio`, `output_duration`, `usage`; assembly writes an `assembly` record.
+- Studio scores native projects with `wf-rules-v6` (`backend/evaluation/native_rules.py`) against the task's `rubric-v6`, through
+  `POST /api/v6/loop/{task_id}` (drives the agent with `media_mode: "mock"` unless `media: "real"` and `confirm_cost: true`) or
+  `POST /api/v6/loop/{task_id}/import` (scores an existing project id, e.g. a real-media film made by hand). The classic WF-LIVE adapter
+  and `wf-rules-v1` stay unchanged for classic projects.
+- Rev 4 additions (2026-12-12, backward compatible, all optional for readers): a segment may carry `beat` (one-sentence core event) and
+  `transition_note`; a native shot may carry `start_state`, `end_state`, `action_count` (1 = one event per shot, A2 invariant), `intent`
+  (what the viewer learns or feels) and `tone` (how the line is said). Segments are 5-45 s (`settings.segment_seconds`, default 10).
+  Segment prompts cite references as `@图N` (the 12-11 probe form `图N` is still read). TTS, lip-sync, music and ASR are never called
+  (`output` of a native film has its sound from the video model only).
+- Rev 6 notes (2026-12-12, no field added or changed): Studio's import (`/api/line/b3/import`, `scripts/v6_line.py --import`) reads
+  `brief`, `title`, `script.title`, `anchors[].status.image`, `output.video`, `output.made_at`, `cost.spent_cny` and the traces; the film
+  name is `script.title`, or the 《name》 / first phrase of `brief` when the title is only the start of the brief. An anchor whose
+  `status.image` is `failed` with a rate-limit error is redrawn by the Video Agent before the film (no change for readers).
+  Studio categories use `tax-video-v1` (3DCodeFactory structure, 10 domains / 56 leaves); `tax-v6` records stay readable.

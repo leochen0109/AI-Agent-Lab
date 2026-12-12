@@ -2,12 +2,12 @@
 
 # 万镜 Agent · 本地版
 
-**对话式多 Agent AI 视频创作：一句话 → 剧本 → 主体锚点 → 故事板 → 配音 → 成片**
+**对话式多 Agent AI 视频创作：一句话 → 剧本 → 主体锚点 → 片段分镜 → 原生音视频片段 → 成片**
 
-本地复刻阿里云「万镜一刻（WonderClip）」的 Agent 模式，基于阿里云百炼 Qwen + Wan 2.7 + Qwen3-TTS
+本地复刻阿里云「万镜一刻（WonderClip）」的 Agent 模式，基于阿里云百炼四个核心模型：qwen4-max、qwen-image-3.0-pro、happywan-prime、qwen3.8-omni-flash
 
 [![Repo](https://img.shields.io/badge/GitHub-AI--Agent--Lab-181717?logo=github)](https://github.com/leochen0109/AI-Agent-Lab)
-![Version](https://img.shields.io/badge/version-5.2.2-7c5cff)
+![Version](https://img.shields.io/badge/version-6.1.0-7c5cff)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -22,10 +22,12 @@
 
 ## ✨ 特性
 
-- **对话即创作**：在左侧和「制片人 Agent」聊天，它调度编剧、主体设计师、导演、提示词工程师、摄影、配音师、剪辑师、质检一起干活，右侧实时出现剧本 / 主体 / 故事板 / 成片。
+- **对话即创作**：在左侧和「制片人 Agent」聊天，它调度编剧、主体设计师、导演、提示词工程师、摄影、剪辑师、质检一起干活，右侧实时出现剧本 / 主体 / 故事板 / 成片。
 - **主体锚点，全片不崩脸**：自动提取角色、场景、道具，生成角色三视图、场景空镜、道具特写；之后每个镜头都带着这些设定图作为参考图生成。可上传真人照、商品图并锁定。
 - **专业故事板**：景别、角度、运镜、时长、台词、旁白、出镜主体、转场、提示词全部可编辑，单镜重绘，历史版本一键切换。
-- **声画同步**：每个角色绑定音色，台词先用 Qwen3-TTS 配音，再作为驱动音频让 Wan 2.7 图生视频对口型。
+- **声音直出（V6）**：台词、旁白、音效和配乐都写进片段提示词，由 happywan-prime 一次生成并对上口型；流程里没有配音、口型、配乐、语音识别环节。
+- **一次多镜头（V6）**：导演把剧本拆成片段（每次调用 5-45 秒，默认 10 秒）和镜头（1-4 秒，每个镜头一个事件、写明起止状态），同一片段里的相邻镜头一次生成。
+- **接入开源 / 官方 Skill（V6.1）**：剧本按 screenwriting-skills，分镜按 clipshot 的镜头表规则，片段提示词按 HappyWan 官方提示词指南（happywan-pe）的结构；规则集中在 `app/agents/craft.py`，带反 slop 检查。
 - **自动剪辑**：拼接、混音、定时字幕（另导出 SRT）、背景音乐、淡入淡出，导出 MP4。
 - **改哪里只重做哪里**：「把第 3 镜改成特写」「白璃换成红衣服」「台词更有张力」，Agent 只返工受影响的部分。
 - **9 个技能**：`/短剧创作` `/电影创作` `/资讯播报` `/商品种草` `/APP推广` `/暖心故事` `/创意美学` `/商品展示` `/音乐MV`，以及 20+ 画风预设。
@@ -41,7 +43,7 @@
 | **剧本** | **成片** |
 | ![剧本](docs/images/script.png) | ![成片](docs/images/film.png) |
 
-> 截图为 `--demo` 演示模式（占位画面）。配置 DashScope Key 后由 Wan 2.7 生成真实画面与视频。
+> 截图为 `--demo` 演示模式（占位画面）。配置 DashScope Key 后由 qwen-image-3.0-pro 和 happywan-prime 生成真实画面与带声音的视频。
 
 ## 🚀 快速开始
 
@@ -75,21 +77,22 @@ python run.py [--port 8765] [--demo] [--no-browser]
 
 也可以把 Key 写进 `.env`（参考 `.env.example`）。
 
-## 🎬 工作流程
+## 🎬 工作流程（V6 原生音视频）
 
 ```
 你：雨夜狐仙借伞，60 秒，国风
  └─ 制片人 Agent：说明计划，开始调度
-     ├─ 编剧         → 分场剧本（对白 / 旁白 / 第一人称）
-     ├─ 主体设计师   → 角色·场景·道具锚点 + 角色音色
-     ├─ 美术         → 设定图（三视图 / 空镜 / 道具特写）
-     ├─ 导演         → 分镜：景别 / 角度 / 运镜 / 时长 / 台词
-     ├─ 提示词工程师 → 每镜首帧提示词 + 运动提示词
-     ├─ 摄影         → 首帧（多参考图保持一致）→ 镜头视频
-     ├─ 配音师       → 按角色音色配音，驱动口型
-     ├─ 质检(可选)   → 视觉模型比对锚点，不合格自动重画
-     └─ 剪辑师       → 混音 + 字幕 + 配乐 → MP4 / SRT
+     ├─ 编剧         → 分场剧本（screenwriting-skills：七步结构、起承转合、动作优于对白、潜台词）
+     ├─ 主体设计师   → 角色·场景·道具锚点 + 角色音色描述
+     ├─ 美术         → 设定图（qwen-image-3.0-pro，多参考图）
+     ├─ 导演         → 片段分镜（clipshot：每镜一个事件、起止状态、景别调度、连续性）
+     ├─ 提示词工程师 → 每个片段一条 HappyWan 提示词（概述 → @图N 参考绑定 → 全局设定 → 镜头 → 声音 → 不要）
+     ├─ 摄影         → happywan-prime 一次生成整个片段（多镜头 + 对白 + 音效 + 配乐）
+     ├─ 质检(可选)   → qwen3.8-omni-flash 看画面听声音
+     └─ 剪辑师       → 拼接片段 + 字幕 → MP4 / SRT
 ```
+
+文本阶段评测（不出图不出片，只花文本 token）：`python -m app.tools.eval_text_stage`，报告在 `reports/V6/`；没有 Key 时加 `--offline`。
 
 ## 🔍 工作流质量（V4 → V5.2.2）
 
@@ -127,14 +130,15 @@ python run.py [--port 8765] [--demo] [--no-browser]
 | DashScope API Key | 空 | 不填 = 模拟模式 |
 | 地域 | 中国内地（北京） | 国际站 Key 选新加坡 |
 | LLM / 视觉 | `qwen4-max` | 可换任何支持 function calling 的 OpenAI 兼容接口（DeepSeek、OpenAI、LM Studio…）。默认只用你选的模型，失败直接报错 |
-| 图像模型 | `wan2.7-image-pro` | 最多 9 张参考图 |
-| 视频模型 | `happywan-prime`（参考生视频 `wan2.7-r2v`） | 备用 `happywan`，仅在允许自动回退时使用；`wan3.0-video-prime` / `wan3.0-video` 仍可在设置中选择 |
-| 配音 | `qwen3-tts-flash` | 22 个音色可选（`qwen3-tts-instruct-flash` 在当前 Key 上返回 404） |
+| 图像模型 | `qwen-image-3.0-pro` | 同步接口，最多 3 张参考图（多参考图 i2i 已实测） |
+| 视频模型 | `happywan-prime` | 原生音视频，单次 2-45 秒，多镜头提示词，最多 50 张参考图 |
+| 质检 | `qwen3.8-omni-flash` | 同时看画面、听声音 |
+| 每段一次生成 | 10 秒 | 5-45 秒，约每 3 秒一个镜头 |
 | 镜头视频方式 | 首帧图生视频 | 参考图生视频 / 动态分镜（免费） |
-| 台词音频 | TTS 驱动口型 | 后期叠加 / 模型原生 |
+| 台词音频 | 原生对白 | 视频模型直接说出（V6 起不再有配音和口型模型） |
 | 质检 Agent | 关 | 开启后更稳但更贵更慢 |
 
-> 已经保存过旧模型名？在「设置」顶部点「一键应用 SOTA 预设」，只改模型名，不动 API Key 和其他设置。模型清单于 2026-12-07 核验。
+> 已经保存过旧模型名？在「设置」顶部点「一键应用 SOTA 预设」，只改模型名，不动 API Key 和其他设置。设置页只列四个核心模型，清单于 2026-12-12 核验。
 
 > 💰 视频生成是主要成本。推荐先用「动态分镜」确认分镜与节奏，再对满意的镜头点「生成视频」。默认 720P。
 

@@ -1,6 +1,7 @@
 """Curated model catalogue and the SOTA preset (V5.4).
 
-Verified on the project key on 2026-12-07 (happywan-prime / happywan on 2026-12-08). The catalogue is static on purpose: the Settings page works
+Verified on the project key on 2026-12-07 (happywan-prime / happywan on 2026-12-08; happywan-prime native audio,
+multi-shot prompts and reference mode probed on 2026-12-11, see app/tools/probe_happywan.py). The catalogue is static on purpose: the Settings page works
 offline, and `fetch_live_ids()` can add whatever DashScope lists on top of it. API keys are never part of
 any value returned or logged here.
 """
@@ -11,52 +12,30 @@ from typing import Any
 
 from . import settings
 
-VERIFIED_ON = "2026-12-08"
+VERIFIED_ON = "2026-12-12"
+# V6 (产品优化方案 S1): exactly four core models. vl_model follows llm_model; everything else is not shown.
+CLASSIC_ONLY: set[str] = set()
 
 # setting key -> (domain, label, SOTA default)
 SLOTS: dict[str, tuple[str, str, str]] = {
-    "llm_model": ("llm", "LLM（Agent 大脑）", "qwen4-max"),
-    "vl_model": ("vl", "视觉模型（VL）", "qwen4-max"),
-    "image_model": ("image", "图像模型", "wan2.7-image-pro"),
-    "video_model": ("video", "主视频模型", "happywan-prime"),
-    "video_fallback_model": ("video", "备用视频模型（仅允许回退时使用）", "happywan"),
-    "r2v_model": ("video", "参考生视频模型", "wan2.7-r2v"),
-    "tts_model": ("tts", "配音模型", "qwen3-tts-flash"),
-    "lipsync_model": ("lipsync", "口型模型", "videoretalk"),
-    "asr_model": ("asr", "语音识别（ASR）", "qwen-audio-3.1-asr-flash"),
-    "music_model": ("music", "配乐模型", "qwen-audio-3.1-tts-next"),
-    "omni_model": ("omni", "全模态模型（Omni）", "qwen3.5-omni-plus"),
+    "llm_model": ("llm", "Agent 思考、看图", "qwen4-max"),
+    "image_model": ("image", "图像生成（主体设定图、首帧）", "qwen-image-3.0-pro"),
+    "video_model": ("video", "视频生成（自带声音）", "happywan-prime"),
+    "omni_model": ("omni", "质检（画面和声音）", "qwen3.8-omni-flash"),
 }
 SOTA_DEFAULTS: dict[str, str] = {k: v[2] for k, v in SLOTS.items()}
+SOTA_DEFAULTS["vl_model"] = "qwen4-max"     # mirrors llm_model, written together by apply_sota
 
-DOMAIN_LABELS = {"llm": "LLM", "vl": "视觉", "image": "图像", "video": "视频", "tts": "配音", "lipsync": "口型",
-                 "asr": "ASR", "music": "配乐", "omni": "Omni"}
+DOMAIN_LABELS = {"llm": "思考与看图", "image": "图像", "video": "视频", "omni": "质检"}
 
 EXPERIMENTAL_NOTE = "实验 / i2i 未验证"
-# Omni models can run as LLM / VL: llm.chat streams them and puts JSON instructions in the prompt
-_OMNI_META = {"tag": "Omni", "note": "Omni 模型：流式调用、不带 response_format / enable_thinking；可用于基准对比，未列为推荐默认"}
 # domain -> [(model id, {optional note / experimental tag})]
 _VERIFIED: dict[str, list[tuple[str, dict]]] = {
-    "llm": [(m, {}) for m in ("qwen4-max", "qwen3.8-max", "qwen3.7-max", "qwen3.8-flash", "qwen3.7-plus", "qwen3.6-plus",
-                              "deepseek-v4-pro", "kimi-k3.1-pro")]
-            + [("qwen3.8-2.4t-a95b", {"note": "只支持思考模式，调用时自动开启 enable_thinking"}),
-               ("glm-5.4", {"note": "只支持思考模式，调用时自动开启 enable_thinking"})]
-           + [(m, dict(_OMNI_META)) for m in ("qwen3.5-omni-plus", "qwen3.8-omni-flash")],
-    "vl": [(m, {}) for m in ("qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.6-plus")]
-          + [(m, dict(_OMNI_META)) for m in ("qwen3.5-omni-plus", "qwen3.8-omni-flash")],
-    "image": [("wan2.7-image-pro", {"note": "文生图 + 多参考图图生图均已验证"}),
-              ("qwen-image-3.0-pro", {"experimental": True, "tag": EXPERIMENTAL_NOTE,
-                                      "note": "文生图可用；多参考图 i2i 协议未验证，主体一致性可能不如 wan2.7-image-pro"}),
-              ("qwen-image-3.0", {"experimental": True, "tag": "实验", "note": "多参考图 i2i 协议未验证"}),
-              ("z-image-turbo", {})],
-    # happywan-prime / happywan verified live on 2026-12-08 (input.media protocol, same as wan3.0-video*)
-    "video": [(m, {}) for m in ("happywan-prime", "happywan", "wan3.0-video-prime", "wan3.0-video", "wan2.7-i2v",
-                                 "wan2.7-t2v", "wan2.7-r2v")],
-    "tts": [("qwen3-tts-flash", {"note": "qwen3-tts-instruct-flash 在当前 Key 上返回 404，已不再作为默认"})],
-    "lipsync": [("videoretalk", {})],
-    "asr": [(m, {}) for m in ("qwen-audio-3.1-asr-flash", "qwen-audio-3.0-asr-flash")],
-    "music": [("qwen-audio-3.1-tts-next", {})],
-    "omni": [(m, {}) for m in ("qwen3.5-omni-plus", "qwen3.8-omni-flash")],
+    "llm": [("qwen4-max", {"note": "Agent 思考、读图、写剧本和分镜；支持 function calling"})],
+    "image": [("qwen-image-3.0-pro", {"note": "千问图像 3.0 旗舰版；同步接口，图像编辑最多 3 张参考图（多参考图 i2i 已在本机 Key 上实测通过，2026-12-12）"})],
+    "video": [("happywan-prime", {"note": "原生音视频（对白、旁白、音效、配乐同一次生成）；单次 2-45 秒；提示词可写多镜头"
+                                          "「第N个镜头[a-b秒]」；参考模式最多 50 张参考图（图1、图2…）"})],
+    "omni": [("qwen3.8-omni-flash", {"note": "质检：同时看画面和听声音；流式调用", "tag": "Omni"})],
 }
 
 _live_cache: dict[str, Any] = {"at": 0.0, "key": "", "ids": None, "error": ""}
@@ -86,8 +65,9 @@ def slots(current: dict | None = None) -> list[dict]:
     out = []
     for key, (dom, label, default) in SLOTS.items():
         value = cur.get(key)
-        out.append({"key": key, "domain": dom, "label": label, "default": default, "current": value,
-                    "is_sota": value == default})
+        classic = key in CLASSIC_ONLY
+        out.append({"key": key, "domain": dom, "label": label + ("（仅经典管线）" if classic else ""), "default": default,
+                    "current": value, "is_sota": value == default, "classic_only": classic})
     return out
 
 

@@ -1,7 +1,7 @@
 """V2 fixes: a claimed state contradiction needs a second judge, lip-sync needs two agreeing judges,
 one status mapping everywhere, and repair plans can fix a self-contradictory script or drop a
 reference image that shows the opposite state."""
-from app import media, pipeline, qa, store
+from app import media, pipeline, qa, settings, store
 
 
 def _clip(tmp_path, name="v.mp4"):
@@ -63,6 +63,8 @@ def test_script_conflict_is_reported(monkeypatch, tmp_path):
 def test_lipsync_needs_two_agreeing_judges(monkeypatch, tmp_path):
     vid = _clip(tmp_path)
     monkeypatch.setattr(qa.settings, "llm_key", lambda s=None: "test-key")
+    real_load = settings.load
+    monkeypatch.setattr(qa.settings, "load", lambda: {**real_load(), "lipsync_judges": ["qwen3.5-omni-plus"]})   # a second judge is opt-in
 
     def run(answers):
         it = iter(answers)

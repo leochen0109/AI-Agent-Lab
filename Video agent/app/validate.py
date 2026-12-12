@@ -300,6 +300,35 @@ def check_anchors(anchors: list[dict], script: dict | None, voices: set[str] | N
             seen.add(loc)
             out.append(issue("anchor_missing", loc, f"剧本场景「{loc}」没有场景锚点（名称请与剧本一致）"))
     out.extend(check_anchor_states(anchors, script))
+    out.extend(check_prop_parts(anchors, script))
+    return out
+
+
+_SPLIT = re.compile(r"一分为二|分成两半|断成两半|掰成两半|断为两半|两半|半块|半枚|半个|左半|右半|断裂|碎成|摔碎|裂成|拼合|合二为一|严丝合缝")
+
+
+def check_prop_parts(anchors: list[dict], script: dict | None) -> list[dict]:
+    """V6: a prop the story splits, breaks or joins must have its parts as variants of the whole (长命锁 ->
+    长命锁(左半) / 长命锁(右半)), drawn from the whole's picture. With one anchor only, the video model draws the
+    whole object where the story shows a half, and a broken piece "heals" between shots."""
+    out: list[dict] = []
+    texts = [ln.get("text") or "" for _sc, ln in _script_lines(script)]
+    texts += [a.get("visual_prompt") or a.get("description") or "" for a in anchors if a.get("type") == "character"]
+    for a in anchors:
+        if a.get("type") != "prop" or a.get("variant_of"):
+            continue
+        name = (a.get("name") or "").strip()
+        core = re.sub(r"^(?:完整的?|整块|整个|半块|半个|一块|一个|一枚|一把|旧|老)+", "", base_name(name)) or base_name(name)
+        hits = [t for t in texts + [a.get("visual_prompt") or ""] if core in t and _SPLIT.search(t)]
+        if not hits:
+            continue
+        parts = [v for v in anchors if (v.get("variant_of") or "").strip() == name]
+        if len(parts) >= 2:
+            continue
+        out.append(issue("prop_parts_missing", name,
+                         f"剧情里「{core}」会被分开/打碎/拼合，请把「{name}」画成完整状态，再为每个部分各做一个变体锚点："
+                         f"名称写成「{core}(左半)」「{core}(右半)」（或「{core}(碎片)」），variant_of 填「{name}」，"
+                         "visual_prompt 写这一部分单独看时的样子（形状、断口），不要写另一半"))
     return out
 
 

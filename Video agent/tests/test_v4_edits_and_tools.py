@@ -84,7 +84,7 @@ def test_end_frame_is_planned_for_state_changes_but_not_lip_sync_close_ups():
     wide = {**base, "dialogue": "看", "speaker": "甲", "shot_size": "大远景"}
     assert pipeline.end_frame_plan(wide, s)[0]
     close = {**base, "dialogue": "看", "speaker": "甲", "shot_size": "近景"}
-    wanted, why = pipeline.end_frame_plan(close, {**s, "lipsync_strategy": "auto"})
+    wanted, why = pipeline.end_frame_plan(close, {**s, "lipsync_strategy": "auto", "dialogue_audio": "tts_drive"})
     assert not wanted and why
     assert not qa.shot_has_state_transition({"state_changes": [], "action": "灯熄灭"})
 

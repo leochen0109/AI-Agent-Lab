@@ -24,6 +24,12 @@ from .providers.dashscope import DashScope, DashScopeError, VOICES
 Progress = Callable[[int, int, str], None]
 
 
+# V6 (产品优化方案 S1): dubbing (TTS), lip-sync, music generation and speech recognition are out of the flow. New projects
+# use the native pipeline (app/native.py), where happywan-prime speaks; classic projects keep the voice files they have.
+AUDIO_REMOVED = ("V6 起不再调用配音、口型、配乐和语音识别模型：声音由视频模型 happywan-prime 原生生成。"
+                 "旧项目（经典管线）只能使用已有的配音文件；需要新的声音请新建项目（原生音视频）")
+
+
 def _noop(done, total, label):  # noqa: D401
     pass
 
@@ -89,30 +95,31 @@ class Media:
                                        (int(w * scale) // 2 * 2, int(h * scale) // 2 * 2), refs=refs)
 
     def music(self, prompt: str, out: Path) -> Path:
-        if not self.ds:
-            raise RuntimeError("模拟模式不调用配乐模型")
-        est = qa.UNIT_COST_CNY.get("music", 0.1)
-        qa.check_budget(self.pid, est, self.s)
-        self._tl.cost = est
-        return self.ds.music(prompt, out)
+        raise RuntimeError(AUDIO_REMOVED)
 
     def tts(self, text: str, out: Path, voice: str, instructions: str = "", language: str = "zh") -> Path:
         if self.ds:
-            est = qa.estimate_cost_cny("tts")
-            qa.check_budget(self.pid, est, self.s)
-            self._tl.cost = est
-            return self.ds.tts(text, out, voice=voice, instructions=instructions, language=language)
+            raise RuntimeError(AUDIO_REMOVED)
         # mock voice: as long as the line takes to say (validate.speech_s). The old len(text) * 0.23 s counted every
         # letter of an English line as a syllable (a 4 s line came out 13 s) and every punctuation mark as speech
         return media.silent_wav(out, max(1.2, validate.speech_s(text)))
 
-    def post_lipsync(self, video_path: Path, audio_path: Path, out: Path) -> Path:
+    def video_native(self, prompt: str, out: Path, *, refs: list[Path], duration: int, aspect: str, seg_id: str,
+                     mock) -> tuple[Path, dict]:
+        """V6: one HappyWan call for a whole segment (native audio). mock(out) builds the free stand-in."""
         if not self.ds:
-            return video_path
-        est = qa.UNIT_COST_CNY.get("lipsync", 0.60)
+            return mock(out), {"usage": {}, "mock": True}
+        from . import native
+        self._tl.key = runs.request_key(kind="video_native", model=self.s.get("video_model"), prompt=prompt,
+                                        refs=list(refs), duration=duration, aspect=aspect,
+                                        resolution=self.s.get("video_resolution"))
+        reused = runs.take_recovered(self.pid, self._tl.key)
+        if reused:
+            return reused, {"usage": {}, "recovered": True}
+        est = round(duration * native.happywan_rate(self.s.get("video_resolution")), 2)
         qa.check_budget(self.pid, est, self.s)
         self._tl.cost = est
-        return self.ds.post_lipsync(video_path, audio_path, out, cancelled=self.cancelled)
+        return self.ds.video_native(prompt, out, refs=refs, duration=duration, ratio=aspect, cancelled=self.cancelled)
 
     def take_notes(self) -> list[str]:
         notes, self._tl.notes = list(getattr(self._tl, "notes", []) or []), []
@@ -169,7 +176,7 @@ class Media:
                     raise DashScopeError(f"视频模型 {primary} 在当前 Key 上不可用，且没有可用的备用模型", category="Model Unavailable", model=primary)
                 notes.append(f"{primary} 在能力探测中不可用，改用 {fb0}")
                 primary = fb0
-            # Wan 3.0 rejects any audio next to a first frame, so "drive" means post lip-sync there.
+            # Wan 3.0 rejects any audio next to a first frame: the voice is laid over the clip afterwards (no lip-sync model).
             use_post_lip = audio is not None and last_image is None and (
                 strat == "post_lipsync" or (strat == "wan3_drive" and primary.startswith(POST_LIP_FAMILY)))
             drive_audio = None if use_post_lip else audio
@@ -230,17 +237,10 @@ class Media:
                 else:
                     raise
             if use_post_lip and audio is not None:
-                try:
-                    synced = self.post_lipsync(p, audio, out)
-                    p = media.restore_length(synced, p, out)
-                    base_out.unlink(missing_ok=True)
-                except Cancelled:
-                    raise
-                except Exception as e:  # keep the paid clip with its voice line, and let QA fail it
-                    media.mux_audio(p, audio, out)
-                    media.lipsync_failure_marker(out).write_text(str(e)[:300], encoding="utf-8")
-                    Path(p).unlink(missing_ok=True)
-                    p = out
+                # V6: no lip-sync model any more; an existing voice file of a classic project is laid over the clip
+                media.mux_audio(p, audio, out)
+                Path(p).unlink(missing_ok=True)
+                p = out
             return p, True
         if image is None:
             raise RuntimeError("没有首帧图，无法做动态分镜")
@@ -304,7 +304,9 @@ def resolve_dialogue_strategy(shot: dict | None, s: dict | None = None) -> str:
     if legacy in ("overlay", "native") and s.get("lipsync_strategy", "auto") == "auto":
         return "wan3_native" if legacy == "native" else "overlay"
     strat = s.get("lipsync_strategy", "auto")
-    if strat in ("wan3_drive", "wan3_native", "post_lipsync", "tts_drive", "overlay"):
+    if strat == "post_lipsync":                   # V6: no lip-sync model; the video model is driven by the line itself
+        return "wan3_drive"
+    if strat in ("wan3_drive", "wan3_native", "tts_drive", "overlay"):
         return strat
     return "wan3_drive"
 
@@ -476,6 +478,9 @@ def _parallel(pid: str, items: list, fn, workers: int, progress: Progress, label
                 f.result()
             except Cancelled:
                 errors.append("已取消")
+            except DashScopeError as e:          # an API refusal is reported to the user, not dumped as a traceback
+                errors.append(str(e)[:300])
+                print(f"[{label}] {str(e)[:200]}")
             except Exception as e:  # noqa: BLE001
                 errors.append(str(e)[:300])
                 traceback.print_exc()
@@ -616,16 +621,48 @@ def render_anchors(pid: str, ids: list[str] | None = None, force: bool = False, 
                         _status(x, "image", "done")
             runs.mark_done(pid, f"anchor:{a['id']}")
         except Exception as e:  # noqa: BLE001
+            from . import native
+            why = native.policy_reason(str(e))          # moderation refusal: say what it is, in Chinese
             with store.edit(pid) as pp:
                 for x in pp["anchors"]:
                     if x["id"] == a["id"]:
-                        _status(x, "image", "failed", str(e))
+                        _status(x, "image", "failed", why or str(e))
+            if why:
+                raise DashScopeError(f"「{a['name']}」设定图被拒：{why}", category="Invalid Parameters") from None
             raise
 
     errs = []                            # bases first: a variant is drawn from its base picture
     for group in ([a for a in todo if not a.get("variant_of")], [a for a in todo if a.get("variant_of")]):
         errs += _parallel(pid, group, one, m.s.get("image_workers", 3), progress, "主体设定图")
-    return {"rendered": len(todo) - len(errs), "failed": len(errs), "errors": errs[:3], "mode": m.mode}
+    # 2026-12-12 (Leo): a picture that failed only because the image API was rate limited is drawn again, one at a time
+    # with growing waits, until every anchor has its picture; only then does the film go on. Other failures still go to
+    # the user as before.
+    retried = 0
+    ids_todo = {a["id"] for a in todo}
+    for wait in RATE_LIMIT_WAITS:
+        limited = [a for a in store.get(pid)["anchors"] if a["id"] in ids_todo and (a.get("status") or {}).get("image") == "failed"
+                   and is_rate_limited(str((a.get("errors") or {}).get("image") or a.get("error") or ""))]
+        if not limited:
+            break
+        progress(0, len(limited), f"主体设定图被限流，{wait} 秒后重画 {len(limited)} 张")
+        for _ in range(int(wait)):
+            _check(pid)
+            time.sleep(1)
+        retried += len(limited)
+        for group in ([a for a in limited if not a.get("variant_of")], [a for a in limited if a.get("variant_of")]):
+            _parallel(pid, group, one, 1, progress, "主体设定图（限流后重画）")
+    final = [a for a in store.get(pid)["anchors"] if a["id"] in ids_todo and (a.get("status") or {}).get("image") == "failed"]
+    errs = [f"「{a['name']}」：{str((a.get('errors') or {}).get('image') or '')[:200]}" for a in final]
+    return {"rendered": len(todo) - len(final), "failed": len(final), "errors": errs[:3], "mode": m.mode,
+            "rate_limit_retries": retried}
+
+
+RATE_LIMIT_WAITS = (15, 30, 60, 90, 120, 180)     # seconds before each extra round for rate-limited anchors (about 8 min)
+
+
+def is_rate_limited(text: str) -> bool:
+    t = (text or "").lower()
+    return "throttling" in t or "rate limit" in t or "ratequota" in t or "http 429" in t or " 429" in t
 
 
 # ====================================================================== 3. storyboard
@@ -850,7 +887,7 @@ def render_keyframes(pid: str, ids: list[str] | None = None, force: bool = False
                 att_rec = {
                     "attempt": len(attempts) + 1,
                     "ts": time.time(),
-                    "model": m.s.get("image_model", "wan2.7-image-pro") if m.mode == "real" else "mock",
+                    "model": m.s.get("image_model", "qwen-image-3.0-pro") if m.mode == "real" else "mock",
                     "prompt": cur_img_prompt,
                     "negative_prompt": cur_neg,
                     "path": rel_out,
@@ -2121,67 +2158,15 @@ def review_queue(pid: str) -> dict:
 
 
 # ====================================================================== 6. assemble
-MUSIC_SEGMENT_S = 60
-
-
-def music_prompt(p: dict, seconds: float) -> str:
-    sc = p.get("script") or {}
-    mood = "，".join(x for x in (sc.get("genre"), sc.get("tone")) if x) or "温暖、克制"
-    story = (sc.get("logline") or p.get("brief") or "")[:60]
-    return (f"[纯音乐，无人声，无旁白，无歌词，为一部短片配乐：{story}。整体情绪：{mood}。"
-            f"配器克制、旋律简单、留出对白空间，{int(round(seconds))}秒]")
-
-
-def _vocal_free(pid: str, path: Path) -> dict:
-    """Spec §7.1: generated music must not contain speech. ASR finding more than 2 characters = vocals."""
-    from . import timing
-    try:
-        r = timing.asr_words(pid, path)
-    except qa.BudgetExceededError:
-        raise
-    except Exception as e:  # noqa: BLE001
-        return {"checked": False, "ok": None, "reason": str(e)[:120]}
-    if not r.get("ok"):
-        return {"checked": False, "ok": None, "reason": r.get("reason", "")}
-    heard = "".join(ch for ch in (r.get("text") or "") if ch.isalnum())
-    return {"checked": True, "ok": len(heard) <= 2, "heard": heard[:60], "model": r.get("model")}
 
 
 def ai_music(pid: str, seconds: float) -> dict:
-    """Generate (or reuse) the project's AI score. Returns {path, prompt, vocal_check} or raises."""
+    """Reuse the project's earlier AI score if it has one. V6: no new music is generated (AUDIO_REMOVED)."""
     p = store.get(pid)
     cached = p.get("ai_bgm") or {}
-    # reuse while it was made for a film at least this long (shorter music is looped by the mixer)
     if cached.get("path") and store.abspath(pid, cached["path"]).exists() and float(cached.get("requested", 0)) >= seconds - 1:
         return cached
-    m = Media(pid)
-    d = store.project_dir(pid) / "audio"
-    d.mkdir(exist_ok=True)
-    stamp = int(time.time() * 1000)
-    n = max(1, math.ceil(seconds / MUSIC_SEGMENT_S))
-    seg = seconds / n + (2.0 if n > 1 else 0.0)
-    prompt = music_prompt(p, seg)
-    parts, checks = [], []
-    for k in range(n):
-        for attempt in range(2):
-            pr = prompt if attempt == 0 else prompt.replace("[纯音乐", "[纯器乐演奏，绝对不要任何人声、朗读或念出文字")
-            out = d / f"bgm_{stamp}_{k}_{attempt}.mp3"
-            m.music(pr, out)
-            chk = _vocal_free(pid, out)
-            checks.append({"segment": k, "attempt": attempt, **chk})
-            if chk.get("ok") is not False:
-                parts.append(out)
-                break
-        else:
-            raise RuntimeError("AI 配乐两次都检出人声")
-    final = media.join_music(parts, d / f"bgm_{stamp}.wav")
-    rec = {"path": store.rel(pid, final), "prompt": prompt, "seconds": round(media.wav_duration(final), 2),
-           "requested": round(seconds, 2),
-           "segments": len(parts), "vocal_check": checks, "model": m.s.get("music_model", "qwen-audio-3.1-tts-next"),
-           "ts": time.time()}
-    with store.edit(pid) as px:
-        px["ai_bgm"] = rec
-    return rec
+    raise RuntimeError(AUDIO_REMOVED)
 
 
 def _choose_bgm(pid: str, seconds: float, d: Path, stamp: str) -> tuple[Path | None, str, str]:
@@ -2191,8 +2176,8 @@ def _choose_bgm(pid: str, seconds: float, d: Path, stamp: str) -> tuple[Path | N
     up = store.abspath(pid, p["bgm"]) if p.get("bgm") else None
     if up and up.exists():
         return up, "uploaded", ""
-    src = s0.get("bgm_source", "ai" if s0.get("auto_bgm", True) else "none")
-    if src == "none":
+    src = s0.get("bgm_source", "none")
+    if src in ("none", "ai") and not s0.get("auto_bgm"):   # V6: no generated music unless a classic project asks
         return None, "", ""
     note = ""
     if src == "ai":

@@ -88,8 +88,24 @@ def test_r2v(client):
     assert body["parameters"]["ratio"] == "16:9"
 
 
-def test_tts(client):
-    c, calls, img, tmp = client
-    c.tts("你好", tmp / "a.wav", voice="Cherry")
-    body = next(x[4] for x in calls if x[0] == "POST" and "multimodal-generation" in x[1])
-    assert body == {"model": "qwen3-tts-flash", "input": {"text": "你好", "voice": "Cherry", "language_type": "Chinese"}}
+
+
+
+def test_qwen_image_3_uses_the_sync_multimodal_endpoint_with_at_most_three_refs(monkeypatch, tmp_path):
+    calls = []
+
+    def post(url, headers=None, json=None, timeout=None, **kw):
+        calls.append((url, headers, json))
+        return Resp(body={"output": {"choices": [{"message": {"content": [{"image": "https://x/q.png"}]}}]}})
+
+    monkeypatch.setattr(ds.requests, "post", post)
+    monkeypatch.setattr(ds.DashScope, "download", staticmethod(lambda url, out: out))
+    c = ds.DashScope({"dashscope_api_key": "sk-x", "dashscope_region": "cn", "image_model": "qwen-image-3.0-pro"})
+    img = tmp_path / "ref.png"
+    img.write_bytes(b"\x89PNG\r\n")
+    c.image("长命锁左半", tmp_path / "o.png", size="1024*1024", refs=[img] * 5, negative="乱码")
+    url, headers, body = calls[0]
+    assert url.endswith("/api/v1/services/aigc/multimodal-generation/generation") and "X-DashScope-Async" not in headers
+    content = body["input"]["messages"][0]["content"]
+    assert body["model"] == "qwen-image-3.0-pro" and sum("image" in x for x in content) == 3 and content[-1] == {"text": "长命锁左半"}
+    assert body["parameters"]["size"] == "1024*1024" and body["parameters"]["negative_prompt"] == "乱码"

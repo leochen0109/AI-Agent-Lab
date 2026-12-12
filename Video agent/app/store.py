@@ -56,7 +56,9 @@ def new_project(brief: str = "", skill: str = "", title: str = "", language: str
             "target_duration": 60,
             "narrative_mode": "dialogue",   # dialogue | narration | first_person
             "language": language if language in ("zh", "en") else _detect_language(brief),
+            **_pipeline_defaults(),
         },
+        "segments": [],
         "script": None,
         "anchors": [],
         "shots": [],
@@ -72,6 +74,15 @@ def new_project(brief: str = "", skill: str = "", title: str = "", language: str
     _cache[pid] = p
     save(p)
     return p
+
+
+def _pipeline_defaults() -> dict:
+    """V6: new projects use the native audio-video pipeline unless settings.pipeline_default says classic."""
+    from .settings import load
+    s = load()
+    if (s.get("pipeline_default") or "native") != "native":
+        return {}
+    return {"pipeline": "native", "segment_seconds": int(s.get("segment_seconds") or 10)}
 
 
 def _detect_language(brief: str) -> str:
@@ -121,8 +132,12 @@ def edit(pid: str):
     """with store.edit(pid) as p: ...  -> saved on exit, thread-safe."""
     with _lock(pid):
         p = get(pid)
+        before = json.dumps(p, ensure_ascii=False, sort_keys=True, default=str)
         yield p
-        save(p)
+        # 2026-12-12: an edit that changed nothing is not saved, so start-up housekeeping (status migration, stuck-item reset)
+        # no longer stamps every project with the server's start time ("全都是 54 分钟前")
+        if json.dumps(p, ensure_ascii=False, sort_keys=True, default=str) != before:
+            save(p)
 
 
 def list_projects() -> list[dict]:
@@ -137,6 +152,7 @@ def list_projects() -> list[dict]:
             "cover": (p.get("output") or {}).get("cover") or next((s.get("keyframe") for s in p.get("shots", []) if s.get("keyframe")), "")
             or next((a.get("image") for a in p.get("anchors", []) if a.get("image")), ""),
             "shots": len(p.get("shots", [])), "has_video": bool((p.get("output") or {}).get("video")),
+            "made_at": (p.get("output") or {}).get("made_at"),
         })
     return out
 
