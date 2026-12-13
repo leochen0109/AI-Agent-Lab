@@ -1,0 +1,43 @@
+.pd-work{color:var(--ink,#192e2a);font-size:14px;line-height:1.65;max-width:1280px;margin:auto;--pw:var(--accent,#185348);--surface:var(--panel,white);--soft:var(--accent-soft,#eaf4f1);--edge:var(--line,#dfe6e3);--muted:var(--ink-2,#52635f)}
+.pd-work *{box-sizing:border-box}
+.pd-work small,.pd-work .pw-muted{color:var(--muted);font-size:12px}
+.pd-work small{display:block;font-weight:500}
+.pd-work h1,.pd-work h2{font-weight:650;letter-spacing:-.03em;line-height:1.35;margin:0}
+.pd-work h1{font-size:26px}.pd-work h2{font-size:19px}
+.pd-work p{margin:10px 0}
+.pd-work a{color:var(--pw);text-decoration:none;font-weight:600}.pd-work a:hover{text-decoration:underline}
+.pw-heading,.pw-strip,.pw-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pw-heading{justify-content:space-between;margin-bottom:16px}
+.pw-heading small,.pw-strip small{letter-spacing:.12em;font-weight:650}
+.pw-assets,.pw-duo,.pw-changes,.pw-tracks{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
+.pw-duo{grid-template-columns:1fr 1fr}
+.pw-assets>div,.pw-panel,.pd-work section{border:1px solid var(--edge);background:var(--surface);border-radius:14px}
+.pw-assets>div,.pd-work section{padding:14px 18px}.pw-assets>div{color:var(--muted);font-size:13px}
+.pw-assets b{display:block;font-size:17px;margin:3px 0;color:var(--pw)}
+.pw-strip{background:linear-gradient(118deg,#0b302c,#1e564a);border-radius:15px;color:#ddf4ed;justify-content:space-between;padding:20px 26px;margin-bottom:16px;font-size:13px}
+.pw-strip h2{font-size:22px;color:white;margin-top:6px}.pw-strip small{color:#b1d7cb}
+.pw-strip strong,.pw-tracks strong{display:block;font-size:28px;line-height:1.25;font-weight:600;font-variant-numeric:tabular-nums}
+.pd-work button,.pd-work select,.pd-work textarea{color:inherit;background:var(--surface);padding:7px 14px;border:1px solid var(--edge);border-radius:8px;font:inherit;cursor:pointer}
+.pd-work button:hover{border-color:var(--pw)}.pd-work button[aria-pressed=true]{color:var(--pw);background:var(--soft);border-color:var(--pw);font-weight:600}
+.pd-work .pw-strip button{color:#0d4037;background:#d0f5ce;border:none;font-weight:650}
+.pd-work .pw-primary{background:var(--pw);color:var(--accent-ink,white);border-color:transparent}
+.pd-work nav{display:flex;overflow:auto;border-bottom:1px solid var(--edge);padding:6px 12px;gap:6px}
+.pd-work nav button{flex:1;white-space:nowrap;border:1px solid transparent}
+.pw-body{padding:18px 22px}.pd-work .pw-row{margin:0 0 12px}
+.pw-badge{display:inline-block;font-size:12px;padding:4px 11px;border-radius:20px;background:var(--soft);color:var(--pw);font-weight:600}
+.pw-duo section:last-child{background:var(--soft);border-color:transparent}
+.pd-work section p:last-child{margin-bottom:0}
+.pw-film{display:block;width:100%;aspect-ratio:16/9;max-height:245px;margin-top:8px;border-radius:10px;background:#101719}
+.pd-work .pw-stages{gap:5px}.pw-stages .pw-badge{padding:4px 7px}
+.pw-changes>div:last-child{grid-column:1/-1}
+.pw-changes{grid-template-columns:repeat(2,minmax(0,1fr));background:var(--panel-2,#f6f8f7);padding:12px;border-radius:10px;font-size:13px}
+.pw-changes span{color:var(--muted)}.pw-changes b{color:var(--pw)}
+.pd-work details{margin:10px 0;color:var(--muted);font-size:13px}.pd-work summary{cursor:pointer;font-weight:550}
+.pd-work textarea{display:block;width:100%;cursor:text;resize:vertical;margin-bottom:8px}
+.pw-check{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--edge)}
+.pw-good{color:var(--good,#067452)}.pw-warn{color:var(--bad,#b13b22)}
+.pd-work .pw-bottom{border-top:1px solid var(--edge);padding-top:14px;margin:16px 0 0}
+.pw-bottom span{margin-right:auto;color:var(--muted);font-size:12px}
+.pd-work pre{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:920px){.pw-assets,.pw-tracks,.pw-changes{grid-template-columns:repeat(2,1fr)}.pw-duo{grid-template-columns:1fr}.pw-strip{padding:16px}.pw-body{padding:12px}.pw-check{grid-template-columns:78px 1fr auto}.pd-work nav button{padding:7px}}
+@media(max-width:540px){.pw-assets,.pw-tracks{grid-template-columns:1fr}.pw-strip>div:first-child{width:100%}}

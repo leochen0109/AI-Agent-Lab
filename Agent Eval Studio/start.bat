@@ -30,20 +30,9 @@ if not exist "web\index.html" (
   ) || echo [LDPS] web\ is missing and npm is not installed: the API still works at /docs
 )
 
-if not exist "data\ldps.db" (
-  rem V6.3: a fresh clone starts from the latest real-data snapshot; the demo seed is only the fallback
-  %VPY% scripts\restore_snapshot.py
-)
-if not exist "data\ldps.db" (
-  echo [LDPS] seeding sample data and preset benchmarks ^(first run, about 3 minutes^) ...
-  set LDPS_FAST=1
-  %VPY% -m backend.seed || goto :fail
-  set LDPS_FAST=
-)
-
 echo [LDPS] open http://127.0.0.1:%PORT%
 start "" http://127.0.0.1:%PORT%
-%VPY% -m uvicorn backend.main:app --host 127.0.0.1 --port %PORT%
+%VPY% -m uvicorn backend.studio_app:app --host 127.0.0.1 --port %PORT%
 goto :eof
 
 :fail

@@ -29,7 +29,7 @@ export default function Labeling() {
   return (
     <div className="fade-in">
       <PageHead title={tr("Data labeling")} sub={tr("Label tasks, gold references and stage outputs. The AI suggestion comes from existing data; you confirm or correct it.")}
-        right={<div className="flex items-center gap-2">
+        right={<div className="flex flex-wrap items-center justify-end gap-2">
           {a && a.hidden_review?.n > 0 && <span className="pill" data-testid="label-hidden-agreement" title={tr("Hidden-set reviews by a person that confirmed the reference result")}
             style={{ color: "var(--good)", background: "var(--good-soft)" }}>{tr("Hidden-set review agreement {c}/{n}", { c: a.hidden_review.confirmed, n: a.hidden_review.n })}</span>}
           {a && a.labeled === 0 && a.seeded > 0 && <span className="pill" data-testid="label-human-none" title={tr("Seeded labels are AI pre-labels adopted automatically and are not counted")}
@@ -38,7 +38,7 @@ export default function Labeling() {
             style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{tr("Human agreement {p} · {n} labels", { p: pct(a.overall, 0), n: a.labeled })}</span>}
           {x2 && x2.labeled > 0 && <span className="pill" data-testid="vcat-agreement" title={tr("Share of human-labeled tasks whose main leaf matches the model (tax-video-v1)")}
             style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{tr("Category agreement {p} · {n} labeled", { p: pct(x2.overall, 0), n: x2.labeled })}</span>}
-          <input className="input w-[150px]" placeholder={tr("Your name")} aria-label={tr("Your name")} value={who} data-testid="labeler-name"
+          <input className="input min-w-[110px] max-w-[150px] shrink-0" placeholder={tr("Your name")} aria-label={tr("Your name")} value={who} data-testid="labeler-name"
             onChange={(e) => { setWho(e.target.value); try { localStorage.setItem("ldps-labeler", e.target.value); } catch {} }} />
         </div>} />
       {<LabelWorkspace key={tab} targetType={tab} who={who} onSaved={() => { agree.reload(); ax.reload(); }} />}
@@ -149,8 +149,8 @@ function LabelWorkspace({ targetType: preferred, who, onSaved }: { targetType: s
         </div>
         {targetType === "task" && <label className="inline-flex items-center gap-1 text-[12.5px]" data-testid="label-lowconf-wrap"
           title={tr("Show only tasks whose category the model gave with low confidence")}>
-          <input type="checkbox" checked={low} onChange={(e) => setQuery({ lowconf: e.target.checked ? "1" : null, item: null })} data-testid="label-lowconf" />
-          {tr("Low confidence only")} <span className="faint num">{lowCount}</span></label>}
+          <input className="peer sr-only" type="checkbox" checked={low} onChange={(e) => setQuery({ lowconf: e.target.checked ? "1" : null, item: null })} data-testid="label-lowconf" />
+          <span className="rounded-full px-2 py-1 cursor-pointer bg-[var(--panel-2)] peer-focus-visible:ring-2 peer-checked:bg-[var(--accent-soft)] peer-checked:text-[var(--accent)]">{low ? "✓ " : ""}{tr("Low confidence only")}</span> <span className="faint num">{lowCount}</span></label>}
         <span className="ml-auto inline-flex items-center gap-1">
           <a className="btn btn-sm" href={`${API}/api/labels/export?queue=${queueId}&format=json`} download data-testid="label-export-json">JSON</a>
           <a className="btn btn-sm" href={`${API}/api/labels/export?queue=${queueId}&format=csv`} download data-testid="label-export-csv">CSV</a>

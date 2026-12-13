@@ -975,7 +975,7 @@ Object.assign(ZH, {
   "Agent judge column: the agent's own LLM judge from its report, shown for reference and never used for a verdict.": "Agent 自评一栏：来自其报告中的 Agent 自己的模型评审，仅供参考，从不用于结论。",
   "Tools": "工具", "Reply": "回复", "No storyboard in this run.": "这次运行没有分镜。", "Rule issues": "规则问题", "Agent judge": "Agent 自评", "not run": "未运行", "n/a": "不适用",
   // spec v5.0
-  "Guided Demo": "演示引导",
+  "Guided Demo": "功能导览",
   "Media spot check": "真实媒体抽检",
   "Real TTS, images and video on 2 or 3 Core-14 tasks, then rule and Omni checks. Costs real money: you see the estimate first.": "对 2 到 3 道 Core-14 任务真跑配音、生图和生视频，再做规则与 Omni 检查。会花真钱：先显示预估。",
   "Tasks": "任务数",

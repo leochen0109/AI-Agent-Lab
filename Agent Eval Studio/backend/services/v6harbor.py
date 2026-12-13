@@ -8,7 +8,7 @@ Package layout per task (Harbor task format, see harborframework.com):
     <task_id>/environment/data/...      read-only input
     <task_id>/tests/test.sh             verifier entry: runs test_outputs.py and writes /logs/verifier/reward.txt
     <task_id>/tests/test_outputs.py     executable hard checks from the rubric (film present, duration, aspect, audio)
-    <task_id>/tests/rubric.json         the full rubric-cat-v6 rubric (soft items are scored by Studio, not by the verifier)
+    <task_id>/tests/rubric.json         the full rubric-video-v2 rubric (soft items are scored by Studio, not by the verifier)
 trajectories/<execution_id>.jsonl       one JSON object per step: stage events, tool calls, the final film facts and the reward
 manifest.json                           version, tasks, hidden samples excluded, the validation report
 
@@ -49,7 +49,7 @@ mkdir -p /logs/verifier
 if python3 /tests/test_outputs.py /app/output; then echo 1 > /logs/verifier/reward.txt; else echo 0 > /logs/verifier/reward.txt; fi
 """
 
-TEST_PY = '''"""Hard checks of {task_id} (rubric {generator} v{version}). Soft items are scored by Agent Eval Studio."""
+TEST_PY = '''"""Hard checks of {task_id} (rubric {generator} v{version}). Soft items are scored by PDSA Studio."""
 import json, subprocess, sys
 from pathlib import Path
 
@@ -110,7 +110,7 @@ def task_package(s: Session, task: Task, split: str, rubric_id: str = "") -> dic
         "instruction.md": "\n".join([f"# {task.title}", "", task.prompt.strip(), "", "## 交付", "",
                                      "- `/app/output/film.mp4`：带原生声音的成片",
                                      f"- 时长约 {want.get('duration_s') or '按需求'} 秒，画幅 {want.get('aspect') or '按需求'}", "",
-                                     "## 评分", "", "硬性项由 `tests/test_outputs.py` 检查；软性项见 `tests/rubric.json`，由 Agent Eval Studio 评分。", ""]),
+                                     "## 评分", "", "硬性项由 `tests/test_outputs.py` 检查；软性项见 `tests/rubric.json`，由 PDSA Studio 评分。", ""]),
         "environment/Dockerfile": DOCKERFILE,
         "environment/data/task_input.json": json.dumps({"brief": task.prompt, "deliverables": task.expected_deliverables}, ensure_ascii=False, indent=2),
         "tests/test.sh": TEST_SH,
@@ -145,8 +145,9 @@ def export(s: Session, version_id: str = "") -> tuple[dict[str, str], dict]:
         raise ValueError("还没有正式数据集版本：先在数据集版本页建版")
     ver = next((v for v in vers if v["id"] == version_id), vers[0]) if version_id else vers[0]
     files, tasks, hidden = {}, [], []
+    masked = v6line.visibility.hidden_task_ids(s)
     for smp in ver["samples"]:
-        if smp["split"] == "hidden":
+        if smp["split"] == "hidden" or smp["task_id"] in masked:
             hidden.append(smp["task_id"])
             continue
         t = s.get(Task, smp["task_id"])

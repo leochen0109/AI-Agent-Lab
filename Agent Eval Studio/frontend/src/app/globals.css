@@ -132,3 +132,22 @@ body {
 .pulse-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
 .demo-trigger { border-color: var(--accent) !important; color: var(--accent) !important; }
+
+/* Keep action columns stable while long task and rubric text wraps. */
+.tbl.line-compact {table-layout: fixed; min-width: 780px;}
+.tbl.line-compact :is(th,td) {padding: 9px 5px; overflow-wrap: anywhere;}
+.tbl.line-compact th {white-space: normal;}
+.run-list th:first-child {width: 80px;}
+.run-list th:nth-child(3) {width: 16%;}
+.run-list th:nth-child(4) {width: 14%;}
+.run-list th:nth-child(5) {width: 68px;}
+.run-list th:nth-child(6) {width: 76px;}
+.run-list th:nth-child(7) {width: 68px;}
+.run-list th:nth-child(8) {width: 98px;}
+.run-list th:last-child {width: 66px;}
+.rubric-table th:first-child {width: 56px;}
+.rubric-table th:nth-child(2) {width: 11%;}
+.rubric-table th:nth-child(4) {width: 17%;}
+.rubric-table th:nth-child(5) {width: 50px;}
+.rubric-table th:nth-child(7) {width: 20%;}
+.run-list :is(th,td):is(:first-child,:nth-last-child(-n+3)) {white-space: nowrap;}

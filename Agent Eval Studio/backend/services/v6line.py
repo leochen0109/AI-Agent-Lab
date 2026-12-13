@@ -35,7 +35,7 @@ from ..core import config, media
 from ..core.ids import new_id
 from ..models import (Annotation, Dataset, DatasetSample, DatasetVersion, Execution, ExecutionEvent, HumanReview, Requirement,
                       RequirementTag, ReviewItem, Rubric, RubricCriterion, Task, TaxonomyNode, ToolCall)
-from . import llm, visibility
+from . import llm, visibility, ref_compare
 from ..models import PosttrainRecord
 
 tx = skills.video_taxonomy          # V6.1: our video taxonomy (3DCodeFactory structure, 10 domains / 56 leaves)
@@ -64,7 +64,11 @@ def va_projects_dir() -> Path:
 
 
 def _v6(e: Execution) -> dict:
-    return dict((e.output or {}).get("v6") or {})
+    v=dict((e.output or {}).get("v6") or {})
+    if v and not v.get("demo"):
+        v.setdefault("environment_id","video_agent")
+        v.setdefault("environment_version","legacy-unrecorded")
+    return v
 
 
 def _set_v6(e: Execution, **kw) -> None:
@@ -711,7 +715,7 @@ def task_detail(s: Session, task_id: str) -> dict:
     sample = next((x for x in (vers[0]["samples"] if vers else []) if x["task_id"] == t.id), None)
     return {"id": t.id, "title": display_title(t), "prompt": t.prompt, "status": t.status, "status_zh": STATUS_ZH.get(t.status, t.status),
             "source": t.source, "source_zh": SOURCE_ZH.get(t.source, t.source), "origin": t.origin,
-            "generation_method": t.generation_method, "created_at": t.created_at, **c,
+            "parent_id": (t.constraints or {}).get("derived_for_gap"), "generation_method": t.generation_method, "created_at": t.created_at, **c,
             "requirement": None if req is None else {"id": req.id, "text": req.text, "source_zh": SOURCE_ZH.get(req.source, req.source)},
             "rubric": rubric, "runs": [_exec_row(s, e) for e in _task_runs(s).get(t.id, [])],
             "dataset": None if sample is None else {"version": vers[0]["version"], "split": sample["split"], "type": sample["type"],
@@ -909,7 +913,9 @@ def _traces(d: Path) -> list[dict]:
 
 
 def estimate_cost_cny(target_s: float, resolution: str = "720P", anchors: int = 6) -> dict:
-    rate = HAPPYWAN_CNY_PER_S.get(resolution.upper(), 0.72)
+    if resolution not in HAPPYWAN_CNY_PER_S:
+        raise ValueError("无效分辨率")
+    rate = HAPPYWAN_CNY_PER_S[resolution]
     video = round(max(target_s, 10) * rate * 1.15, 2)          # 15% for a re-rendered segment
     images = round(anchors * IMAGE_CNY, 2)
     return {"video_cny": video, "image_cny": images, "llm_cny": 1.0, "total_cny": round(video + images + 1.0, 2),
@@ -1056,7 +1062,7 @@ def _trim(v, n: int = 1500):
 
 def recover_runs(s):
     for rec in s.scalars(select(PosttrainRecord).where(PosttrainRecord.kind == "v6_real_run")):
-        if rec.data.get("status") == "running":
+        if rec.data.get("status") in ("running","paused"):
             rec.data = {**rec.data, "status": "interrupted", "error": "Studio 已重启，出片后可从候选列表导入"}
 
 
@@ -1065,43 +1071,89 @@ def recent_runs(s):
     return records(s, "v6_real_run")
 
 
+def rollout_estimate(target, resolution, rollouts):
+    if type(rollouts) is not int or not 1 <= rollouts <= int(os.getenv("PDSA_MAX_ROLLOUTS", "8")):
+        raise ValueError("轨迹数超出允许范围")
+    est = estimate_cost_cny(target,resolution)
+    return {**est, "rollouts":rollouts, "unit_cny":est["total_cny"], "total_cny":round(est["total_cny"]*rollouts,2)}
+
+
 def start_real_run(s: Session, task_id: str, *, confirm_cost: bool = False, cap_cny: float | None = None,
-                   resolution: str = "720P") -> dict:
+                   resolution: str = "720P", rollouts: int = 1) -> dict:
     """Explicit real-film mode (B3): estimate first, refuse above the cap unless confirmed, then drive the agent in a thread."""
     t = s.get(Task, task_id)
     if t is None or t.status != "published" or tx.is_edit(t.prompt) or t.id in visibility.hidden_task_ids(s):
         raise ValueError("只有已发布的正式任务可以跑真实成片（草稿先在任务与分类页确认）")
     target = float(((t.expected_deliverables or {}).get("film") or {}).get("duration_s") or _duration_of(t.prompt) or 60)
-    est = estimate_cost_cny(target, resolution)
+    from .pdsa_env import VideoAgent, LIMIT
+    est = VideoAgent.estimate(target, resolution, rollouts)
     cap = float(cap_cny or COST_CAP_CNY)
     if est["total_cny"] > cap and not confirm_cost:
         return {"started": False, "needs_confirm": True, "estimate": est,
-                "reason": f"预计 ¥{est['total_cny']} 超过单条上限 ¥{cap:g}，需要确认后才会开始"}
+                "reason": f"预计 ¥{est['total_cny']} 超过本组上限 ¥{cap:g}，需要确认后才会开始"}
     try:
-        requests.get(f"{config.VIDEO_AGENT_URL}/api/meta", timeout=3).raise_for_status()
+        meta = requests.get(f"{config.VIDEO_AGENT_URL}/api/meta", timeout=3)
+        meta.raise_for_status()
+        info = meta.json()
+        actual = info["settings"]["video_resolution"]
+        version = info["version"]["app_version"]
+        if actual != resolution:
+            return dict(started=False,estimate=est,reason=f"视频 Agent 当前为 {actual}，请按该档重新估算")
     except Exception as e:  # noqa: BLE001
         return {"started": False, "estimate": est, "reason": f"连不上视频 Agent（{config.VIDEO_AGENT_URL}）：{str(e)[:80]}"}
     run_id = new_id("v6run")
-    initial = dict(task_id=task_id, status="running", started_at=time.time(), estimate=est, cap_cny=cap)
+    rb = rubric_of(s,t)
+    if rb.generator != rbk.GENERATOR_VIDEO:
+        rb = build_rubric(s,t,"多轨迹组固定版本")
+    shared = dict(rollout_group_id=run_id,rollouts=rollouts,environment_id="video_agent",environment_version=version,rubric_id=rb.id)
+    initial = dict(task_id=task_id, status="running", started_at=time.time(), estimate=est, cap_cny=cap, **shared)
     s.add(PosttrainRecord(id=run_id, kind="v6_real_run", ref=task_id, data=initial))
     s.commit()  # Make the run visible before the worker starts.
 
     def finish(**fields):
         from ..core.db import session
         with session() as db:
-            db.get(PosttrainRecord, run_id).data = {**initial, **fields}
+            rec=db.get(PosttrainRecord,run_id)
+            if rec.data.get("status")=="cancelled" or (rec.data.get("status")=="paused" and fields.get("status")=="running"):
+                fields["status"]=rec.data["status"]
+            rec.data={**rec.data,**fields}
 
     def work():
         from . import posttrain
         from ..core.db import session as db
+        completed = []
+        total = 0
         try:
-            p, _tr, secs = posttrain.drive_agent(t, media="real", timeout_s=3600)
-            spent = float((p.get("cost") or {}).get("spent_cny") or 0)
-            with db() as s2:
-                r = import_project(s2, p["id"], task_id=task_id, origin="v6-real-run")
-            finish(status="done", execution_id=r["execution_id"], project_id=p["id"], seconds=secs, spent_cny=spent)
-        except Exception as e:  # noqa: BLE001
-            finish(status="failed", error=str(e)[:300])
+            for index in range(1,rollouts+1):
+                if index>1 and total + est["unit_cny"] > max(cap,est["total_cny"]):
+                    raise ValueError("已用费用加下一条预估超出本组预算，停止后续轨迹")
+                while True:
+                    with LIMIT:
+                        state=VideoAgent.status(run_id)["status"]
+                        if state=="running":
+                            p, _tr, secs = VideoAgent.start(t,resolution,target,version)
+                            break
+                        if state!="paused":
+                            return
+                    time.sleep(1)
+                spent = float((p.get("cost") or {}).get("spent_cny") or 0)
+                total += spent
+                if not (p.get("output") or {}).get("video"):
+                    raise ValueError("未取得成片，停止后续轨迹")
+                delta = round(spent/est["unit_cny"]-1,4)
+                with db() as s2:
+                    r = VideoAgent.collect(s2,p["id"],task_id)
+                    if r["existing"]:
+                        raise ValueError("重复项目，停止导入")
+                    _set_v6(s2.get(Execution,r["execution_id"]), **shared, rollout_index=index,
+                            estimated_cny=est["unit_cny"], requested_resolution=resolution,
+                            cost_deviation=delta, cost_warning=abs(delta)>0.2)
+                completed.append(dict(index=index,execution_id=r["execution_id"],project_id=p["id"],seconds=secs,
+                                      cost_cny=spent, cost_deviation=delta, cost_warning=abs(delta)>0.2))
+                finish(status="done" if index==rollouts else "running",execution_id=r["execution_id"],project_id=p["id"],
+                       seconds=sum(x["seconds"] for x in completed),completed=completed,spent_cny=round(total,2))
+        except Exception as e:
+            finish(status="failed",error=str(e)[:300],completed=completed,spent_cny=round(total,2))
 
     threading.Thread(target=work, daemon=True).start()
     return {"started": True, "run_id": run_id, "estimate": est}
@@ -1277,9 +1329,10 @@ def _omni_slice(path: Path, start: float, dur: float) -> bytes:
     return data
 
 
-def _omni_call(prompt: str, clip: bytes, timeout: float = 180) -> dict | list:
+def _omni_call(prompt: str, clip: bytes, timeout: float = 180, *, images=()) -> dict | list:
     body = {"model": OMNI_MODEL, "stream": True, "stream_options": {"include_usage": True}, "modalities": ["text"], "messages": [{"role": "user", "content": [
         {"type": "video_url", "video_url": {"url": "data:;base64," + base64.b64encode(clip).decode()}},
+        *[{"type":"image_url","image_url":{"url":url}} for url in images],
         {"type": "text", "text": prompt}]}]}
     text = []
     with requests.post(f"{config.DASHSCOPE_BASE}/compatible-mode/v1/chat/completions", json=body, stream=True, timeout=timeout,
@@ -1445,7 +1498,14 @@ def annotate(s: Session, e: Execution, mode: str = "auto", *, reuse: Annotation 
     if not fx.get("demo") and v.get("project_id"):
         project = load_va_project(v["project_id"])[1]
         for row in film_rows:
-            attribute_refs(project, results[row["code"]])
+            key = row["code"]
+            attribute_refs(project, results[key])
+            if use and not reuse and os.getenv("PDSA_COMPARE_REFS")=="1" and ref_compare.eligible(results[key]):
+                try:
+                    results[key] = ref_compare.compare(load_va_project(v["project_id"])[0],project,results[key],
+                                                       film_path(e),_omni_call,_omni_slice)
+                except Exception as err:
+                    results[key]["reference_warning"] = str(err)[:120]
     summary = ank.combine(rows, results)
     if board["ok"] is False:
         summary["review_reasons"].append(f"分镜字段：{board['reason']}")
@@ -1570,7 +1630,7 @@ def _exec_row(s: Session, e: Execution) -> dict:
     v = _v6(e)
     t = s.get(Task, e.task_id)
     c = task_category(t) if t else {}
-    return {"id": e.id, "task_id": e.task_id, "task": t.prompt[:80] if t else "", "title": (v.get("title") or "") if (v.get("demo") or t is None) else display_title(t),   # V6.2: one readable name; demo samples keep theirs
+    return {**{k:v.get(k) for k in ("cost_warning","estimated_cny","cost_deviation","rollout_index","rollout_group_id","resolution","environment_version")}, "id": e.id, "task_id": e.task_id, "task": t.prompt[:80] if t else "", "title": (v.get("title") or "") if (v.get("demo") or t is None) else display_title(t),   # V6.2: one readable name; demo samples keep theirs
             "data_kind": v.get("data_kind") or (DEMO if v.get("demo") else REAL), "demo": bool(v.get("demo")),
             "label_status": v.get("label_status"), "verdict": v.get("verdict"), "score": v.get("score"),
             "review_kind": v.get("review_kind"), "cost_cny": v.get("cost_cny"), "latency_s": e.latency_s,
@@ -1598,10 +1658,11 @@ def execution_detail(s: Session, exe_id: str) -> dict:
           s.scalars(select(ToolCall).where(ToolCall.execution_id == e.id).order_by(ToolCall.seq))]
     ann = s.get(Annotation, v["annotation_id"]) if v.get("annotation_id") else None
     hr = s.get(HumanReview, v["review_id"]) if v.get("review_id") else None
+    checked = ref_compare.cached(v.get("project_id"),ann.results) if ann else []
     return {**_exec_row(s, e), "online": models_on(), "events": ev, "tool_calls": tc, "film_url": f"/api/line/film/{e.id}" if film_path(e) else "",
-            "annotation": None if ann is None else {"id": ann.id, "results": ann.results, "score": round(ann.weighted_score * 100, 1),
+            "annotation": None if ann is None else {"id": ann.id, "results": checked, "score": round(ann.weighted_score * 100, 1),
                                                     "hard_pass": ann.hard_pass, "verdict": ann.verdict, "review_reasons": ann.review_reasons,
-                                                    "failure_stage": ann.failure_category, "confidence": ann.confidence,
+                                                    "failure_stage": next((x["failure_stage"] for x in checked if x.get("reference_check")),ann.failure_category), "confidence": ann.confidence,
                                                     "judge_version": ann.judge_version, "layer1": (ann.stage_verdicts or {}).get("layer1"),
                                                     "board": (ann.stage_verdicts or {}).get("board"), "calls": (ann.stage_verdicts or {}).get("calls"),
                                                     "film": (ann.stage_verdicts or {}).get("film"), "models": (ann.stage_verdicts or {}).get("models")},
@@ -1619,7 +1680,7 @@ def attribution(s: Session) -> dict:
         if not ann:
             continue
         bucket = out[DEMO if v.get("demo") else REAL]
-        for x in ann.results:
+        for x in ref_compare.cached(v.get("project_id"),ann.results):
             if x.get("verdict") == "fail" and x.get("failure_stage"):
                 bucket["stages"][x["failure_stage"]] = bucket["stages"].get(x["failure_stage"], 0) + 1
                 o = {"agent": "Agent 流程", "model": "底层模型"}.get(x.get("failure_owner"), "其他")
@@ -1739,8 +1800,9 @@ def overview(s: Session) -> dict:
     demo = [e for e in ex if _v6(e).get("demo")]
     vers = versions(s)
     cov = coverage(s)
-    return {"tasks": {"published": sum(r["published"] for r in cov["rows"]), "draft": sum(r["draft"] for r in cov["rows"]),
-                      "gaps": len(cov["gaps"]), "subclasses": len(cov["rows"])},
+    from . import pdsa
+    return {"pdsa":pdsa.overview(s),"tasks": {"published": sum(r["published"] for r in cov["rows"]), "draft": sum(r["draft"] for r in cov["rows"]),
+                      "gaps": len(cov["gaps"]), "covered":sum(r["published"]>0 for r in cov["rows"]), "subclasses": len(cov["rows"])},
             "runs": {"real": len(real), "real_films": sum(1 for e in real if film_path(e)), "demo": len(demo),
                      "spent_cny": round(sum(float(_v6(e).get("cost_cny") or 0) for e in real), 2)},
             "labels": {"candidates": len(candidates(s)), "annotated": sum(1 for e in ex if _v6(e).get("annotation_id")),

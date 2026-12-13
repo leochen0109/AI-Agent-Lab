@@ -1,7 +1,7 @@
 """V6 post-training data line API (产品优化方案 B1-B4). Mounted under /api/line."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 
@@ -208,14 +208,17 @@ def run_detail(exe_id: str):
 
 
 @line.get("/estimate/{task_id}")
-def estimate(task_id: str, resolution: str = "720P"):
+def estimate(task_id: str, resolution: str = "720P", rollouts: int = 1):
     from ..models import Task
     with session() as s:
         t = s.get(Task, task_id)
         if t is None:
             raise HTTPException(404)
         target = float(((t.expected_deliverables or {}).get("film") or {}).get("duration_s") or v6line._duration_of(t.prompt) or 60)
-        return {"task_id": task_id, "target_s": target, **v6line.estimate_cost_cny(target, resolution)}
+        try:
+            return {"task_id": task_id, "target_s": target, **v6line.rollout_estimate(target, resolution,rollouts)}
+        except ValueError as e:
+            raise HTTPException(400,str(e))
 
 
 @line.post("/runs/real")
@@ -223,7 +226,7 @@ def run_real(body: dict = Body(...)):
     with session() as s:
         try:
             return v6line.start_real_run(s, body["task_id"], confirm_cost=bool(body.get("confirm_cost")),
-                                         cap_cny=body.get("cap_cny"), resolution=body.get("resolution") or "720P")
+                                         rollouts=body.get("rollouts",1), resolution=body.get("resolution") or "720P")
         except ValueError as e:
             raise HTTPException(400, str(e))
 
@@ -245,7 +248,12 @@ def run_import(body: dict = Body(...)):
             task_id = body.get("task_id") or ""
             if task_id and not any(t["id"] == task_id for t in v6line.runnable(s)):
                 raise HTTPException(400, "任务不可执行")
-            return v6line.import_project(s, pid, task_id=task_id)
+            run=v6line.import_project(s,pid,task_id=task_id)
+            if body.get("auto_label") is True and not run.get("existing"):
+                if v6line.models_on() and body.get("confirm_cost") is not True:
+                    raise HTTPException(400,"在线标注需要先确认费用")
+                run["label"]=v6line.label(s,_exe(s,run["execution_id"]),"auto")
+            return run
         except FileNotFoundError:
             raise HTTPException(404, "视频 Agent 里找不到这个项目")
 
@@ -325,3 +333,144 @@ def harbor_zip(version_id: str = ""):
             raise HTTPException(400, str(e))
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="harbor_v{meta.get("version")}.zip"'})
+
+
+@line.get("/pdsa/groups")
+@line.get("/pdsa/export.jsonl")
+def pdsa_groups(request: Request, kind: str = "demo"):
+    from ..services import pdsa
+    if kind not in ("real","demo"):
+        raise HTTPException(400,"未知数据类型")
+    with session() as s:
+        groups = pdsa.demo(s) if kind=="demo" else pdsa.real(s)
+        if request.url.path.endswith(".jsonl"):
+            return Response(pdsa.export(groups),media_type="application/x-ndjson",
+                            headers={"Content-Disposition": f'attachment; filename="rl-rollouts-v1-{kind}.jsonl"'})
+        return {"groups":groups,"releases":[x.id for x in pdsa.releases(s,kind)]}
+
+
+@line.post("/pdsa/derive")
+def batch_derive(body: dict = Body(...)):
+    n,limit=body.get("n",1),body.get("limit",12)
+    if type(n)!=int or type(limit)!=int or not 1<=n<=5 or not 1<=limit<=100:
+        raise HTTPException(400,"每叶 1–5 条，单批最多 100 条")
+    with session() as s:
+        rows=[]
+        for gap in v6line.coverage(s)["gaps"]:
+            count=min(n,limit-len(rows),gap["gap"]-gap["draft"])
+            if count>0:
+                rows.extend(v6line.derive(s,gap["id"],count,"off")["drafts"])
+            if len(rows)>=limit:
+                break
+        return dict(drafts=rows,method="离线批量",rule="按叶子缺口扣除已有草稿，费用 ¥0")
+
+
+@line.post("/pdsa/reject")
+def reject_drafts(body:dict=Body(...)):
+    reason=str(body.get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(400,"请填驳回原因")
+    with session() as s:
+        ids=set(body.get("ids") or []) & {x["id"] for x in v6line.drafts(s)}
+        for tid in ids:
+            t=s.get(v6line.Task,tid)
+            t.status="rejected"
+            t.constraints={**t.constraints,"reject_reason":reason[:300]}
+        return {"rejected":sorted(ids)}
+
+
+@line.post("/pdsa/review")
+@line.post("/pdsa/freeze")
+def pdsa_review(request:Request,body:dict=Body(...)):
+    from ..services import pdsa
+    kind=body.get("kind")
+    if kind not in ("demo","real"):
+        raise HTTPException(400,"数据类型无效")
+    with session() as s:
+        groups=pdsa.demo(s) if kind=="demo" else pdsa.real(s)
+        try:
+            if request.url.path.endswith("/freeze"):
+                return {"version":pdsa.freeze(s,groups,kind)}
+            return pdsa.choose(s,groups,body)
+        except ValueError as err:
+            raise HTTPException(400,str(err))
+
+
+@line.get("/pdsa/release/{version}")
+def pdsa_release(version:str):
+    from ..services import pdsa,visibility
+    with session() as s:
+        rec=s.get(v6line.PosttrainRecord,version)
+        if not rec or rec.kind!="pdsa_train":
+            raise HTTPException(404,"版本不存在")
+        hidden=visibility.hidden_task_ids(s)
+        items=[x for x in rec.data["items"] if x["task_id"] not in hidden
+               and x.get("source",{}).get("task_id") not in hidden]
+        return Response(pdsa.export(items),media_type="application/x-ndjson",
+                        headers={"Content-Disposition":f'attachment; filename="{rec.id}.jsonl"'})
+
+
+@line.get("/pdsa/audit")
+def audit_view():
+    from ..services import pdsa_audit
+    with session() as s:
+        return pdsa_audit.metrics(s)
+
+
+@line.post("/pdsa/audit")
+def audit_submit(body:dict=Body(...)):
+    from ..services import pdsa_audit
+    with session() as s:
+        try:
+            return pdsa_audit.submit(s,body)
+        except ValueError as err:
+            raise HTTPException(400,str(err))
+
+
+@line.get("/pdsa/environments")
+def environments():
+    from ..services.pdsa_env import inventory
+    with session() as s:
+        return inventory(s)
+
+
+@line.post("/pdsa/control/{run_id}")
+def control_run(run_id:str,body:dict=Body(...)):
+    from ..services.pdsa_env import control
+    with session() as s:
+        try:
+            return control(s,run_id,body.get("action"))
+        except ValueError as err:
+            raise HTTPException(400,str(err))
+
+# Studio keeps the production session read-only, even during demo publication.
+@line.get("/studio/state")
+def studio_state():
+    from ..services import studio
+    with session() as s:
+        return studio.state(s)
+
+
+@line.post("/studio/{operation}")
+def studio_operation(operation: str, body: dict = Body(...)):
+    from ..services import studio
+    try:
+        if operation == "preview-rubric":
+            return studio.preview(body.get("prompt"), body.get("category"))
+        with session() as s:
+            if operation == "review":
+                return studio.review(s, body)
+            if operation == "decision":
+                return studio.decide(s, body)
+            with studio.events() as db:
+                tasks = studio.catalog(s, db)
+            if operation == "analyze-query":
+                return studio.analyze(body.get("prompt"), tasks, body.get("target"))
+            if operation == "derive":
+                return {"rows": studio.derive(body, tasks)}
+            if operation == "scale":
+                return studio.scale(body.get("prompt"), tasks)
+            raise HTTPException(404, "未知工作台操作")
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+

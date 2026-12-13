@@ -455,3 +455,10 @@ class PosttrainRecord(Entity, Base):
     kind: Mapped[str] = mapped_column(String(16), index=True)        # taskgen / loop
     ref: Mapped[str] = mapped_column(String(40), index=True, default="")
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class Environment(Entity,Base):
+    __tablename__="environments"
+    name: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(40))
+    capabilities: Mapped[dict] = mapped_column(JSON,default=dict)

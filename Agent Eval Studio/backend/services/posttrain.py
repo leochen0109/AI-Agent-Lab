@@ -398,12 +398,17 @@ def fetch_project(pid: str) -> tuple[dict, dict]:
     return p, tr
 
 
-def drive_agent(task: Task, media: str = "mock", timeout_s: float = 1500) -> tuple[dict, dict, float]:
+def drive_agent(task: Task, media: str = "mock", timeout_s: float = 1500, *, resolution="", target_s=None, environment_version="") -> tuple[dict, dict, float]:
     """Create a Video Agent project for the task, send the brief, wait until the agent stops. Returns (project, traces, s)."""
     B = config.VIDEO_AGENT_URL
     meta = requests.get(f"{B}/api/meta", timeout=5).json()
     body = {"brief": task.prompt, "media_mode": "mock" if media != "real" else "real"}
     t0 = time.time()
+    if resolution:
+        actual = (meta.get("settings") or {}).get("video_resolution")
+        if actual != resolution or (meta.get("version") or {}).get("app_version") != environment_version:
+            raise ValueError(f"环境版本或分辨率已变化，Agent 当前为 {actual}，请重新估算")
+        body.update(video_resolution=resolution, target_duration=target_s)
     pid = requests.post(f"{B}/api/projects", json=body, timeout=60).json()["id"]
     requests.post(f"{B}/api/projects/{pid}/chat", json={"text": task.prompt}, timeout=30).raise_for_status()
     time.sleep(1.0)

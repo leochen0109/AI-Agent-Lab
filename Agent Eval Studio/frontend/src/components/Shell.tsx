@@ -23,9 +23,11 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => { setNavOpen(false); }, [path]);
   const meta = useApi("/meta", 15000);
-  const reviews = useApi<any[]>("/reviews", 10000);
-  // 2026-12-08 cleanup: the badge counts the release in focus; legacy V4 items wait behind the toggle on /reviews/
-  const pendingReviews = (reviews.data || []).filter((r) => !r.legacy).length;
+  const branch=NAV[1].items.some(([href,,,also])=>[href,...(also||[])].some(h=>path.startsWith(h.replace(/\/$/,""))));
+  const [expanded,expand]=useState(branch);
+  useEffect(()=>{if(branch) expand(true)},[branch]);
+  const reviews=useApi<any>(expanded?"/line/runs":null,30000);
+  const pendingReviews=(reviews.data?.runs||[]).filter((r:any)=>!r.demo&&r.has_film&&!r.excluded&&r.label_status==="needs_review").length;
 
   useEffect(() => {
     const t = (localStorage.getItem("ldps-theme-v62") as any) || "light";
@@ -48,26 +50,27 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       <aside className={`w-[240px] shrink-0 border-r hair fixed md:sticky top-0 left-0 z-40 h-screen flex flex-col transition-transform md:translate-x-0 ${navOpen ? "translate-x-0" : "-translate-x-full"}`}
         style={{ background: "var(--panel)" }} data-testid="sidebar">
         <div className="px-4 h-14 flex items-center gap-2.5 border-b hair">
-          <div className="w-8 h-8 rounded-lg grid place-items-center text-[14px] font-bold" style={{ background: "var(--accent)", color: "var(--accent-ink)" }}>E</div>
+          <div className="w-8 h-8 rounded-lg grid place-items-center text-[14px] font-bold" style={{ background: "var(--accent)", color: "var(--accent-ink)" }}>P</div>
           <div className="leading-tight">
-            <div className="text-[13.5px] font-semibold tracking-[-0.01em]">Agent Eval Studio</div>
-            <div className="text-[11.5px] faint">后训练数据闭环</div>
+            <div className="text-[13.5px] font-semibold tracking-[-0.01em]">PDSA Studio</div>
+            <div className="text-[11.5px] faint">Agent 后训练数据生产平台</div>
           </div>
         </div>
         <div className="px-2.5 pt-3"><GuidedDemoButton className="btn btn-sm w-full justify-center demo-trigger" testId="demo-open-sidebar" /></div>
         <nav className="flex-1 overflow-y-auto scroll-thin px-2.5 py-3 space-y-4">
-          {NAV.map((g) => (
+          {NAV.map((g,i) => (
             <div key={g.group}>
-              {g.group && <div className="px-2 mb-1 text-[12px] faint">{tr(g.group)}</div>}
-              {g.items.map(([href, label, d, also]) => (
+              {i===0 ? <div className="px-2 mb-1 text-[12px] font-semibold">{g.group}</div> :
+                <button className="px-2 mb-1 text-[12px] faint h-8" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"▾":"▸"} {g.group}</button>}
+              {(i===0||expanded) && g.items.map(([href, label, d, also]) => (
                 <Link key={href} href={href} className="flex items-center gap-2.5 px-2.5 h-9 rounded-md text-[13.5px] transition-colors hover:bg-[var(--panel-2)]"
                   data-testid={`nav-${href.replace(/\//g, "") || "overview"}`} data-demo-nav={activeNav === href ? "on" : undefined}
                   style={{ ...(active(href, also) ? { background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 } : { color: "var(--ink-2)" }),
                     ...(activeNav === href ? { boxShadow: "0 0 0 2px var(--accent)" } : {}) }}>
                   <NavIcon d={d} />
                   <span className="flex-1">{tr(label)}</span>
-                  {label === "数据标注" && pendingReviews > 0 && (
-                    <span className="text-[11px] num px-1.5 rounded-full" data-testid="nav-review-count" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>{pendingReviews}</span>
+                  {href==="/labeling/" && pendingReviews > 0 && (
+                    <span className="text-[11px] num px-1.5 rounded-full" data-testid="nav-review-count" style={{ background: "var(--panel-2)", color: "var(--ink-3)" }}>{pendingReviews}</span>
                   )}
                 </Link>
               ))}
@@ -81,8 +84,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
             <span>{tr("Settings")}</span></Link>
           <div className="flex items-center gap-2" title={m?.video_agent?.url}>
             <span className="dot" style={{ background: agentOk ? "var(--good)" : "var(--ink-3)" }} />
-            <span className="muted">{tr("Real agent (万镜)")}</span>
-            <span className="ml-auto faint">{tr(agentOk ? "online" : "offline")}</span>
+            <span className="muted">运行环境：{agentOk?"万镜 Agent 已连接":"独立模式"}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="dot" style={{ background: m?.llm_available ? "var(--good)" : "var(--ink-3)" }} />
@@ -102,7 +104,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       <main className="flex-1 min-w-0">
         <div className="md:hidden sticky top-0 z-20 h-12 px-3 flex items-center gap-2 border-b hair" style={{ background: "var(--panel)" }}>
           <button className="btn btn-sm btn-ghost" onClick={() => setNavOpen(!navOpen)} aria-label={tr("Menu")} aria-expanded={navOpen} data-testid="nav-toggle">☰</button>
-          <span className="text-[13px] font-semibold">Agent Eval Studio</span>
+          <span className="text-[13px] font-semibold">PDSA Studio</span>
         </div>
         <div className="max-w-[1440px] mx-auto px-4 md:px-7 py-6">{children}</div>
       </main>

@@ -51,6 +51,8 @@ def init_db() -> None:
     from .. import domains
     with session() as s:
         domains.sync(s)
+        from ..services import pdsa_env
+        pdsa_env.register(s)
     with session() as s:
         from ..services import taxonomy_v2
         taxonomy_v2.tag_all(s)       # additive: level-3 nodes and tags for requirements that have none yet

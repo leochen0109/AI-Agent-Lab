@@ -1,9 +1,10 @@
 import "./globals.css";
+import "./workshop.css";
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 
 export const metadata: Metadata = {
-  title: "Agent Eval Studio · LLM Data Processing Solution",
+  title: "PDSA Studio · Agent 后训练数据生产平台",
   description: "Agent evaluation & continuous improvement platform. First scenario: Video Agent.",
 };
 
@@ -12,7 +13,7 @@ const themeScript = `try{var t=localStorage.getItem('ldps-theme-v62')||'light';d
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="zh-CN" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

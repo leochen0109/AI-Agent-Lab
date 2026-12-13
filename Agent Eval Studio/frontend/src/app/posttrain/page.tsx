@@ -42,7 +42,7 @@ export default function PostTrain() {
   const setTab = (t: TabKey) => setQuery({ tab: t === "gen" ? null : t }, true);
   return (
     <div className="fade-in">
-      <PageHead title="后训练数据闭环" sub="为后训练提供多样任务、可解释的评测标准和带分数的执行轨迹：分类派生任务 → 自动生成 Rubric → Agent 执行 → 打分 → 验证数据有效性 → 导出" />
+      <PageHead title="Agent 后训练数据生产平台" sub="为后训练提供多样任务、可解释的评测标准和带分数的执行轨迹：分类派生任务 → 自动生成 Rubric → Agent 执行 → 打分 → 验证数据有效性 → 导出" />
       <Flow tab={tab} onTab={setTab} />
       <div className="mb-4"><Tabs value={tab} onChange={setTab} items={TABS} /></div>
       {tab === "gen" && <GenTab />}
@@ -230,7 +230,7 @@ function RunView({ r }: { r: any }) {
           <Kpi label="片段 / 镜头" value={`${r.segments.length} / ${r.segments.reduce((a: number, g: any) => a + (g.shots?.length || 0), 0)}`} sub="一次生成一个片段" />
           <Kpi label="判分规则" value="wf-rules-v6" sub="只读 Agent 的产物，不信任其自检" />
         </div>
-        {film && <Card title="成片（执行证据，不参与打分）"><video src={film} controls className="w-full max-h-[360px] rounded-lg bg-black" /></Card>}
+        {film && <Card title="成片（执行证据，不参与打分）"><video src={film+"#t=1.5"} preload="metadata" controls className="w-full max-h-[360px] rounded-lg bg-black" /></Card>}
         <Card title="逐项打分" pad={false}>
           <table className="tbl"><thead><tr><th>维度</th><th>类型</th><th className="text-right">权重</th><th>分数</th><th>证据</th></tr></thead>
             <tbody>{r.rows.map((x: any) => (

@@ -160,7 +160,7 @@ export function TaskDrawer({ id, onClose }: { id: string; onClose: () => void })
             <div className="text-[11.5px] faint mono">{id}</div>
             <div className="text-[16px] font-semibold leading-snug" data-testid="task-drawer-title">{t ? t.title : "加载中…"}</div>
             {t && <div className="flex flex-wrap gap-1.5 mt-1.5">
-              <Chip tone={t.source === "real" ? "good" : undefined}>{t.source_zh}</Chip>
+              {t.parent_id&&<Chip>派生自 {t.parent_id}</Chip>}<Chip tone={t.source === "real" ? "good" : undefined}>{t.source_zh}</Chip>
               <Chip tone={t.status === "draft" ? "warn" : undefined}>{t.status_zh}</Chip>
               {t.dataset && <Chip tone="good">正式数据集 v{t.dataset.version} · {SPLIT_ZH[t.dataset.split] || t.dataset.split}</Chip>}
             </div>}
@@ -199,14 +199,14 @@ export function TaskDrawer({ id, onClose }: { id: string; onClose: () => void })
                       {e.label_status && <Chip tone={LABEL_ZH[e.label_status]?.[1]}>{LABEL_ZH[e.label_status]?.[0] || e.label_status}</Chip>}
                     </div>
                     {e.has_film && !e.demo && (
-                      <video src={`${API}/api/line/film/${encodeURIComponent(e.id)}`} controls preload="metadata" className="w-full rounded-md mt-2"
+                      <video src={`${API}/api/line/film/${encodeURIComponent(e.id)}#t=1.5`} controls preload="metadata" className="w-full rounded-md mt-2"
                         style={{ background: "#000", maxHeight: 260 }} data-testid={`task-film-${e.id}`} />)}
                     <div className="text-[12px] faint mt-1">
                       {[e.duration_s ? `成片 ${e.duration_s} 秒` : "", e.cost_cny != null ? `¥${e.cost_cny}` : "", e.created_at ? when(e.created_at) : ""].filter(Boolean).join(" · ")}
                     </div>
                     <div className="flex gap-2 mt-2">
-                      <Link className="btn btn-sm" href={`/executions/?tab=list&id=${encodeURIComponent(e.id)}`}>查看执行</Link>
-                      {e.label_status && <Link className="btn btn-sm" href={`/labeling/?id=${encodeURIComponent(e.id)}`}>查看标注</Link>}
+                      <Link className="btn btn-sm" href={`/executions/?tab=list&id=${encodeURIComponent(e.id)}#t=1.5`}>查看执行</Link>
+                      {e.label_status && <Link className="btn btn-sm" href={`/labeling/?id=${encodeURIComponent(e.id)}#t=1.5`}>查看标注</Link>}
                     </div>
                   </div>))}</div>)}
             </Section>

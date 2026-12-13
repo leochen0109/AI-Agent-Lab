@@ -311,7 +311,7 @@ def task_files(s: Session, task: Task, split: str = "") -> dict[str, str]:
                           "expected": c.expected, "evidence_required": c.evidence_required} for c in crit]}, ensure_ascii=False, indent=2),
         "tests/rubric.md": "\n".join(
             [f"# Checks for {task.title}", "",
-             "Studio scores a run with these criteria (hard = must pass, soft = weighted). Rule checks run in Agent Eval Studio; "
+             "Studio scores a run with these criteria (hard = must pass, soft = weighted). Rule checks run in PDSA Studio; "
              "this file is their description, not an executable verifier.", "",
              "| code | type | weight | stage | check |", "|---|---|---|---|---|"]
             + [f"| {c.code} | {c.type} | {c.weight} | {c.stage_id or '-'} | {c.description.replace('|', '/').replace(chr(10), ' ')} |" for c in crit]) + "\n",

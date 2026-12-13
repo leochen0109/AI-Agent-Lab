@@ -1,6 +1,8 @@
 "use client";
 // V6 Rev 4 (产品优化方案 B1-B4, 2026-12-12): the post-training data line in six Chinese pages.
 // Every block reads /api/line/*; real data and demo data are labelled on every row (Spec rule 7).
+import MainlineStudio from "./MainlineStudio";
+
 import Link from "next/link";
 import React, { useState } from "react";
 import { Card, Empty, ErrorBox, Kpi, Loading, PageHead } from "@/components/ui";
@@ -41,7 +43,7 @@ function Steps({ items, at, onAt, target }: { items: [string, string][]; at: num
     <div className="card p-3 mb-4 flex items-stretch gap-1.5 overflow-x-auto" data-testid="line-steps" data-demo-target={target}>
       {items.map(([t, s], i) => (
         <React.Fragment key={i}>
-          <button onClick={() => onAt(i)} data-testid={`line-step-${i + 1}`} className="flex-1 min-w-[130px] rounded-lg px-3 py-2 text-left transition-colors"
+          <button onClick={() => onAt(i)} data-testid={`line-step-${i + 1}`} className="flex-1 min-w-[108px] rounded-lg px-2 py-2 text-left transition-colors"
             style={at === i ? { background: "var(--accent-soft)", color: "var(--accent)" } : { background: "var(--panel-2)" }}>
             <div className="text-[13px] font-semibold">{i + 1}. {t}</div><div className="text-[11.5px] faint">{s}</div>
           </button>
@@ -50,6 +52,11 @@ function Steps({ items, at, onAt, target }: { items: [string, string][]; at: num
       ))}
     </div>
   );
+}
+
+function shortPrompt(prompt: string) {
+  const line = prompt.replace(/\s+/g, " ").trim();
+  return line.length > 36 ? line.slice(0, 36) + "…" : line;
 }
 
 function SkillTag({ name }: { name: string }) {
@@ -67,7 +74,8 @@ function SkillTag({ name }: { name: string }) {
         <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-6" onClick={() => setOpen(false)}>
           <div className="card max-w-[860px] w-full max-h-[80vh] overflow-auto p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between mb-3"><b>{it.path}</b><button className="btn btn-sm" onClick={() => setOpen(false)}>关闭</button></div>
-            <pre className="text-[12.5px] whitespace-pre-wrap leading-relaxed">{txt.data?.text || "加载中…"}</pre>
+            <div className="flex gap-2 mb-3"><Chip tone="accent">{it.name}</Chip><Chip>{it.version}</Chip></div>
+            {txt.error ? <ErrorBox error={txt.error}/> : <div className="text-[13px] whitespace-pre-wrap leading-6 break-words">{txt.data?.text?.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").trim() || "加载中…"}</div>}
           </div>
         </div>
       )}
@@ -77,46 +85,7 @@ function SkillTag({ name }: { name: string }) {
 
 // ================================================================== 总览
 export function OverviewV6() {
-  const o = useApi<any>("/line/overview", 15000);
-  if (o.error) return <ErrorBox error={o.error} />;
-  if (!o.data) return <Loading label="加载中" />;
-  const d = o.data;
-  const flow: [string, string, string, string][] = [
-    ["/tasks/", "任务与分类", `${d.tasks.published} 个任务 · ${d.tasks.gaps} 个叶子有缺口`, "B1"],
-    ["/rubrics/", "评分标准", "按内容形式和画面主体生成，带理由", "B2"],
-    ["/executions/", "任务执行", `${d.runs.real_films} 条真实成片 · ¥${d.runs.spent_cny}`, "B3"],
-    ["/labeling/", "数据标注", `${d.labels.reviewed} 条已完成标注与复核`, "B3"],
-    ["/datasets/", "数据集与交付", d.dataset ? `正式版本 v${d.dataset.version} · ${d.dataset.samples.length} 条` : "还没有正式版本", "B3+B4"],
-  ];
-  return (
-    <div className="fade-in" data-testid="overview-v6">
-      <PageHead title="后训练闭环总览" sub="为下游模型团队的后训练供给数据：多样的任务（分类派生）、多样的环境（视频 Agent 真实执行产出成片）、多样的评测（任务专属评分标准）" />
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" data-demo-target="v6-kpis">
-        <Kpi label="正式任务" value={d.tasks.published} sub={`草稿 ${d.tasks.draft} · ${d.tasks.subclasses} 个叶子中 ${d.tasks.gaps} 个有缺口`} href="/tasks/" />
-        <Kpi label="真实成片" value={d.runs.real_films} sub={`真实执行 ${d.runs.real} 次 · 花费 ¥${d.runs.spent_cny} · 演示样本 ${d.runs.demo}`} href="/executions/" />
-        <Kpi label="已完成标注与复核" value={d.labels.reviewed} sub={`待标注 ${d.labels.pending} · 待导入 ${d.labels.candidates} · 复核中 ${d.labels.needs_review}`} href="/labeling/" />
-        <Kpi label="最新正式数据集" value={d.dataset ? `v${d.dataset.version}` : "—"} sub={d.dataset ? `${d.dataset.samples.length} 条样本 · ${d.harbor ? (d.harbor.ok ? "Harbor 校验通过" : "Harbor 校验未通过") : "尚未导出"}` : "完成标注与复核后建版"} href="/datasets/" />
-      </div>
-      <Card title="闭环五步" sub="从上到下就是演示顺序" attrs={{ "data-demo-target": "v6-flow" }}>
-        <div className="flex items-stretch gap-1.5 overflow-x-auto">
-          {flow.map(([h, t, s, b], i) => (
-            <React.Fragment key={h}>
-              <Link href={h} className="flex-1 min-w-[150px] rounded-lg px-3 py-2.5 hover:opacity-90" style={{ background: "var(--panel-2)" }}>
-                <div className="text-[11px] faint">{b}</div>
-                <div className="text-[13.5px] font-semibold">{t}</div>
-                <div className="text-[12px] muted mt-0.5">{s}</div>
-              </Link>
-              {i < flow.length - 1 && <div className="self-center faint">›</div>}
-            </React.Fragment>
-          ))}
-        </div>
-      </Card>
-      <Card title="Skill 体系" sub="确定性代码编排 + 版本化 Skill 沉淀标准；版本号写进每条产出记录" className="mt-4" attrs={{ "data-demo-target": "v6-skills" }}>
-        <div className="flex flex-wrap gap-2">{(d.skills || []).map((x: any) => <SkillTag key={x.name} name={x.name} />)}</div>
-        <div className="text-[12px] faint mt-3">{d.rule}</div>
-      </Card>
-    </div>
-  );
+  return <MainlineStudio />;
 }
 
 // ================================================================== B1 任务与分类
@@ -285,6 +254,14 @@ function B1Derive() {
     setBusy(true); setErr(undefined);
     try { setRes(await api("/line/b1/derive", { body: { sub: pick, n } })); dr.reload(); c.reload(); } catch (e) { setErr(e); } finally { setBusy(false); }
   };
+  const batch=async()=>{
+    setBusy(true);setErr(undefined);
+    try{setRes(await api("/line/pdsa/derive",{body:{n,limit:12}}));dr.reload();c.reload()}catch(e){setErr(e)}finally{setBusy(false)}
+  };
+  const reject=async(ids:string[])=>{
+    const reason=window.prompt("填写驳回原因（共 "+ids.length+" 条）");if(!reason?.trim())return;
+    try{await api("/line/pdsa/reject",{body:{ids,reason}});dr.reload();c.reload()}catch(e){setErr(e)}
+  };
   const [published,setPublished] = useState<string[]>([]);
   const confirm = async (ids: string[]) => { await api("/line/b1/confirm", { body: { ids } }); setPublished(ids); dr.reload(); c.reload(); };
   return (
@@ -296,6 +273,7 @@ function B1Derive() {
             {gaps.map((g: any) => <option key={g.id} value={g.id}>{g.dim_zh} · {g.name}（{g.published}/{c.data.target_per_sub}）</option>)}
           </select>
           <select className="select" style={{ width: 80 }} value={n} onChange={(e) => setN(+e.target.value)}>{[2, 3, 4].map((k) => <option key={k} value={k}>{k} 条</option>)}</select>
+          <button className="btn btn-sm" disabled={busy} onClick={batch}>批量补缺 · 最多 12 条 · ¥0</button>
           <button className="btn btn-sm btn-primary" onClick={go} disabled={busy || !pick} data-testid="derive-go">{busy ? "派生中…" : "派生"}</button>
         </div>
         <ErrorBox error={err} />
@@ -311,10 +289,11 @@ function B1Derive() {
       </Card>
       <Card title={`草稿 ${(dr.data?.drafts || []).length} 条`} sub="派生出的任务先进入草稿，确认后才能跑成片、进数据集"
         right={(dr.data?.drafts || []).length > 0 && <button className="btn btn-sm" onClick={() => confirm(dr.data.drafts.map((x: any) => x.id))} data-testid="confirm-all">全部确认</button>}>
+        {dr.data?.drafts?.length>0&&<button className="btn btn-sm" onClick={()=>reject(dr.data.drafts.map((x:any)=>x.id))}>批量驳回全部草稿</button>}
         {(dr.data?.drafts || []).length === 0 ? <Empty>还没有草稿</Empty> : dr.data.drafts.map((t: any) => (
           <div key={t.id} className="flex items-start gap-2 py-1.5 border-b hair last:border-0">
             <div className="flex-1 text-[13px]">{t.prompt}<div className="text-[11.5px] faint">{t.main_dim_zh} · {t.main_sub_zh}</div></div>
-            <button className="btn btn-sm" onClick={() => confirm([t.id])}>确认</button></div>))}
+            <button className="btn btn-sm" onClick={() => confirm([t.id])}>确认</button><button className="btn btn-sm" onClick={()=>reject([t.id])}>驳回</button></div>))}
       </Card>
     </div>
   );
@@ -340,14 +319,14 @@ export function B2Rubric() {
     <div data-testid="b2-rubric">
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <SkillTag name="rubric" />
-        <select className="input h-8 max-w-[420px]" value={a} onChange={(e) => setTid(e.target.value)} data-testid="b2-task">
-          {a && !list.some((t: any) => t.id === a) && r.data && <option value={a}>[{r.data.category.main_dim_zh}·{r.data.category.main_sub_zh}] {r.data.task.prompt.slice(0, 60)}</option>}
-          {list.map((t: any) => <option key={t.id} value={t.id}>[{t.main_dim_zh}·{t.main_sub_zh}] {t.prompt}</option>)}
+        <select className="select truncate min-w-0 max-w-[420px]" value={a} onChange={(e) => setTid(e.target.value)} data-testid="b2-task">
+          {a && !list.some((t: any) => t.id === a) && r.data && <option value={a}>[{r.data.category.main_dim_zh}·{r.data.category.main_sub_zh}] {shortPrompt(r.data.task.prompt)}</option>}
+          {list.map((t: any) => <option key={t.id} value={t.id}>[{t.main_dim_zh}·{t.main_sub_zh}] {shortPrompt(t.prompt)}</option>)}
         </select>
         <button className="btn btn-sm" onClick={regen} disabled={busy} data-testid="b2-regen">{busy ? "生成中…" : "现场重新生成"}</button>
         <span className="faint text-[12px]">对比：</span>
-        <select className="input h-8 max-w-[320px]" value={b} onChange={(e) => setCmp(e.target.value)} data-testid="b2-compare">
-          {list.filter((t: any) => t.id !== a).map((t: any) => <option key={t.id} value={t.id}>[{t.main_dim_zh}] {t.prompt}</option>)}
+        <select className="select truncate min-w-0 max-w-[320px]" value={b} onChange={(e) => setCmp(e.target.value)} data-testid="b2-compare">
+          {list.filter((t: any) => t.id !== a).map((t: any) => <option key={t.id} value={t.id}>[{t.main_dim_zh}] {shortPrompt(t.prompt)}</option>)}
         </select>
       </div>
       {r.data && <RubricCard v={r.data} />}
@@ -369,23 +348,24 @@ function RubricCard({ v, compact }: { v: any; compact?: boolean }) {
               {s.secondary?.length > 0 && <div className="text-[11.5px] faint">辅：{s.secondary.join("、")}</div>}
             </div>))}
         </div>)}
-      <table className="tbl" data-demo-target={compact ? undefined : "b2-table"}><thead><tr><th>类型</th><th>分组</th><th>检查什么</th><th>怎么查</th><th className="text-right">权重</th>{!compact && <th>为什么查</th>}{!compact && <th>为什么是这个权重</th>}</tr></thead>
+      <div className="overflow-x-auto"><table className="tbl line-compact rubric-table" data-demo-target={compact ? undefined : "b2-table"}><thead><tr><th>类型</th><th>分组</th><th>检查什么</th><th>怎么查</th><th className="text-right">权重</th>{!compact && <th>为什么查</th>}{!compact && <th>为什么是这个权重</th>}</tr></thead>
         <tbody>{v.rows.map((x: any) => (
           <tr key={x.code}>
             <td><Chip tone={x.type === "hard" ? "bad" : undefined}>{x.type === "hard" ? "硬性" : "软性"}</Chip></td>
-            <td className="text-[12px] whitespace-nowrap">{x.group}</td>
+            <td className="text-[12px]">{x.group}</td>
             <td className="text-[13px]">{x.description}</td>
-            <td className="text-[12px] whitespace-nowrap">{x.evaluation_scope === "film" ? <Chip tone="accent">成片</Chip> : <Chip>文本/轨迹</Chip>} <span className="faint mono">{x.verification}</span></td>
+            <td className="text-[12px]">{x.evaluation_scope === "film" ? <Chip tone="accent">成片</Chip> : <Chip>文本/轨迹</Chip>} <span className="faint mono">{x.verification}</span></td>
             <td className="text-right num font-semibold">{x.weight}</td>
             {!compact && <td className="text-[12px] muted max-w-[260px]">{x.rationale}</td>}
             {!compact && <td className="text-[12px] faint max-w-[260px]">{x.weight_source}</td>}
-          </tr>))}</tbody></table>
+          </tr>))}</tbody></table></div>
     </Card>
   );
 }
 
 // ================================================================== B3 任务执行
 export function RunStart() {
+  const envs=useApi<any[]>("/line/pdsa/environments");
   const ex = useApi<any>("/line/tasks/runnable");
   const films = useApi<any>("/line/runs/candidates");
   const requested = useQuery().get("task");
@@ -393,30 +373,40 @@ export function RunStart() {
   const options = (ex.data?.tasks || []).filter((t:any) => [t.id,t.prompt,t.source,t.main_dim_zh].join(" ").includes(search.trim()));
   const [tid, setTid] = useState("");
   const pick = options.find((t:any) => t.id === (tid || requested))?.id || options[0]?.id || "";
-  const est = useApi<any>(pick ? `/line/estimate/${pick}` : null);
+  const [count,setCount]=useState(1),[resolution,setResolution]=useState("1080P");
+  const est = useApi<any>(pick ? `/line/estimate/${pick}?resolution=${resolution}&rollouts=${count}` : null);
   const [res, setRes] = useState<any>();
   const [err, setErr] = useState<any>();
   const [pid, setPid] = useState("");
-  const st = useApi<any>(res?.run_id ? `/line/runs/real/${res.run_id}` : null, (d: any) => (d?.status === "running" ? 5000 : false));
+  const st = useApi<any>(res?.run_id ? `/line/runs/real/${res.run_id}` : null, (d: any) => (["running","paused"].includes(d?.status) ? 5000 : false));
   const start = async (confirm = false) => {
     setErr(undefined);
-    try { setRes(await api("/line/runs/real", { body: { task_id: pick, confirm_cost: confirm } })); } catch (e) { setErr(e); }
+    try { setRes({task_id:pick,...await api("/line/runs/real", { body: { task_id: pick, confirm_cost: confirm, resolution, rollouts:count } })}); } catch (e) { setErr(e); }
   };
   const imp = async () => { setErr(undefined); try { setRes({ imported: await api("/line/runs/import", { body: { project_id: pid.trim() } }) }); films.reload(); } catch (e) { setErr(e); } };
   return (
     <div className="grid lg:grid-cols-2 gap-3">
-      <Card title="发起真实成片运行" sub="明确开启的真实模式：先估算费用，单条超过上限需要确认；默认离线测试仍用模拟媒体">
+      {envs.data?.map(x=><Card key={x.id} title={x.id==="video_agent"?"万镜 Agent · 本地复刻":x.name} sub={x.id==="offline-plan"?"规划与规则评分 · 不调用模型":"分辨率与视频 Agent 当前设置一致时才能提交"}>
+        <span className="text-sm">{x.tasks} 个任务 · {x.runs} 条轨迹 · ¥{x.cost_cny}</span>
+        {x.id==="offline-plan"&&<Link className="ml-3 underline text-sm" href="/datasets/?tab=rl">轨迹排名 →</Link>}
+      </Card>)}
+      <Card title="发起真实成片运行" sub="明确开启的真实模式：先估算费用，整组超过上限需要确认；默认离线测试仍用模拟媒体">
         <input className="input w-full mb-2" placeholder="搜索任务、来源或主叶子" value={search} onChange={e=>setSearch(e.target.value)} />
         <select className="input h-8 w-full mb-2" value={pick} onChange={(e) => setTid(e.target.value)} data-testid="run-task">
           {options.map((t: any) => <option key={t.id} value={t.id}>[{t.source} · {t.main_dim_zh} · {t.has_real?"已执行":"未执行"}] {t.prompt}</option>)}
         </select>
-        {est.data && <div className="text-[13px] mb-3" data-testid="run-estimate">预计 <b>¥{est.data.total_cny}</b>（视频 ¥{est.data.video_cny}，{est.data.resolution} ¥{est.data.rate_cny_per_s}/秒 × 约 {est.data.target_s} 秒；图像 ¥{est.data.image_cny}；文本 ¥{est.data.llm_cny}）· 单条上限 ¥{est.data.cap_cny}</div>}
-        <button className="btn btn-primary btn-sm" disabled={!pick} onClick={() => start(false)} data-testid="run-start">开始真实运行</button>
+        <div className="flex gap-3 mb-2 text-sm"><label>分辨率 <select className="select" value={resolution} onChange={e=>{setResolution(e.target.value);setRes(null)}}>{["720P","1080P"].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>同任务轨迹数 <select className="select" value={count} onChange={e=>{setCount(Number(e.target.value));setRes(null)}}>{[1,2,3,4,5,6,7,8].map(n=><option key={n}>{n}</option>)}</select></label></div>
+        <ErrorBox error={est.error}/>
+        {est.data && <div className="text-[13px] mb-3" data-testid="run-estimate">¥{est.data.unit_cny} × {count} 条 · 合计 <b>¥{est.data.total_cny}</b>（单条视频 ¥{est.data.video_cny}，{est.data.resolution} ¥{est.data.rate_cny_per_s}/秒 × 约 {est.data.target_s} 秒；图像 ¥{est.data.image_cny}；文本 ¥{est.data.llm_cny}）· 整组确认线 ¥{est.data.cap_cny}</div>}
+        <button className="btn btn-primary btn-sm" disabled={!pick || !est.data || est.data.task_id!==pick || est.data.rollouts!==count || est.data.resolution!==resolution || st.data?.status==="running"} onClick={() => start(false)} data-testid="run-start">开始真实运行</button>
         <ErrorBox error={err} />
-        {res?.needs_confirm && <div className="mt-2 text-[13px]" style={{ color: "var(--warn)" }}>{res.reason} <button className="btn btn-sm" onClick={() => start(true)}>确认并开始</button></div>}
+        {res?.needs_confirm && res.task_id===pick && <div className="mt-2 text-[13px]" style={{ color: "var(--warn)" }}>{res.reason} <button className="btn btn-sm" onClick={() => start(true)}>确认并开始</button></div>}
         {res && res.started === false && !res.needs_confirm && <div className="mt-2 text-[13px]" style={{ color: "var(--bad)" }}>{res.reason}</div>}
         {ex.data?.recent?.filter((x:any)=>["running","interrupted"].includes(x.status) && x.id!==res?.run_id).map((x:any)=><p key={x.id}>{x.task_id} · {x.status} {x.error}</p>)}
-        {st.data && <div className="mt-2 text-[13px]">运行状态：{st.data.status}{st.data.execution_id ? ` · 已导入执行 ${st.data.execution_id}` : ""}{st.data.error ? ` · ${st.data.error}` : ""}</div>}
+        {["running","paused"].includes(st.data?.status)&&<div className="text-xs">操作仅影响后续轨迹，当前出片仍会计费。
+        {[st.data.status==="paused"?"resume":"pause","cancel"].map(k=><button key={k} className="btn btn-sm" onClick={async()=>{try{await api("/line/pdsa/control/"+res.run_id,{body:{action:k}});st.reload()}catch(e){setErr(e)}}}>{k==="resume"?"继续":k==="pause"?"暂停":"取消后续"}</button>)}</div>}
+        {st.data && <div className="mt-2 text-[13px]">运行状态：{st.data.status} · 已完成 {st.data.completed?.length||0}/{st.data.rollouts} · ¥{st.data.spent_cny??0}{st.data.execution_id ? ` · 已导入执行 ${st.data.execution_id}` : ""}{st.data.error ? ` · ${st.data.error}` : ""}</div>}
       </Card>
       <Card title="导入已完成的成片" sub="把视频 Agent 里已经跑完的项目作为正式任务的真实执行导入（不走「本地创建」同步，那类记录不进数据集）">
         <select className="input w-full mb-2" value={pid} onChange={e=>setPid(e.target.value)}><option value="">选择待导入成片，或手填 ID</option>
@@ -430,6 +420,10 @@ export function RunStart() {
   );
 }
 
+function scrollToRun(node: HTMLDivElement | null) {
+  node?.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
 export function RunList({ onOpen }: { onOpen?: (id: string) => void }) {
   const r = useApi<any>("/line/runs", 10000);
   const q = useQuery();
@@ -439,13 +433,17 @@ export function RunList({ onOpen }: { onOpen?: (id: string) => void }) {
   const rows = r.data.runs;
   return (
     <div>
+      {open && <div className="mb-4 scroll-mt-16" key={open} ref={scrollToRun}>
+        <button className="btn btn-sm mb-2" onClick={()=>setOpen("")}>收起详情</button>
+        <RunDetail id={open} />
+      </div>}
       <Card title={`执行记录 ${rows.length} 条`} sub="成片、轨迹与费用；真实数据和演示数据分开标识" attrs={{ "data-demo-target": "run-list" }}>
         {rows.length === 0 ? <Empty>还没有执行记录</Empty> :
-          <table className="tbl"><thead><tr><th>数据</th><th>任务</th><th>类别</th><th>成片</th><th>费用</th><th>用时</th><th>标注</th><th>结论</th><th /></tr></thead>
+          <div className="overflow-x-auto"><table className="tbl line-compact run-list"><thead><tr><th>数据</th><th>任务</th><th>类别</th><th>成片</th><th>费用</th><th>用时</th><th>标注</th><th>结论</th><th /></tr></thead>
             <tbody>{rows.map((x: any) => (
-              <tr key={x.id} data-testid={`run-${x.id}`}>
+              <tr key={x.id} style={open===x.id ? {background:"var(--accent-soft)"} : undefined} data-testid={`run-${x.id}`}>
                 <td><Kind k={x.data_kind} /></td>
-                <td className="text-[13px] max-w-[280px]"><b>{x.title}</b>{x.excluded && <span className="ml-1.5"><Chip tone="warn" title={x.excluded}>已排除</Chip></span>}
+                <td className="text-[13px] max-w-[210px] break-words"><b>{x.title}</b>{x.excluded && <span className="ml-1.5"><Chip tone="warn" title={x.excluded}>已排除</Chip></span>}
                   <div className="faint text-[12px] truncate">{x.task}</div></td>
                 <td className="text-[12px]">{x.main_dim_zh} · {x.main_sub_zh}{x.form_zh && <div className="faint">{x.form_zh}</div>}</td>
                 <td className="text-[12px]">{x.has_film ? `${x.duration_s ?? "—"} 秒 · ${x.segments} 段 ${x.shots} 镜` : x.demo ? "模拟" : "—"}</td>
@@ -454,19 +452,23 @@ export function RunList({ onOpen }: { onOpen?: (id: string) => void }) {
                 <td><LabelStatus s={x.label_status} /></td>
                 <td><V v={x.verdict} />{x.score != null && <span className="faint text-[12px] ml-1">{x.score}</span>}</td>
                 <td><button className="btn btn-sm" onClick={() => (onOpen ? onOpen(x.id) : setOpen(open === x.id ? "" : x.id))}>{open === x.id ? "收起" : "查看"}</button></td>
-              </tr>))}</tbody></table>}
+              </tr>))}</tbody></table></div>}
       </Card>
-      {open && <div className="mt-4"><RunDetail id={open} /></div>}
+
     </div>
   );
 }
 
 export function RunDetail({ id, focus }: { id: string; focus?: "label" }) {
+  const player = React.useRef<HTMLVideoElement>(null);
   const r = useApi<any>(`/line/runs/${id}`);
   const [busy, setBusy] = useState(false);
   if (r.error) return <ErrorBox error={r.error} />;
   if (!r.data) return <Loading label="加载中" />;
   const d = r.data;
+  const timed = (x:string) => /^\d{2}:\d{2}/.test(x);
+  const evidence = d.annotation?.results?.find((item:any) => item.verdict==="fail" && item.evidence?.some(timed));
+  const timestamp = evidence?.evidence?.find(timed);
   const relabel = async (mode: string) => {
     if (d.online && !d.demo) {
       const slices = Math.max(1, Math.ceil((d.duration_s || 0)/18));
@@ -477,9 +479,16 @@ export function RunDetail({ id, focus }: { id: string; focus?: "label" }) {
     <div className={focus === "label" ? "grid gap-3" : "grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3"} data-testid="run-detail" data-demo-target="run-detail">
       <Card title={d.title} sub={`${d.main_dim_zh} · ${d.main_sub_zh} · 执行 ${d.id}`}
         right={<span className="flex items-center gap-2"><Link className="btn btn-sm" href={`/tasks/?tab=tasks&id=${encodeURIComponent(d.task_id)}`} data-testid="run-open-task">任务详情</Link><Kind k={d.data_kind} /></span>}>
-        {d.film_url ? <video src={`${API}${d.film_url}`} controls preload="metadata" className={focus === "label" ? "w-full max-w-[640px] rounded-lg" : "w-full rounded-lg"} style={{ background: "#000" }} />
+        {focus==="label" && d.film_url && timestamp && <div className="mb-3 text-[13px] leading-6">
+          <button className="btn btn-sm mr-2" onClick={()=>{
+            const [minutes,seconds] = timestamp.slice(0,5).split(":").map(Number);
+            if (player.current) player.current.currentTime = minutes*60+seconds;
+          }}>定位证据 · {timestamp}</button>{evidence.reason}
+        </div>}
+        {d.film_url ? <video ref={player} src={`${API}${d.film_url}#t=1.5`} controls preload="metadata" className={focus === "label" ? "w-full max-w-[640px] rounded-lg" : "w-full rounded-lg"} style={{ background: "#000" }} />
           : <div className="rounded-lg grid place-items-center h-40 faint text-[13px]" style={{ background: "var(--panel-2)" }}>{d.demo ? "演示数据：没有真实成片" : "没有成片"}</div>}
         <div className="text-[12.5px] muted mt-2">{d.task}</div>
+        {d.estimated_cny!=null&&<div className="text-sm">轨迹 {d.rollout_index} · {d.resolution} · 预估 ¥{d.estimated_cny} · 偏差 {(100*d.cost_deviation).toFixed(1)}% {d.cost_warning?"⚠ 超过 20%":""}</div>}
         <div className="text-[12px] faint mt-1">费用 {d.cost_cny != null ? `¥${d.cost_cny}` : "—"} · 用时 {d.latency_s ? secs(d.latency_s) : "—"} · 视频 Agent 项目 {d.project_id || "—"}</div>
         {focus !== "label" && d.events.length > 0 && (
           <div className="mt-3">
@@ -566,7 +575,12 @@ export function LabelPanel() {
   const films = useApi<any>("/line/runs/candidates", 30000);
   const candidates = films.data?.candidates || [];
   const [msg,setMsg] = useState("");
+  const [autoLabel,setAutoLabel]=useState(false);
   const run = async (items?:any[]) => {
+    if(items&&autoLabel&&r.data?.online){
+      const estimate=items.reduce((sum:number,x:any)=>sum+.18+.02*Math.max(1,Math.ceil((x.duration_s||0)/18)),0);
+      if(!window.confirm("导入并标注 "+items.length+" 条，标注估算 ¥"+estimate.toFixed(2)+"。分类、参考图比对等另计，按实际用量计费。继续？"))return;
+    }
     const pending = (r.data?.runs || []).filter((x:any)=>!x.demo && (!x.label_status || x.label_status==="pending"));
     if (!items && r.data?.online && pending.length) {
       const slices = pending.reduce((n:number,x:any)=>n + Math.max(1,Math.ceil((x.duration_s||0)/18)),0);
@@ -576,8 +590,8 @@ export function LabelPanel() {
     setBusy(true); setMsg("");
     try {
       if (items) {
-        for (const item of items) await api("/line/runs/import",{body:{project_id:item.id}});
-        setMsg("已导入 " + items.length + " 条，待标注");
+        for (const item of items) await api("/line/runs/import",{body:{project_id:item.id,auto_label:autoLabel,confirm_cost:autoLabel&&!!r.data?.online}});
+        setMsg("已导入 " + items.length + (autoLabel?" 条，已执行标注":" 条，待标注"));
       } else {
         const out = await api("/line/label/all",{body:{}});
         setMsg(out.skipped_reason || "已标注 " + out.labelled.length + " 条");
@@ -586,12 +600,14 @@ export function LabelPanel() {
     finally { r.reload(); films.reload(); setBusy(false); }
   };
   if (!r.data) return <Loading label="加载中" />;
-  const rows = r.data.runs;
+  const priority = (x:any) => !x.demo && !x.excluded && x.has_film ? (x.title==="拖鞋失踪案" ? 2 : x.title==="第七晚" ? 1 : 0) : 0;
+  const rows = [...r.data.runs].sort((a,b)=>priority(b)-priority(a));
   const pick = sel || rows[0]?.id || "";
   return (
     <div data-testid="label-panel">
       <ErrorBox error={films.error} />
       {!!candidates.length && <Card title={"视频 Agent 有 "+candidates.length+" 条新成片尚未导入"} sub="导入 V6 后待标注。在线打标和标注会产生模型费用。">
+        <label className="mr-4 text-sm"><input type="checkbox" checked={autoLabel} onChange={e=>setAutoLabel(e.target.checked)}/> 导入后自动标注及复核</label>
         <button className="btn btn-sm" disabled={busy} onClick={()=>run(candidates)}>全部导入</button>
         <div className="max-h-48 overflow-auto">{candidates.map((x:any)=><div key={x.id} className="flex items-center gap-3 py-1">
           <button className="btn btn-sm" disabled={busy} onClick={()=>run([x])}>导入</button>{x.title} · {x.duration_s} 秒 · ¥{x.cost_cny ?? "—"} · {when(x.finished_at)}
@@ -604,7 +620,7 @@ export function LabelPanel() {
           {rows.map((x: any) => (
             <button key={x.id} onClick={() => setSel(x.id)} className="w-full text-left px-3 py-2 border-b hair"
               style={pick === x.id ? { background: "var(--accent-soft)" } : undefined}>
-              <div className="flex items-center gap-1.5"><Kind k={x.data_kind} /><b className="text-[13px] truncate">{x.title}</b>{x.excluded && <Chip tone="warn" title={x.excluded}>已排除</Chip>}</div>
+              <div className="flex items-center gap-1.5">{priority(x)>0 && <Chip tone="accent">推荐</Chip>}<Kind k={x.data_kind} /><b className="text-[13px] truncate">{x.title}</b>{x.excluded && <Chip tone="warn" title={x.excluded}>已排除</Chip>}</div>
               <div className="flex items-center gap-1.5 mt-1"><LabelStatus s={x.label_status} /><V v={x.verdict} />{x.review_kind && <span className="text-[11.5px] faint">{x.review_kind}</span>}</div>
             </button>))}
         </Card>
@@ -612,6 +628,16 @@ export function LabelPanel() {
       </div>
     </div>
   );
+}
+
+function ShareBar({label, count, total}:{label:string; count:number; total:number}) {
+  const pct = total ? count / total * 100 : 0;
+  return <span className="block w-full text-[13px] my-1">
+    <span className="flex justify-between"><span>{label}</span><b className="num">{count} · {Math.round(pct)}%</b></span>
+    <span className="block h-2 mt-1 rounded-full overflow-hidden" style={{background:"var(--panel-2)"}}>
+      <span className="block h-full rounded-full" style={{width:pct+"%",background:label==="底层模型"?"var(--warn)":"var(--accent)"}}/>
+    </span>
+  </span>;
 }
 
 export function AttributionPanel() {
@@ -625,11 +651,11 @@ export function AttributionPanel() {
     <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-3">
       <Card title="失败归因统计" attrs={{ "data-demo-target": "attr-owners" }} right={<span className="flex gap-1">{(["真实数据", "演示数据"] as const).map((k) => <button key={k} className="btn btn-sm" style={kind === k ? { background: "var(--accent-soft)", color: "var(--accent)" } : undefined} onClick={() => { setKind(k); setStage(""); }}>{k}</button>)}</span>}>
         <div className="text-[12.5px] font-semibold mb-1">按责任方</div>
-        {Object.entries(b.owners).map(([k, v]: any) => <div key={k} className="flex justify-between text-[13px] py-0.5"><span>{k}</span><b className="num">{v}</b></div>)}
+        {Object.entries(b.owners).map(([k,v]:any)=><ShareBar key={k} label={k} count={v} total={b.items.length}/>)}
         <div className="text-[12.5px] font-semibold mt-3 mb-1">按环节（点击筛选）</div>
         {Object.entries(b.stages).sort((x: any, y: any) => y[1] - x[1]).map(([k, v]: any) => (
           <button key={k} onClick={() => setStage(stage === k ? "" : k)} className="w-full flex justify-between text-[13px] py-1 px-1 rounded"
-            style={stage === k ? { background: "var(--accent-soft)" } : undefined}><span>{k}</span><b className="num">{v}</b></button>))}
+            style={stage === k ? { background: "var(--accent-soft)" } : undefined}><ShareBar label={k} count={v} total={b.items.length}/></button>))}
         {Object.keys(b.stages).length === 0 && <Empty>没有失败项</Empty>}
       </Card>
       <Card title={`失败项 ${items.length} 条`} sub="区分 Agent 流程写坏和底层模型生成问题；每条带镜头号或时间戳">
@@ -683,6 +709,11 @@ export function HarborPanel() {
   const st = r.data.steps;
   if (!r.data.ready) return <Card title="Harbor 交付演示"><Empty>{r.data.reason}：先在「数据集版本」里建立正式版本</Empty></Card>;
   const s = st[at];
+  const titles = new Map<string,string>(st[0].rows.map((row:any)=>[row.task_id,row.title]));
+  const filmTitle = (id:string) => <span className="block max-w-[240px]">
+    {titles.has(id) && <b>《{titles.get(id)}》</b>}
+    <small className="block mono faint">{id}</small>
+  </span>;
   return (
     <div data-testid="harbor-panel">
       <div className="text-[12px] faint mb-2">Harbor 是 Terminal-Bench 团队开源的 Agent / 大模型评测与优化框架。当前阶段只做任务包格式校验与 Mock 运行，不依赖本机 Docker 和 Harbor CLI。</div>
@@ -698,7 +729,7 @@ export function HarborPanel() {
               <Chip tone={s.validation.ok ? "good" : "bad"}>{s.validation.ok ? "校验通过" : "校验未通过"}</Chip>
               <a className="btn btn-sm ml-auto" href={`${API}/api/line/harbor/export.zip`} data-testid="harbor-zip">下载任务包</a></div>
             <table className="tbl"><thead><tr><th>任务</th><th>校验</th><th>结果</th><th>说明</th></tr></thead>
-              <tbody>{s.validation.checks.map((c: any, i: number) => <tr key={i}><td className="mono text-[11.5px]">{c.task_id}</td><td>{c.check}</td><td>{c.ok ? <Chip tone="good">通过</Chip> : <Chip tone="bad">失败</Chip>}</td><td className="text-[12px]">{c.detail}</td></tr>)}</tbody></table>
+              <tbody>{s.validation.checks.map((c: any, i: number) => <tr key={i}><td>{filmTitle(c.task_id)}</td><td>{c.check}</td><td>{c.ok ? <Chip tone="good">通过</Chip> : <Chip tone="bad">失败</Chip>}</td><td className="text-[12px]">{c.detail}</td></tr>)}</tbody></table>
             <div className="text-[12px] faint mt-2">{s.validation.note}</div>
             <div className="text-[12px] muted mt-2">包内文件：{s.files.join("、")}</div>
           </div>)}
@@ -706,14 +737,14 @@ export function HarborPanel() {
           <div>
             <div className="text-[13px] mb-2" style={{ color: "var(--warn)" }}>{s.note}</div>
             <table className="tbl"><thead><tr><th>任务</th><th>运行方</th><th className="text-right">采集轨迹</th></tr></thead>
-              <tbody>{s.runs.map((x: any) => <tr key={x.task_id}><td className="mono text-[12px]">{x.task_id}</td><td>{x.agent}</td><td className="text-right num">{x.trajectories}</td></tr>)}</tbody></table>
+              <tbody>{s.runs.map((x: any) => <tr key={x.task_id}><td>{filmTitle(x.task_id)}</td><td>{x.agent}</td><td className="text-right num">{x.trajectories}</td></tr>)}</tbody></table>
           </div>)}
         {at === 3 && (
           <div>
             <div className="text-[13px] mb-2" style={{ color: "var(--warn)" }}>{s.note}</div>
             <div className="flex gap-6 mb-3"><Kpi label="使用前平均通过率（演示）" value={`${Math.round(s.before_avg * 100)}%`} /><Kpi label="使用后平均通过率（演示）" value={`${Math.round(s.after_avg * 100)}%`} tone="good" /></div>
             {s.rows.map((x: any) => (
-              <div key={x.task_id} className="flex items-center gap-2 text-[12px] h-6"><span className="mono w-[170px] truncate">{x.task_id}</span>
+              <div key={x.task_id} className="flex items-center gap-2 text-[12px] py-1"><span className="w-[190px]">{filmTitle(x.task_id)}</span>
                 <div className="flex-1 h-2.5 rounded relative" style={{ background: "var(--panel-2)" }}>
                   <div className="absolute h-2.5 rounded" style={{ width: `${x.after * 100}%`, background: "var(--good)", opacity: 0.45 }} />
                   <div className="absolute h-2.5 rounded" style={{ width: `${x.before * 100}%`, background: "var(--ink-3)" }} /></div>

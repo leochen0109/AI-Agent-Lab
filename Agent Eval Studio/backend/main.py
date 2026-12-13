@@ -29,7 +29,7 @@ async def lifespan(_app: FastAPI):
 init_db()
 from .core.versions import PLATFORM_VERSION  # noqa: E402
 
-app = FastAPI(title="Agent Eval Studio (LLM Data Processing Solution)", version=PLATFORM_VERSION, lifespan=lifespan)
+app = FastAPI(title="PDSA Studio (Agent 后训练数据生产平台)", version=PLATFORM_VERSION, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(api)
 app.include_router(v6_api)

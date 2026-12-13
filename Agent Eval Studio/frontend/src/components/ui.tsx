@@ -296,7 +296,7 @@ export function Video({ artifact, className = "" }: { artifact?: { id: string; w
   const ar = artifact.width && artifact.height ? `${artifact.width} / ${artifact.height}` : "16 / 9";
   return (
     <div className={`relative rounded-lg overflow-hidden bg-black ${className}`}>
-      <video src={fileUrl(artifact.id, artifact.access_token)} controls playsInline preload="metadata" className="w-full max-h-[340px] mx-auto block" style={{ aspectRatio: ar }} />
+      <video src={fileUrl(artifact.id, artifact.access_token)+"#t=1.5"} controls playsInline preload="metadata" className="w-full max-h-[340px] mx-auto block" style={{ aspectRatio: ar }} />
       <div className="absolute top-2 left-2"><Origin o={artifact.origin} /></div>
     </div>
   );
