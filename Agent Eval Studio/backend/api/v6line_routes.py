@@ -284,7 +284,8 @@ def label_all(body: dict = Body(default={})):
         with session() as s:
             r = v6line.label(s, s.get(Execution, i), body.get("mode") or "auto")
             out.append({"execution_id": i, "verdict": (r["review"] or {}).get("final_verdict") or r["annotation"]["verdict"],
-                        "reviewed": bool(r["review"])})
+                        "reward": (r["review"] or r["annotation"])["reward"],
+                        "score": (r["review"] or r["annotation"])["score"], "reviewed": bool(r["review"])})
     reason = ""
     if not out:
         with session() as s:

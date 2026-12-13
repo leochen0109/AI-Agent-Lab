@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from ..annotation.reward import reviewed_items, reward_summary
 
 HERE = Path(__file__).resolve().parent
-SKILL_VERSION = "review-arbiter-skill-v6.3"
+SKILL_VERSION = "review-arbiter-skill-v6.4"
 REVIEWER = "AI 复核 · review_arbiter"
 
 
@@ -39,20 +40,15 @@ def offline(rows: list[dict], results: dict, summary: dict) -> dict:
             changes.append({"code": c, "from": "pass", "to": "fail", "why": f"规则测到的文件事实（{'、'.join(sorted(rule_fail))}）优先于模型结论"})
         elif x["confidence"] < 0.7 and x["verdict"] != "uncertain" and not x.get("evidence"):
             changes.append({"code": c, "from": x["verdict"], "to": "uncertain", "why": "置信度低且没有镜头号或时间戳证据，按 0.5 计分"})
-    weight = {r["code"]: r["weight"] for r in rows}
-    total = sum(weight.values()) or 100
-    after = {c: dict(x) for c, x in results.items()}
-    for ch in changes:
-        after[ch["code"]]["verdict"] = ch["to"]
-        after[ch["code"]]["score"] = {"pass": 1.0, "fail": 0.0}.get(ch["to"], 0.5)
-    score = sum(weight[c] * after[c]["score"] for c in after if c in weight) * 100 / total
-    final = "fail" if summary["hard_fail"] else ("pass" if score >= 70 else "fail")
+    after = reviewed_items(results, changes)
+    scored = reward_summary(rows, after)
+    score, final = scored["score"], scored["verdict"]
     kept = len(changes) == 0
     open_items = [c for c, x in after.items() if x["verdict"] == "uncertain"]
     reason = ("离线仲裁（未调用模型）："
               + (f"维持初判 {summary['verdict']}，" if kept else f"改判 {len(changes)} 项，")
               + f"复核后加权分 {score:.1f}；"
-              + (f"硬性项 {'、'.join(summary['hard_fail'])} 未通过，样本判为 fail。" if summary["hard_fail"] else "硬性项全部通过。")
+              + (f"硬性项 {'、'.join(scored['hard_fail'])} 未通过，样本判为 fail。" if scored["hard_fail"] else "硬性项全部通过。")
               + (f"仍待模型或人工确认的项：{'、'.join(open_items)}。" if open_items else ""))
     return {"decision": "accept" if kept and final == summary["verdict"] else "overturn", "final_verdict": final,
-            "changes": changes, "reason": reason, "confidence": 0.6, "score": round(score, 1), "source": "offline"}
+            "changes": changes, "reason": reason, "confidence": 0.6, "score": score, "reward": scored["reward"], "source": "offline"}

@@ -121,16 +121,15 @@ def real(s):
             a = s.get(Annotation,v["annotation_id"]) if v.get("annotation_id") else None
             results = a.results if a and a.rubric_id==rid else []
             h = s.get(HumanReview,v["review_id"]) if v.get("review_id") else None
-            if h and isinstance(h.overrides,dict):
-                changes = {x["code"]:x["to"] for x in h.changes if x.get("to") in ("pass","fail","uncertain")}
-                results = [dict(x,verdict=changes[x["code"]],score={"pass":1,"fail":0,"uncertain":.5}[changes[x["code"]]]) if x["code"] in changes else x for x in results]
+            items = line.ank.reviewed_items({x["code"]: x for x in results}, h.changes if h else [])
+            results = list(items.values())
+            scored = line.ank.reward_summary(rubric, items)
             verdicts = {x["code"]:x["verdict"] for x in results}
             offline = any(x.get("source")=="offline" for x in results) or bool(h and isinstance(h.overrides,dict) and h.overrides.get("source")=="offline")
-            passed = all(verdicts.get(c["code"])=="pass" for c in rubric if c["type"]=="hard")
             steps = [dict(seq=x.seq,stage=x.stage,action=x.message,prompt=(x.data or {}).get("prompt","")[:1500]) for x in s.scalars(
                 select(ExecutionEvent).where(ExecutionEvent.execution_id==e.id).order_by(ExecutionEvent.seq))]
             rows.append(dict(id=e.id,rollout_index=v["rollout_index"],steps=steps,results=results,
-                             raw_score=float(v.get("score") or 0),hard_pass=bool(results and passed),
+                             raw_score=scored["reward"]*100,hard_pass=bool(results and scored["hard_pass"]),
                              pending=offline or v.get("label_status")!="reviewed" or not line.model_labelled(s,e)
                              or any(verdicts.get(c["code"]) not in ("pass","fail") for c in rubric),
                              reviewed=bool(h),cost_cny=v.get("cost_cny"),resolution=v.get("resolution")))

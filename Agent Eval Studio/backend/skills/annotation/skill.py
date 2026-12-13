@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import re
+from .reward import reward_summary, reviewed_items
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKILL_VERSION = "annotation-skill-v6.3"
-PASS_LINE = 70.0
-BORDER = 5.0
+SKILL_VERSION = "annotation-skill-v6.4"
+AUDIT_REFERENCE = 70.0
 CONF_REVIEW = 0.7
 SLICE_S = 18.0                     # 15-20 s slices with audio for the omni model
 
@@ -216,10 +216,11 @@ def offline(row: dict, f: dict) -> dict:
 
 # ------------------------------------------------------------------ combine
 def combine(rows: list[dict], results: dict[str, dict]) -> dict:
-    total = sum(r["weight"] for r in rows) or 100
-    score = sum(r["weight"] * results[r["code"]]["score"] for r in rows if r["code"] in results) * 100 / total
-    hard_fail = [r["code"] for r in rows if r["type"] == "hard" and results.get(r["code"], {}).get("verdict") == "fail"]
+    summary = reward_summary(rows, results)
     reasons = []
+    unresolved = [r["code"] for r in rows if results.get(r["code"], {}).get("verdict") not in ("pass", "fail")]
+    if unresolved:
+        reasons.append("待确认项：" + "、".join(unresolved))
     low = [c for c, x in results.items() if x["confidence"] < CONF_REVIEW]
     if low:
         reasons.append(f"置信度低于 {CONF_REVIEW}：{'、'.join(low)}")
@@ -232,15 +233,12 @@ def combine(rows: list[dict], results: dict[str, dict]) -> dict:
         conflict += [c for c, x in model.items() if x["verdict"] == "pass" and c.endswith(("LOOK", "FACE", "SPACE"))]
     if conflict:
         reasons.append(f"规则与模型结论冲突：{'、'.join(conflict)}")
-    if not hard_fail and abs(score - PASS_LINE) <= BORDER:
-        reasons.append(f"加权分 {score:.1f} 落在及格线 {PASS_LINE:g}±{BORDER:g} 内")
-    verdict = "fail" if hard_fail else ("pass" if score >= PASS_LINE else "fail")
     fails = [results[c] for c in results if results[c]["verdict"] == "fail"]
     stages = {}
     for x in fails:
         if x["failure_stage"]:
             stages[x["failure_stage"]] = stages.get(x["failure_stage"], 0) + 1
     main_stage = max(stages, key=stages.get) if stages else ""
-    return {"score": round(score, 1), "hard_pass": not hard_fail, "hard_fail": hard_fail, "verdict": verdict,
+    return {**summary, "audit_reference": AUDIT_REFERENCE,
             "needs_review": bool(reasons), "review_reasons": reasons, "failure_stage": main_stage,
             "failure_owner": owner(main_stage), "confidence": round(min((x["confidence"] for x in results.values()), default=1.0), 2)}

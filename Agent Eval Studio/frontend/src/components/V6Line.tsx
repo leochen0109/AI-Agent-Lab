@@ -518,8 +518,8 @@ function AnnotationView({ d }: { d: any }) {
   return (
     <div className="space-y-3 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span>加权分 <b className="num">{a.score}</b></span><span>硬性项 {a.hard_pass ? <Chip tone="good">全部通过</Chip> : <Chip tone="bad">未通过</Chip>}</span>
-        <span>初判 <V v={a.verdict} /></span>{a.failure_stage && <span>主要失败环节 <Chip tone="bad">{a.failure_stage}</Chip></span>}
+        <span>Reward × 100　<b className="num">{a.score}</b></span><span className="faint text-xs">硬性项未全过记 0 · 70 分仅供人工抽检参考</span><span>硬性项 {a.hard_pass ? <Chip tone="good">全部通过</Chip> : <Chip tone="bad">未通过</Chip>}</span>
+        <span>硬门禁 <V v={a.verdict} /></span>{a.failure_stage && <span>主要失败环节 <Chip tone="bad">{a.failure_stage}</Chip></span>}
         {!a.models && <Chip tone="warn" title="没有调用 qwen4-max / qwen3.8-omni-flash：在有 Key 的机器上点「重新标注」">离线标注</Chip>}
       </div>
       <div data-demo-target="funnel-l1">
@@ -537,11 +537,11 @@ function AnnotationView({ d }: { d: any }) {
       </div>
       <div>
         <div className="font-semibold mb-1">第三层 · 复核队列与入集门禁</div>
-        {a.review_reasons?.length ? <div className="text-[12px] muted mb-1">进入复核：{a.review_reasons.join("；")}</div> : <div className="text-[12px] muted mb-1">置信度、规则一致性和分数都没有触发复核</div>}
+        {a.review_reasons?.length ? <div className="text-[12px] muted mb-1">{a.original_scoring_version!==a.scoring_version?"历史复核依据":"进入复核"}：{a.review_reasons.join("；")}</div> : <div className="text-[12px] muted mb-1">置信度、规则一致性和判定完整性均未触发复核</div>}
         {d.review && (
           <div className="rounded-lg p-2.5" style={{ background: "var(--panel-2)" }} data-testid="ai-review" data-demo-target="ai-review">
             <div className="flex items-center gap-2"><Chip tone="accent">AI 复核</Chip><span className="text-[12px] faint">{d.review.reviewer} · {d.review.source || "历史记录"} {d.review.fallback_reason}</span>
-              <span>{d.review.decision === "confirm" ? "维持" : "改判"} → <V v={d.review.final_success ? "pass" : "fail"} /> <span className="num">{d.review.final_score}</span></span></div>
+              <span>{d.review.decision === "confirm" ? "维持" : "改判"} → <V v={d.review.final_success ? "pass" : "fail"} /> <span className="num">Reward × 100　{d.review.final_score}</span></span></div>
             <div className="mt-1">{d.review.reason}</div>
             {(d.review.changes || []).map((c: any, i: number) => <div key={i} className="text-[12px] muted">· {c.code}：{c.from} → {c.to}，{c.why}</div>)}
           </div>)}
@@ -692,7 +692,7 @@ export function DatasetPanel() {
           <div key={v.id} className="py-2 border-b hair last:border-0">
             <div className="flex items-center gap-2"><b>v{v.version}</b><Chip tone="good">{v.status}</Chip><span className="faint text-[12px]">{when(v.created_at)} · {v.rubric_version}</span></div>
             <div className="text-[12.5px] muted">{v.changelog}</div>
-            {v.samples.map((s: any) => s.split==="hidden" ? <div key={s.id}>隐藏测试 · 1 条 · {s.id}</div> : <div key={s.id} className="text-[12px] faint">· [{s.split === "hidden" ? "隐藏测试" : s.split}] {s.task} · {s.labels?.verdict} {s.labels?.score} · {s.labels?.review}</div>)}
+            {v.samples.map((s: any) => s.split==="hidden" ? <div key={s.id}>隐藏测试 · 1 条 · {s.id}</div> : <div key={s.id} className="text-[12px] faint">· [{s.split === "hidden" ? "隐藏测试" : s.split}] {s.task} · {s.labels?.reward==null?"历史建版分":"Reward × 100"} {s.labels?.score} · {s.labels?.verdict} · {s.labels?.review}</div>)}
           </div>))}
       </Card>
     </div>
@@ -720,14 +720,14 @@ export function HarborPanel() {
       <Steps items={H_STEPS} at={at} onAt={setAt} target="harbor-steps" />
       <Card title={`第 ${at + 1} 步 · ${s.title}`} right={<Kind k={s.data_kind} />}>
         {at === 0 && (
-          <table className="tbl"><thead><tr><th>样本</th><th>类别</th><th>成片</th><th>标注</th><th>结论</th></tr></thead>
+          <table className="tbl"><thead><tr><th>样本</th><th>类别</th><th>成片</th><th>标注</th><th>硬门禁 / Reward × 100</th></tr></thead>
             <tbody>{s.rows.map((x: any) => <tr key={x.id}><td className="text-[13px]">{x.title}</td><td className="text-[12px]">{x.main_dim_zh} · {x.main_sub_zh}</td>
               <td className="text-[12px]">{x.duration_s} 秒 · ¥{x.cost_cny}</td><td className="text-[12px]">{x.review_kind}</td><td><V v={x.verdict} /> <span className="num text-[12px]">{x.score}</span></td></tr>)}</tbody></table>)}
         {at === 1 && (
           <div className="text-[13px]">
             <div className="flex items-center gap-2 mb-2">正式版本 v{s.manifest.version} · {s.manifest.tasks.length} 个任务包 · 隐藏测试样本 {s.manifest.hidden_excluded} 条不导出
               <Chip tone={s.validation.ok ? "good" : "bad"}>{s.validation.ok ? "校验通过" : "校验未通过"}</Chip>
-              <a className="btn btn-sm ml-auto" href={`${API}/api/line/harbor/export.zip`} data-testid="harbor-zip">下载任务包</a></div>
+              <a className="btn btn-sm ml-auto" href={`${API}/api/line/harbor/export.zip`} data-testid="harbor-zip">下载任务包与逐项标注</a></div>
             <table className="tbl"><thead><tr><th>任务</th><th>校验</th><th>结果</th><th>说明</th></tr></thead>
               <tbody>{s.validation.checks.map((c: any, i: number) => <tr key={i}><td>{filmTitle(c.task_id)}</td><td>{c.check}</td><td>{c.ok ? <Chip tone="good">通过</Chip> : <Chip tone="bad">失败</Chip>}</td><td className="text-[12px]">{c.detail}</td></tr>)}</tbody></table>
             <div className="text-[12px] faint mt-2">{s.validation.note}</div>

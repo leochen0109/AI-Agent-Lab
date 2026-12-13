@@ -34,4 +34,4 @@ TAXONOMY_VIDEO = "tax-video-v1"             # V6.1: our video taxonomy, 3DCodeFa
 RUBRIC_VIDEO_V1 = "rubric-video-v1"           # V6.1: rubric from the video taxonomy: content form + main/other leaf domains
 RUBRIC_VIDEO = "rubric-video-v2"
 FUNNEL_V6 = "funnel-v6.3"                  # three-layer annotation funnel (backend/skills/annotation, review_arbiter)
-SCORING_V6 = "v6-weighted-70"              # hard rows must pass; weighted score >= 70 passes
+SCORING_V6 = "v6-continuous-reward-v1"    # hard gate, then normalized weighted reward

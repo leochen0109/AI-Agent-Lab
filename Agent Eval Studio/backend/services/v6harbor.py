@@ -7,8 +7,9 @@ Package layout per task (Harbor task format, see harborframework.com):
     <task_id>/environment/Dockerfile    the container the agent runs in (built by Harbor, not here)
     <task_id>/environment/data/...      read-only input
     <task_id>/tests/test.sh             verifier entry: runs test_outputs.py and writes /logs/verifier/reward.txt
-    <task_id>/tests/test_outputs.py     executable hard checks from the rubric (film present, duration, aspect, audio)
-    <task_id>/tests/rubric.json         the full rubric-video-v2 rubric (soft items are scored by Studio, not by the verifier)
+    <task_id>/tests/test_outputs.py     film checks and continuous reward from trusted, film-bound annotations
+    <task_id>/tests/rubric.json         the version-pinned rubric and criterion weights
+    <task_id>/tests/annotation.json     frozen per-item decisions, evidence and review changes
 trajectories/<execution_id>.jsonl       one JSON object per step: stage events, tool calls, the final film facts and the reward
 manifest.json                           version, tasks, hidden samples excluded, the validation report
 
@@ -17,6 +18,7 @@ are generated here as demo data and labelled 演示数据 on every row (Spec rul
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import random
@@ -28,11 +30,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import config
-from ..models import DatasetSample, DatasetVersion, Execution, ExecutionEvent, Task, ToolCall
+from ..models import Annotation, Execution, ExecutionEvent, HumanReview, Task, ToolCall
+from ..core.versions import SCORING_V6
+from ..skills.annotation import reward as reward_kernel
 from . import rollout_export, v6line
 
 SCHEMA = "1.4"
-REQUIRED = ("task.toml", "instruction.md", "environment/Dockerfile", "tests/test.sh", "tests/test_outputs.py", "tests/rubric.json")
+REQUIRED = ("tests/annotation.json", "task.toml", "instruction.md", "environment/Dockerfile", "tests/test.sh", "tests/test_outputs.py", "tests/rubric.json")
 TOML_SECTIONS = ("task", "metadata", "verifier", "agent", "environment")
 
 DOCKERFILE = """FROM python:3.11-slim
@@ -43,14 +47,16 @@ RUN mkdir -p /app/output /logs/verifier
 """
 
 TEST_SH = """#!/usr/bin/env bash
-# Harbor verifier entry: run the hard checks, write the reward (1 = every hard check passed, else 0).
-set -u
+# Never read a self-reported score or annotation from the agent output directory.
+set -eu
 mkdir -p /logs/verifier
-if python3 /tests/test_outputs.py /app/output; then echo 1 > /logs/verifier/reward.txt; else echo 0 > /logs/verifier/reward.txt; fi
+echo 0 > /logs/verifier/reward.txt
+python3 /tests/test_outputs.py /app/output /logs/verifier/reward.txt
 """
 
-TEST_PY = '''"""Hard checks of {task_id} (rubric {generator} v{version}). Soft items are scored by PDSA Studio."""
-import json, subprocess, sys
+TEST_PY = '''"""Harbor verifier for {task_id} (rubric {generator} v{version})."""
+import hashlib, json, subprocess, sys
+{kernel}
 from pathlib import Path
 
 WANT = {want}
@@ -74,15 +80,44 @@ def check(out_dir, probe_fn=probe):
     if WANT.get("duration_s"):
         res["H-DUR"] = abs(dur - WANT["duration_s"]) <= 0.2 * WANT["duration_s"]
     if WANT.get("aspect") and v:
-        got = "16:9" if v.get("width", 0) > v.get("height", 0) else "9:16"
+        width, height = v.get("width", 0), v.get("height", 0)
+        got = "1:1" if width == height else ("16:9" if width > height else "9:16")
         res["H-ASPECT"] = got == WANT["aspect"]
     return res
 
 
+def evaluate(criteria, annotation):
+    results = annotation["results"]
+    by_code = {{x["code"]: x for x in results}}
+    if len(by_code) != len(results) or set(by_code) != {{r["code"] for r in criteria}}:
+        raise ValueError("Annotation does not match rubric")
+    for row in criteria:
+        item = by_code[row["code"]]
+        if item["type"] != row["type"] or item["weight"] != row["weight"]:
+            raise ValueError("Criterion metadata does not match rubric")
+        if item["verdict"] not in ("pass", "fail", "uncertain") or "score" not in item:
+            raise ValueError("Invalid criterion decision")
+    return reward_summary(criteria, by_code)["reward"]
+
+
+def verify(out_dir, tests, probe_fn=probe):
+    facts = check(out_dir, probe_fn)
+    if not all(v for k, v in facts.items() if k.startswith("H-")):
+        return 0.0
+    annotation = json.loads((tests / "annotation.json").read_text("utf8"))
+    with (Path(out_dir) / "film.mp4").open("rb") as film:
+        digest = hashlib.file_digest(film, "sha256").hexdigest()
+    if digest != annotation.get("film_sha256"):
+        print("Missing trusted annotation for this film. Re-annotate in Studio.", file=sys.stderr)
+        return 0.0
+    rubric = json.loads((tests / "rubric.json").read_text("utf8"))
+    return evaluate(rubric["criteria"], annotation)
+
+
 if __name__ == "__main__":
-    r = check(sys.argv[1] if len(sys.argv) > 1 else "/app/output")
-    print(json.dumps(r))
-    sys.exit(0 if all(v for k, v in r.items() if k.startswith("H-")) else 1)
+    value = verify(sys.argv[1], Path(__file__).resolve().parent)
+    Path(sys.argv[2]).write_text(str(value) + chr(10), encoding="utf8")
+    print(json.dumps({{"reward": value}}))
 '''
 
 
@@ -110,11 +145,11 @@ def task_package(s: Session, task: Task, split: str, rubric_id: str = "") -> dic
         "instruction.md": "\n".join([f"# {task.title}", "", task.prompt.strip(), "", "## 交付", "",
                                      "- `/app/output/film.mp4`：带原生声音的成片",
                                      f"- 时长约 {want.get('duration_s') or '按需求'} 秒，画幅 {want.get('aspect') or '按需求'}", "",
-                                     "## 评分", "", "硬性项由 `tests/test_outputs.py` 检查；软性项见 `tests/rubric.json`，由 PDSA Studio 评分。", ""]),
+                                     "## 评分", "", "硬性项全部通过后，Reward = Σ(w·c)/Σw。验证器只接受与成片 SHA-256 匹配的 Studio 标注。新成片需由评测方重新标注，缺少匹配标注时记 0。", ""]),
         "environment/Dockerfile": DOCKERFILE,
         "environment/data/task_input.json": json.dumps({"brief": task.prompt, "deliverables": task.expected_deliverables}, ensure_ascii=False, indent=2),
         "tests/test.sh": TEST_SH,
-        "tests/test_outputs.py": TEST_PY.format(task_id=task.id, generator=rb["generator"], version=rb["version"],
+        "tests/test_outputs.py": TEST_PY.format(kernel=Path(reward_kernel.__file__).read_text("utf8"), task_id=task.id, generator=rb["generator"], version=rb["version"],
                                                 want=json.dumps({"duration_s": want.get("duration_s") or 0, "aspect": want.get("aspect") or ""})),
         "tests/rubric.json": json.dumps({"generator": rb["generator"], "version": rb["version"], "skill": rb["skill"],
                                          "category": view["category"], "criteria": view["rows"]}, ensure_ascii=False, indent=2),
@@ -123,17 +158,53 @@ def task_package(s: Session, task: Task, split: str, rubric_id: str = "") -> dic
     return {k: rollout_export.scrub_text(v, secrets) for k, v in files.items()}
 
 
-def trajectory_lines(s: Session, e: Execution, labels=None) -> list[dict]:
+def frozen_annotation(s, e, labels, rubric_id, cutoff):
+    ann = s.get(Annotation, labels["annotation_id"]) if labels.get("annotation_id") else None
+    if not ann or ann.execution_id != e.id or ann.rubric_id != rubric_id:
+        raise ValueError(f"{e.id} 缺少与该版本匹配的标注")
+    review = None
+    if labels.get("review_id"):
+        review = s.get(HumanReview, labels["review_id"])
+        if not review:
+            raise ValueError("缺少冻结的复核记录")
+    elif "review_id" not in labels and labels.get("review") not in (None, "无需复核"):
+        # Old releases pinned only the annotation. Never pick a review made after publication.
+        review = s.scalar(select(HumanReview).where(HumanReview.annotation_id == ann.id,
+            HumanReview.execution_id == e.id, HumanReview.created_at <= cutoff)
+            .order_by(HumanReview.created_at.desc(), HumanReview.id.desc()))
+        if not review:
+            raise ValueError("找不到建版时的复核记录")
+    before, final, items = v6line.annotation_scores(s, ann, review)
+    film = v6line.film_path(e)
+    digest = None
+    if film:
+        with film.open("rb") as stream:
+            sha = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024*1024), b""):
+                sha.update(chunk)
+            digest = sha.hexdigest()
+    return {"id": ann.id, "execution_id": e.id, "rubric_id": rubric_id,
+            "film_sha256": digest, "scoring_version": SCORING_V6, "original_scoring_version": ann.scoring_version,
+            "judge": ann.judge, "judge_version": ann.judge_version, "confidence": ann.confidence,
+            "review_reasons": ann.review_reasons, "initial": before, "results": list(items.values()),
+            "original_results": ann.results, "review": None if not review else {
+                "id": review.id, "decision": review.decision, "changes": review.changes, "reason": review.notes},
+            **final}
+
+
+def trajectory_lines(s: Session, e: Execution, labels=None, *, annotation=None) -> list[dict]:
     v = v6line._v6(e)
-    if labels:
-        v.update(verdict=labels.get("verdict"),score=labels.get("score"),review_kind=labels.get("review"))
+    if annotation is None:
+        source = labels if labels is not None else v
+        annotation = frozen_annotation(s, e, source, source.get("rubric_id") or v["rubric_id"], float("inf"))
     out = [{"type": "task", "execution_id": e.id, "task_id": e.task_id, "agent": "wanjing-native@6", "media_mode": e.media_mode}]
     for x in s.scalars(select(ExecutionEvent).where(ExecutionEvent.execution_id == e.id).order_by(ExecutionEvent.seq)):
         out.append({"type": "step", "seq": x.seq, "ts": x.ts, "stage": x.stage, "message": x.message})
     for x in s.scalars(select(ToolCall).where(ToolCall.execution_id == e.id).order_by(ToolCall.seq)):
         out.append({"type": "tool_call", "seq": x.seq, "name": x.name, "status": x.status, "latency_s": x.latency_s})
     out.append({"type": "result", "film": {k: (v.get("film_facts") or {}).get(k) for k in ("duration_s", "width", "height", "has_audio")},
-                "reward": {"verdict": v.get("verdict"), "score": v.get("score"), "review": v.get("review_kind")}})
+                "reward": annotation["reward"], "score": annotation["score"], "hard_pass": annotation["hard_pass"],
+                "verdict": annotation["verdict"], "scoring_version": SCORING_V6, "annotation": annotation})
     secrets = rollout_export._env_secrets()
     return [json.loads(rollout_export.scrub_text(json.dumps(x, ensure_ascii=False), secrets)) for x in out]
 
@@ -143,7 +214,9 @@ def export(s: Session, version_id: str = "") -> tuple[dict[str, str], dict]:
     vers = v6line.versions(s)
     if not vers:
         raise ValueError("还没有正式数据集版本：先在数据集版本页建版")
-    ver = next((v for v in vers if v["id"] == version_id), vers[0]) if version_id else vers[0]
+    ver = next((v for v in vers if v["id"] == version_id), None) if version_id else vers[0]
+    if not ver:
+        raise ValueError("找不到指定的数据集版本")
     files, tasks, hidden = {}, [], []
     masked = v6line.visibility.hidden_task_ids(s)
     for smp in ver["samples"]:
@@ -151,12 +224,21 @@ def export(s: Session, version_id: str = "") -> tuple[dict[str, str], dict]:
             hidden.append(smp["task_id"])
             continue
         t = s.get(Task, smp["task_id"])
+        # One task can have multiple rollouts. Keep each verifier paired with its own evidence.
+        folder = t.id if f"{t.id}/tests/annotation.json" not in files else f"{t.id}--{smp['execution_id']}"
         for k, v in task_package(s, t, smp["split"], smp.get("rubric_id")).items():
-            files[f"{t.id}/{k}"] = v
+            files[f"{folder}/{k}"] = v
         e = s.get(Execution, smp["execution_id"])
-        files[f"trajectories/{e.id}.jsonl"] = "\n".join(json.dumps(x, ensure_ascii=False) for x in trajectory_lines(s, e, smp["labels"])) + "\n"
-        tasks.append({"task_id": t.id, "execution_id": e.id, "split": smp["split"]})
-    manifest = {"schema": "studio-harbor-delivery/1", "task_toml_schema_version": SCHEMA, "dataset_version": ver["id"],
+        if not e or e.task_id != t.id:
+            raise ValueError("数据集任务与执行记录不匹配")
+        annotation = frozen_annotation(s, e, smp["labels"], smp["rubric_id"], ver["created_at"])
+        lines = trajectory_lines(s, e, annotation=annotation)
+        result = lines[-1]
+        files[f"{folder}/tests/annotation.json"] = json.dumps(result["annotation"], ensure_ascii=False, indent=2)
+        files[f"trajectories/{e.id}.jsonl"] = "\n".join(json.dumps(x, ensure_ascii=False) for x in lines) + "\n"
+        tasks.append({"task_id": t.id, "folder": folder, "execution_id": e.id, "split": smp["split"], "reward": result["reward"],
+                      "annotation_id": annotation["id"], "rubric_id": smp["rubric_id"]})
+    manifest = {"schema": "studio-harbor-delivery/2", "scoring_version": SCORING_V6, "task_toml_schema_version": SCHEMA, "dataset_version": ver["id"],
                 "version": ver["version"], "tasks": tasks, "hidden_excluded": len(hidden), "data_kind": v6line.REAL}
     files["manifest.json"] = json.dumps(manifest, ensure_ascii=False, indent=2)
     return files, manifest
@@ -188,12 +270,13 @@ def validate(files: dict[str, str]) -> dict:
     checks = []
     for t in manifest.get("tasks") or []:
         tid = t["task_id"]
-        missing = [f for f in REQUIRED if f"{tid}/{f}" not in files]
+        folder = t["folder"]
+        missing = [f for f in REQUIRED if f"{folder}/{f}" not in files]
         checks.append({"task_id": tid, "check": "目录结构", "ok": not missing, "detail": "齐全" if not missing else f"缺少 {', '.join(missing)}"})
         try:
-            tm = _parse_toml(files[f"{tid}/task.toml"])
+            tm = _parse_toml(files[f"{folder}/task.toml"])
             bad = [x for x in TOML_SECTIONS if x not in tm] + ([] if tm.get("schema_version") == SCHEMA else ["schema_version"])
-            rub = json.loads(files[f"{tid}/tests/rubric.json"])
+            rub = json.loads(files[f"{folder}/tests/rubric.json"])
             w = round(sum(c["weight"] for c in rub["criteria"]), 1)
             if w != 100:
                 bad.append(f"rubric 权重合计 {w}")
@@ -205,9 +288,15 @@ def validate(files: dict[str, str]) -> dict:
         # mock run: load the verifier as Harbor would and feed it the recorded film facts instead of a container
         try:
             ns: dict = {"__name__": "harbor_mock"}
-            exec(compile(files[f"{tid}/tests/test_outputs.py"], "test_outputs.py", "exec"), ns)
+            exec(compile(files[f"{folder}/tests/test_outputs.py"], "test_outputs.py", "exec"), ns)
             traj = [json.loads(x) for x in files[f"trajectories/{t['execution_id']}.jsonl"].splitlines() if x.strip()]
-            film = next(x for x in traj if x["type"] == "result")["film"]
+            result = next(x for x in traj if x["type"] == "result")
+            film = result["film"]
+            ann = json.loads(files[f"{folder}/tests/annotation.json"])
+            if ann != result["annotation"] or ann["execution_id"] != t["execution_id"] or ann["rubric_id"] != t["rubric_id"]:
+                raise ValueError("标注与轨迹或冻结标准不一致")
+            if any("verdict" not in x or "evidence" not in x or "reason" not in x for x in ann["results"]):
+                raise ValueError("缺少逐项判定或证据字段")
 
             def fake_probe(_p, f=film):
                 streams = [{"codec_type": "video", "width": f.get("width") or 0, "height": f.get("height") or 0}] if f.get("width") else []
@@ -221,9 +310,11 @@ def validate(files: dict[str, str]) -> dict:
 
             ns["Path"] = lambda *_a: _FakeDir()
             r = ns["check"]("/app/output", fake_probe)
-            reward = 1 if all(v for k, v in r.items() if k.startswith("H-")) else 0
+            reward = ns["evaluate"](rub["criteria"], ann)
+            if ann["id"] != t["annotation_id"] or any(reward != x["reward"] for x in (ann, result, t)):
+                raise ValueError("逐项重算与导出 Reward 不一致")
             checks.append({"task_id": tid, "check": "Mock 运行", "ok": True,
-                           "detail": f"校验脚本加载并跑通，硬性项 {json.dumps(r, ensure_ascii=False)}，reward = {reward}", "reward": reward})
+                           "detail": f"已按逐项标注重算，文件探测 {json.dumps(r, ensure_ascii=False)}，reward = {reward}", "reward": reward})
         except Exception as e:  # noqa: BLE001
             checks.append({"task_id": tid, "check": "Mock 运行", "ok": False, "detail": str(e)[:200]})
     for f, text in files.items():
@@ -268,6 +359,13 @@ def four_steps(s: Session, version_id: str = "") -> dict:
     report = validate(files)
     v6line._HARBOR_LAST["summary"] = {"version": ver["version"], "tasks": report["tasks"], "ok": report["ok"],
                                       "hidden_excluded": report["hidden_excluded"]}
+    # The live execution may have been re-annotated since this version was frozen.
+    rows = {row["id"]: row for row in step1["rows"]}
+    step1["rows"] = []
+    for task in manifest["tasks"]:
+        row = rows[task["execution_id"]]
+        ann = json.loads(files[f"{task['folder']}/tests/annotation.json"])
+        step1["rows"].append({**row, "verdict": ann["verdict"], "reward": ann["reward"], "score": ann["score"]})
     step2 = {"title": "导出", "data_kind": v6line.REAL, "manifest": manifest, "validation": report,
              "files": sorted(k for k in files if k.count("/") <= 2)[:40]}
     rnd = random.Random(ver["id"])

@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from .. import skills
 from ..core import config, media
 from ..core.ids import new_id
+from ..core.versions import SCORING_V6
 from ..models import (Annotation, Dataset, DatasetSample, DatasetVersion, Execution, ExecutionEvent, HumanReview, Requirement,
                       RequirementTag, ReviewItem, Rubric, RubricCriterion, Task, TaxonomyNode, ToolCall)
 from . import llm, visibility, ref_compare
@@ -1513,20 +1514,20 @@ def annotate(s: Session, e: Execution, mode: str = "auto", *, reuse: Annotation 
     _set_v6(e, review_id=None, review_kind=None)
     ann = Annotation(id=new_id("ann"), execution_id=e.id, rubric_id=rb.id, judge=FUNNEL_JUDGE,
                      judge_version=f"{FUNNEL_VERSION}+{ank.SKILL_VERSION}+{rbk.SKILL_VERSION}" + (f"+{TEXT_MODEL}+{OMNI_MODEL}" if use else "+offline"),
-                     scoring_version="v6-weighted-70", results=[{**results[r["code"]], "title": r["description"], "type": r["type"],
+                     scoring_version=SCORING_V6, results=[{**results[r["code"]], "title": r["description"], "type": r["type"],
                                                                  "weight": r["weight"], "verification": r["verification"],
                                                                  "evaluation_scope": r["evaluation_scope"], "group": r["group"]}
                                                                 for r in rows if r["code"] in results],
-                     weighted_score=summary["score"] / 100, hard_pass=summary["hard_pass"], success=summary["verdict"] == "pass",
+                     weighted_score=summary["reward"], hard_pass=summary["hard_pass"], success=summary["verdict"] == "pass",
                      verdict="needs_review" if summary["needs_review"] else summary["verdict"],
-                     failure_category=summary["failure_stage"], failure_reason="；".join(results[c]["reason"] for c in summary["hard_fail"])[:500],
+                     failure_category=summary["failure_stage"], failure_reason="；".join(results.get(c, {}).get("reason", f"{c} 缺少判定") for c in summary["hard_fail"])[:500],
                      confidence=summary["confidence"], review_reasons=summary["review_reasons"],
                      stage_verdicts={"layer1": {c: results[c]["verdict"] for c in results if results[c]["layer"] == 1}, "board": board,
                                      "calls": calls, "models": use, "data_kind": DEMO if fx.get("demo") else REAL,
                                      "film": {k: fx["film"].get(k) for k in ("duration_s", "width", "height", "has_audio", "black", "freeze", "simulated")}})
     s.add(ann)
     _set_v6(e, label_status="needs_review" if summary["needs_review"] else "annotated", annotation_id=ann.id,
-            annotated_at=time.time(), score=summary["score"], verdict=summary["verdict"])
+            annotated_at=time.time(), reward=summary["reward"], score=summary["score"], verdict=summary["verdict"])
     s.flush()
     if summary["needs_review"]:
         s.add(ReviewItem(id=new_id("rvi"), execution_id=e.id, annotation_id=ann.id, reasons=summary["review_reasons"], priority=1,
@@ -1587,13 +1588,6 @@ def arbitrate(s: Session, e: Execution, mode: str = "auto", *, saved_reply=None)
             out = {"decision": d["decision"], "final_verdict": d["final_verdict"],
                    "changes": [c for c in d.get("changes") or [] if isinstance(c, dict) and c.get("code") in results],
                    "reason": str(d.get("reason") or "")[:500], "confidence": float(d.get("confidence") or 0.7), "source": TEXT_MODEL}
-            w = {r["code"]: r["weight"] for r in rows}
-            after = {c: dict(x) for c, x in results.items()}
-            for ch in out["changes"]:
-                to = str(ch.get("to") or "")
-                if to in ("pass", "fail", "uncertain"):
-                    after[ch["code"]]["score"] = {"pass": 1.0, "fail": 0.0}.get(to, 0.5)
-            out["score"] = round(sum(w[c] * after[c]["score"] for c in after if c in w) * 100 / (sum(w.values()) or 100), 1)
         except Exception as err:  # noqa: BLE001
             out = None
             fallback = str(err)[:200] or type(err).__name__
@@ -1602,16 +1596,19 @@ def arbitrate(s: Session, e: Execution, mode: str = "auto", *, saved_reply=None)
         out = arb.offline(rows, results, summary)
         if fallback != "离线模式或演示样本":
             out["reason"] = out["reason"].replace("未调用模型", "模型仲裁失败")
+    # A whole-film model label cannot override a missing or failed hard criterion.
+    final = ank.reward_summary(rows, ank.reviewed_items(results, out["changes"]))
+    out.update(final_verdict=final["verdict"], reward=final["reward"], score=final["score"])
     out.update(source="offline" if fallback else TEXT_MODEL, fallback_reason=fallback)
     hr = HumanReview(id=new_id("hr"), execution_id=e.id, annotation_id=ann.id, reviewer=arb.REVIEWER + f"（{arb.SKILL_VERSION}）",
                      decision="confirm" if out["decision"] == "accept" else "override", overrides={k: out[k] for k in ("changes", "source", "fallback_reason")},
-                     final_success=out["final_verdict"] == "pass", final_score=float(out.get("score", summary["score"])) / 100,
+                     final_success=out["final_verdict"] == "pass", final_score=out["reward"],
                      final_failure_category=ann.failure_category, notes=out["reason"])
     s.add(hr)
     for it in s.scalars(select(ReviewItem).where(ReviewItem.execution_id == e.id, ReviewItem.status == "open")):
         it.status = "closed"
     _set_v6(e, label_status="reviewed", review_id=hr.id, reviewed_at=time.time(), verdict=out["final_verdict"],
-            score=out.get("score", summary["score"]), review_kind="AI 复核")
+            score=out["score"], reward=out["reward"], review_kind="AI 复核")
     s.flush()
     return {"review_id": hr.id, **out}
 
@@ -1626,13 +1623,35 @@ def label(s: Session, e: Execution, mode: str = "auto") -> dict:
 
 
 # ====================================================================== views for 任务执行 / 数据标注
-def _exec_row(s: Session, e: Execution) -> dict:
+def annotation_scores(s, ann, review=None):
+    """Recompute from item evidence without mutating historical annotations."""
+    rows = rubric_rows(s, s.get(Rubric, ann.rubric_id))
+    items = {x["code"]: x for x in ann.results}
+    before = ank.reward_summary(rows, items)
+    if review:
+        if review.annotation_id != ann.id or review.execution_id != ann.execution_id:
+            raise ValueError("复核与原标注不匹配")
+        items = ank.reviewed_items(items, review.changes)
+    return before, ank.reward_summary(rows, items), items
+
+
+def scored_run(s, e):
     v = _v6(e)
+    ann = s.get(Annotation, v["annotation_id"]) if v.get("annotation_id") else None
+    if ann and ann.results:
+        hr = s.get(HumanReview, v["review_id"]) if v.get("review_id") else None
+        _, final, _ = annotation_scores(s, ann, hr)
+        v.update(final)
+    return v
+
+
+def _exec_row(s: Session, e: Execution) -> dict:
+    v = scored_run(s,e)
     t = s.get(Task, e.task_id)
     c = task_category(t) if t else {}
     return {**{k:v.get(k) for k in ("cost_warning","estimated_cny","cost_deviation","rollout_index","rollout_group_id","resolution","environment_version")}, "id": e.id, "task_id": e.task_id, "task": t.prompt[:80] if t else "", "title": (v.get("title") or "") if (v.get("demo") or t is None) else display_title(t),   # V6.2: one readable name; demo samples keep theirs
             "data_kind": v.get("data_kind") or (DEMO if v.get("demo") else REAL), "demo": bool(v.get("demo")),
-            "label_status": v.get("label_status"), "verdict": v.get("verdict"), "score": v.get("score"),
+            "label_status": v.get("label_status"), "verdict": v.get("verdict"), "score": v.get("score"), "reward": v.get("reward"),
             "review_kind": v.get("review_kind"), "cost_cny": v.get("cost_cny"), "latency_s": e.latency_s,
             "duration_s": v.get("duration_s"), "segments": v.get("segments"), "shots": v.get("shots"),
             "project_id": v.get("project_id"), "has_film": bool(film_path(e)), "media_mode": e.media_mode,
@@ -1659,15 +1678,19 @@ def execution_detail(s: Session, exe_id: str) -> dict:
     ann = s.get(Annotation, v["annotation_id"]) if v.get("annotation_id") else None
     hr = s.get(HumanReview, v["review_id"]) if v.get("review_id") else None
     checked = ref_compare.cached(v.get("project_id"),ann.results) if ann else []
+    if ann:
+        first, final, _ = annotation_scores(s, ann, hr)
+    else:
+        hr = None
     return {**_exec_row(s, e), "online": models_on(), "events": ev, "tool_calls": tc, "film_url": f"/api/line/film/{e.id}" if film_path(e) else "",
-            "annotation": None if ann is None else {"id": ann.id, "results": checked, "score": round(ann.weighted_score * 100, 1),
-                                                    "hard_pass": ann.hard_pass, "verdict": ann.verdict, "review_reasons": ann.review_reasons,
+            "annotation": None if ann is None else {"id": ann.id, "results": checked, **first, "scoring_version": SCORING_V6,
+                                                    "original_scoring_version": ann.scoring_version, "review_reasons": ann.review_reasons,
                                                     "failure_stage": next((x["failure_stage"] for x in checked if x.get("reference_check")),ann.failure_category), "confidence": ann.confidence,
                                                     "judge_version": ann.judge_version, "layer1": (ann.stage_verdicts or {}).get("layer1"),
                                                     "board": (ann.stage_verdicts or {}).get("board"), "calls": (ann.stage_verdicts or {}).get("calls"),
                                                     "film": (ann.stage_verdicts or {}).get("film"), "models": (ann.stage_verdicts or {}).get("models")},
             "review": None if hr is None else {"id": hr.id, "reviewer": hr.reviewer, "decision": hr.decision, **(hr.overrides if isinstance(hr.overrides, dict) else {"changes": hr.overrides}),
-                                               "final_success": hr.final_success, "final_score": round(hr.final_score * 100, 1), "reason": hr.notes},
+                                               "final_success": final["hard_pass"], "final_score": final["score"], "reward": final["reward"], "reason": hr.notes},
             "gate": gate(s, e)}
 
 
@@ -1732,6 +1755,7 @@ def gate(s: Session, e: Execution) -> dict:
         return {"ok": False, "reason": "还没有完成标注"}
     if v.get("label_status") != "reviewed":
         return {"ok": False, "reason": "标注进入了复核队列，复核还没有完成"}
+    v = scored_run(s, e)
     return {"ok": True, "reason": f"已标注、{v.get('review_kind') or '已复核'}，结论 {v.get('verdict')}"}
 
 
@@ -1762,12 +1786,14 @@ def build_version(s: Session, note: str = "", *, source_splits: dict | None = No
     s.add(ver)
     s.flush()
     for e, _g in included:
-        v = _v6(e)
+        v = scored_run(s, e)
         t = s.get(Task, e.task_id)
         s.add(DatasetSample(id=new_id("dsm"), version_id=ver.id, task_id=e.task_id, split=source_splits[e.id] if source_splits is not None else split_for(t.group_key),
                             sample_type="reference" if v.get("verdict") == "pass" else "negative", reference_execution_id=e.id,
                             rubric_id=v.get("rubric_id"), labels={"verdict": v.get("verdict"), "score": v.get("score"),
-                                                                 "review": v.get("review_kind"), "annotation_id": v.get("annotation_id")}))
+                                                                 "review": v.get("review_kind"), "annotation_id": v.get("annotation_id"),
+                                                                 "review_id": v.get("review_id"), "reward": v.get("reward"),
+                                                                 "scoring_version": SCORING_V6}))
     s.flush()
     return {"created": True, "dataset_id": ds.id, "version_id": ver.id, "version": n, "included": [e.id for e, _ in included],
             "blocked": [{"execution_id": e.id, "title": _v6(e).get("title"), "reason": g["reason"]} for e, g in blocked]}

@@ -1,6 +1,6 @@
 ---
 name: annotation
-version: annotation-skill-v6.3
+version: annotation-skill-v6.4
 owner: Agent Eval Studio (B3)
 ---
 
@@ -17,8 +17,10 @@ owner: Agent Eval Studio (B3)
 2. **按任务专属评分标准分模态标注**：`llm:text` 项交给 qwen4-max（读剧本、分镜、片段提示词、轨迹摘要）；
    `omni:film` 项交给 qwen3.8-omni-flash（看画面、听原生声音）。1-2 分钟的整片按 15-20 秒切片（保留音画）分别送检，
    再把各片的结论和时间戳汇总：按评分项 aggregate 汇总。all 任一片失败即失败，any 任一片通过即通过，保留决定结论的切片证据。
-3. **复核队列与入集门禁**：置信度 < 0.7、规则与模型结论冲突、加权分落在及格线 ±5 分以内的样本进入复核队列，
+3. **复核队列与入集门禁**：置信度 < 0.7、规则与模型结论冲突、存在未判定项的样本进入复核队列，
    由 review_arbiter Skill 仲裁（Demo 阶段为 AI 复核），之后才能入集和导出。
+
+硬性项必须全部通过，否则 Reward 为 0。其余按 Σ(w·c)/Σw 连续计分，展示分为 Reward × 100。70 分仅供人工抽检参考，不影响判定或自动复核。
 
 ### 2. 每条标注的四要素（缺一条就不算完成）
 

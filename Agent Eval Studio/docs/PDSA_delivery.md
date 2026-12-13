@@ -34,3 +34,14 @@ scripts/pdsa_snapshot.py 从本机数据库只读备份，处理用户路径、�
 Studio 总览使用万镜 Agent 本地复刻环境的历史记录。点击「从种子开始」展开《第七晚》的真实执行步骤，演示中无需启动视频 Agent。右侧下拉框切换合成任务。五步演示中的验收和评分在浏览器内进行，刷新即可重置。文本检查仅适用于这批固定句式，不能代表通用语义模型。演示页导出始终使用未注入缺陷的原始批次。
 
 在 Studio 根目录执行 `.venv\Scripts\python.exe scripts/pdsa_workshop.py PDSA-Studio.html` 可导出自包含演示页。该文件复用在线组件和当前可见任务，包含必要的统计和步骤名，不包含成片、原始调用日志、隐藏测试内容或服务密钥。断网文件不提供正式库编辑或签审操作。若样本可见范围改变，请重新生成并替换先前的导出。
+
+## Harbor 连续奖励与标注交付
+
+`GET /api/line/harbor/export.zip` 默认导出最新正式版本。传入 `version_id` 可选择已有版本。隐藏样本及其同族任务不导出。导出从原始标注与已有复核记录重算，不重新调用模型，不回写旧版分数。
+
+`studio-harbor-delivery/2` 使用 `v6-continuous-reward-v1`。每个硬性项都必须有明确的 pass，否则奖励为 0。硬性项通过时使用 `sum(weight * score) / sum(weight)`，分母包含全部标准项。pass、fail、uncertain 的默认分分别为 1、0、0.5。软性项存疑时保留部分分并提示复核。70 分只供人工抽检参考。界面显示奖励乘以 100 后的一位小数，训练读取未按界面精度舍入的 reward。
+
+- `manifest.json` 中的 tasks 列出 task_id、execution_id、folder、rubric_id、annotation_id 和 reward。同一任务的多次执行按 folder 区分。
+- `trajectories/<execution_id>.jsonl` 末行的 type 为 result。reward 从旧版对象改为数值，score、hard_pass、verdict 和 annotation 为同级字段。
+- `<folder>/tests/annotation.json` 与轨迹末行的 annotation 一致。results 按 code 与 rubric.json 的 criteria 对齐，包含判定、分值、权重、reason、evidence、置信度和失败归因。original_results 保留初判，review.changes 记录改判。没有复核时 review 为 null。
+- `tests/test.sh` 运行 Python 3.11 验证器。验证器探测成片并核对 SHA-256，按可信标注和 Rubric 重算，写入 `/logs/verifier/reward.txt`。新输出需由评测方在 Studio 中标注并重新导出。缺少成片、文件不匹配或硬性检查失败时记 0，不能复用参考片得分。离线 Mock 校验只检查格式、已记录的文件事实和逐项分值，不能代替对新片的标注。

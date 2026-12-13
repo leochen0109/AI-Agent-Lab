@@ -70,7 +70,7 @@ def va_project(tmp_path, monkeypatch):
     return "p-test-1"
 
 
-def test_import_label_review_gate_version_and_harbor(va_project):
+def test_import_label_review_gate_version_and_harbor(va_project, tmp_path):
     with session() as s:
         r = L.import_project(s, va_project)
         e = s.get(Execution, r["execution_id"])
@@ -103,7 +103,46 @@ def test_import_label_review_gate_version_and_harbor(va_project):
         files, manifest = v6harbor.export(s)
         rep = v6harbor.validate(files)
         assert rep["ok"], rep["checks"]
-        assert any(c["check"] == "Mock 运行" and c.get("reward") == 1 for c in rep["checks"]) or manifest["hidden_excluded"] == 1
+        task = next(x for x in manifest["tasks"] if x["execution_id"] == exe_id)
+        tid = task["task_id"]
+        result = json.loads(files[f"trajectories/{exe_id}.jsonl"].splitlines()[-1])
+        annotation = json.loads(files[f"{tid}/tests/annotation.json"])
+        assert annotation == result["annotation"]
+        assert annotation["id"] == a["annotation_id"] and annotation["review"]["id"] == out["review"]["review_id"]
+        items = annotation["results"]
+        assert all("evidence" in x and x["reason"] and x["verdict"] for x in items)
+        expected = sum(x["weight"]*x["score"] for x in items) / sum(x["weight"] for x in items)
+        if any(x["type"]=="hard" and x["verdict"]!="pass" for x in items):
+            expected = 0
+        assert result["reward"] == pytest.approx(expected)
+        assert task["reward"] == result["reward"] == out["review"]["reward"]
+        assert any(c["check"]=="Mock 运行" and c["reward"]==result["reward"] for c in rep["checks"])
+        assert result["scoring_version"] == L.SCORING_V6
+        assert result["score"] == round(expected*100, 1)
+        # Execute the exported verifier, including the binding to the original film.
+        import runpy
+        import shutil
+        for name in ("annotation.json", "rubric.json", "test_outputs.py"):
+            (tmp_path/name).write_text(files[f"{tid}/tests/{name}"], "utf8")
+        film = tmp_path/"film.mp4"
+        shutil.copyfile(L.film_path(s.get(Execution,exe_id)), film)
+        verify = runpy.run_path(str(tmp_path/"test_outputs.py"))["verify"]
+
+        def probe(path):
+            info = media.probe(path)
+            streams = [{"codec_type":"video", "width":info["width"], "height":info["height"]}]
+            if info["has_audio"]:
+                streams.append({"codec_type":"audio"})
+            return {"streams":streams, "format":{"duration":info["duration_s"]}}
+
+        assert verify(tmp_path, tmp_path, probe) == pytest.approx(expected)
+        with film.open("ab") as stream:
+            stream.write(b"different film")
+        assert verify(tmp_path, tmp_path, probe) == 0
+        corrupted = dict(files)
+        annotation["results"].pop()
+        corrupted[f"{tid}/tests/annotation.json"] = json.dumps(annotation)
+        assert not v6harbor.validate(corrupted)["ok"]
         st = v6harbor.four_steps(s)
         assert [x["data_kind"] for x in st["steps"]] == ["真实数据", "真实数据", "演示数据", "演示数据"]
         assert L.attribution(s)["真实数据"] is not None
@@ -461,14 +500,19 @@ def test_change_array_uses_existing_weights_and_hard_gate():
         L.review_decision([dict(data[0],code="bad")],rows,results)
 
 
-def test_v63_manual_labeling_uses_the_video_taxonomy(va_project):
+def test_v63_manual_labeling_uses_the_video_taxonomy():
     """V6.3: the task labeling card reads and writes tax-video-v1; the model's answer is kept and agreement is human vs model."""
     from fastapi.testclient import TestClient
     from backend.main import app
     from backend.services import labeling
     with session() as s:
-        L.import_project(s, va_project)
-        t = L.video_tasks(s)[0]
+        # Earlier dataset tests may assign the first video task to a hidden split.
+        L.ensure_taxonomy(s)
+        prompt = "45 秒横屏剧情，面馆老板教女儿做一碗牛肉面，用对白交代过程。"
+        req = L._requirement(s, prompt, "synthetic", "derived")
+        t = L._task(s, req, prompt, status="published", method="test",
+                    source="synthetic", cat=L.tx.classify(prompt))
+        assert t.id not in L.visibility.hidden_task_ids(s)
         tid = t.id
         ai = L.category_view(t)
         assert not ai["human"] and ai["taxonomy_version"] == "tax-video-v1" and ai["agree"] is None
@@ -491,3 +535,38 @@ def test_v63_manual_labeling_uses_the_video_taxonomy(va_project):
         assert L.task_category(s.get(Task, tid))["source"] == "human"
         L.retag_all(s)                                                                                        # retag leaves people alone
         assert L.task_category(s.get(Task, tid))["main_sub"] == leaf
+
+
+@pytest.mark.parametrize("hard,soft,weight,expected", [
+    ("pass", "fail", 1, 0.25),
+    ("pass", "fail", 7, 0.70),
+    ("pass", "pass", 7, 1.0),
+    ("pass", "uncertain", 1, 0.625),
+    ("fail", "pass", 1, 0.0),
+    ("uncertain", "pass", 1, 0.0),
+    (None, "pass", 1, 0.0),
+])
+def test_continuous_reward_is_independent_of_sampling_reference(hard, soft, weight, expected):
+    rows = [{"code":"H","type":"hard","weight":weight}, {"code":"S","type":"soft","weight":3}]
+    results = {"S": L.ank.res("S", soft, "test")}
+    if hard:
+        results["H"] = L.ank.res("H", hard, "test")
+    summary = L.ank.combine(rows, results)
+    assert summary["reward"] == pytest.approx(expected)
+    assert summary["score"] == round(expected*100, 1)
+    assert summary["hard_pass"] == (hard=="pass")
+    assert summary["verdict"] == ("pass" if hard=="pass" else "fail")
+    assert summary["needs_review"] == (hard in (None,"uncertain") or soft=="uncertain")
+    review = L.arb.offline(rows, results, summary)
+    assert review["reward"] == pytest.approx(expected)
+    assert review["final_verdict"] == summary["verdict"]
+
+
+def test_review_recomputes_gate_without_changing_initial_evidence():
+    rows = [{"code":"H","type":"hard","weight":1}, {"code":"S","type":"soft","weight":2}]
+    items = {key: L.ank.res(key, "pass", "test", evidence=["00:02"]) for key in ("H","S")}
+    after = L.ank.reviewed_items(items, [{"code":"H","to":"fail","why":"复核失败"}])
+    assert L.ank.reward_summary(rows, after)["reward"] == 0
+    assert items["H"]["verdict"] == "pass" and after["H"]["evidence"] == ["00:02"]
+    after = L.ank.reviewed_items(after,[{"code":"H","to":"pass"},{"code":"S","to":"fail"}])
+    assert L.ank.reward_summary(rows,after)["reward"] == pytest.approx(1/3)
