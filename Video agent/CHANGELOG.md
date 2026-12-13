@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (2026-12-13)
+- Native HappyWan storyboards now use [physics-p0-v1](docs/Physics_P0.md) for spatial continuity, shot-level contact and material constraints, risk-specific checklists and five advisory checks. Unmarked legacy prompts retain their original text.
+
 ## 6.1.0 closing fixes (2026-12-12 afternoon, after the paid runs)
 - Anchor pictures that failed only because the image API was rate limited (Throttling / HTTP 429) are drawn again before the
   storyboard and the film: up to six extra rounds, one picture at a time, waiting 15, 30, 60, 90, 120 and 180 s

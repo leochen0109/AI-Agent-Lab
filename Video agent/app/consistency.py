@@ -122,7 +122,7 @@ def apply_anchor_change(p: dict, anchor: dict, before: dict) -> list[str]:
     old_name, name = before.get("name"), anchor.get("name")
     if old_name and name != old_name:
         rename_anchor(p, old_name, name)
-    look = any((before.get(k) or "") != (anchor.get(k) or "") for k in ("visual_prompt", "description", "type"))
+    look = any((before.get(k) or "") != (anchor.get(k) or "") for k in ("visual_prompt", "description", "type", "screen_text"))
     picture = (before.get("image") or "") != (anchor.get("image") or "")
     voice = (before.get("voice") or "") != (anchor.get("voice") or "")
     affected: list[str] = []

@@ -327,6 +327,7 @@ ANCHOR_SYS = """你是「万镜」视频创作团队的主体设计师（美术�
 - 剧本里每个有台词的角色都要有角色锚点；每个场景的 location 都要有场景锚点，名称与剧本 location 一致（变体加括号）。
 - 场景：描述空间结构、关键陈设、材质、光线时间、色调氛围，不含人物。
 - 道具：只提取对剧情重要、会反复出现的物件（最多 4 个），描述形状、材质、颜色、细节。
+""" + craft.ANCHOR_TEXT_CRAFT + """
 - visual_prompt：用于文生图的详细中文描述（60-120字），把外观特征写全写具体，不写画风（画风另外统一加）。
 - 为每个角色从音色列表中选择最贴合的 voice。
 - 已锁定(locked)的锚点不要修改，原样保留其 name。
@@ -338,7 +339,7 @@ ANCHOR_SYS = """你是「万镜」视频创作团队的主体设计师（美术�
 
 def design_anchors(project: dict, instruction: str = "") -> dict:
     voices = "; ".join(f"{v['id']}={v['name']}({v['gender']})" for v in VOICES)
-    existing = [{k: a.get(k) for k in ("type", "name", "variant_of", "description", "visual_prompt", "gender", "age",
+    existing = [{k: a.get(k) for k in ("type", "name", "variant_of", "description", "visual_prompt", "screen_text", "gender", "age",
                                        "voice", "locked")}
                 for a in project.get("anchors", [])]
     parts = [
@@ -366,7 +367,17 @@ def design_anchors(project: dict, instruction: str = "") -> dict:
                 merged.get((item.get("name") or "").strip(), {})["variant_of"] = ""
         return validate.check_anchors(list(merged.values()), project.get("script"), voice_ids)
 
-    return _checked("anchors", project, ANCHOR_SYS, "\n\n".join(p for p in parts if p), 0.6, check)
+    data = _checked("anchors", project, ANCHOR_SYS, "\n\n".join(p for p in parts if p), 0.6, check)
+    source = "\n".join((project.get("brief") or "", instruction or "", _compact(project.get("script") or {})))
+    previous = {a["name"]: a.get("screen_text") for a in existing}
+    for item in data.get("anchors") or []:
+        if not isinstance(item, dict) or "screen_text" not in item:
+            continue
+        field = craft.screen_text(item["screen_text"])
+        if field and field["text"] not in source and field != previous.get(item.get("name")):
+            field = {}
+        item["screen_text"] = field
+    return data
 
 
 # =====================================================================  导演 Director (storyboard)
@@ -423,6 +434,8 @@ def anchor_briefs(project: dict) -> list[dict]:
     out = []
     for a in project.get("anchors", []):
         item = {"type": a["type"], "name": a["name"], "look": a.get("visual_prompt") or a.get("description")}
+        if a.get("screen_text"):
+            item["screen_text"] = a["screen_text"]
         if a.get("variant_of"):
             item["variant_of"] = a["variant_of"]
         out.append(item)

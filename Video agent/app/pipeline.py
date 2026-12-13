@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import consistency, llm, media, qa, runs, settings, store, trace, v54, validate
-from .agents import crew
+from .agents import craft, crew
 from .agents import skills as sk
 from .providers.dashscope import DashScope, DashScopeError, VOICES
 
@@ -271,6 +271,8 @@ def apply_anchors(pid: str, data: dict) -> list[dict]:
                 if ex.get("locked"):
                     continue
                 before = dict(ex)
+                if "screen_text" in item:
+                    ex["screen_text"] = craft.screen_text(item["screen_text"])
                 ex.update({k: item[k] for k in ("description", "visual_prompt", "gender", "age", "voice", "variant_of") if item.get(k)})
                 consistency.apply_anchor_change(p, ex, before)
                 continue
@@ -283,6 +285,8 @@ def apply_anchors(pid: str, data: dict) -> list[dict]:
                  "visual_prompt": item.get("visual_prompt") or item.get("description", ""),
                  "gender": item.get("gender", ""), "age": item.get("age", ""), "image": "", "locked": False,
                  "variant_of": (item.get("variant_of") or "").strip(), "status": {"image": "pending"}}
+            if item.get("screen_text"):
+                a["screen_text"] = craft.screen_text(item["screen_text"])
             if typ == "character":
                 valid = {v["id"] for v in VOICES}
                 a["voice"] = item.get("voice") if item.get("voice") in valid else _default_voice(p, item.get("gender", ""))
@@ -299,14 +303,15 @@ def anchor_prompt(p: dict, a: dict) -> str:
     look = a.get("visual_prompt") or a.get("description")
     if a["type"] == "character":
         body = (f"角色设定图（character sheet），同一个角色【{a['name']}】的全身正面、侧面、背面三视图，左侧加一张面部特写。"
-                f"{look}。纯白色背景，均匀柔光，服装与发型在各视图中完全一致，无文字，无水印。")
+                f"{look}。纯白色背景，均匀柔光，服装与发型在各视图中完全一致。")
     elif a["type"] == "scene":
         body = f"场景设定图（空镜，无人物）：【{a['name']}】。{look}。电影感构图，展示完整空间结构与关键陈设。"
     else:
-        body = f"道具设定图：【{a['name']}】。{look}。居中特写，干净的浅灰色背景，展示完整造型与材质细节，无文字。"
+        body = f"道具设定图：【{a['name']}】。{look}。居中特写，干净的浅灰色背景，展示完整造型与材质细节。"
         cons = v54.constraints_for(a)
         if cons and settings.load().get("prop_constraints", True):
             body += "硬性要求：" + "；".join(cons) + "。"
+    body = craft.anchor_text_rule(a) + "\n" + body
     return f"{body}\n画风：{pos}" if pos else body
 
 
@@ -333,7 +338,8 @@ def render_anchors(pid: str, ids: list[str] | None = None, force: bool = False, 
             elif base_ref and base_ref.exists():
                 refs = [base_ref]
                 prompt = f"参考图1是同一主体「{base['name']}」，保持身份特征（脸、结构、材质）一致，按下面的描述呈现该状态。\n{prompt}"
-            m.image(prompt, out, media.image_size_param(p["settings"]["aspect"], kind), refs=refs, negative=neg,
+            m.image(prompt, out, media.image_size_param(p["settings"]["aspect"], kind), refs=refs,
+                    negative=craft.anchor_negative(a, neg),
                     title=f"{a['name']} · {'角色' if a['type']=='character' else '场景' if a['type']=='scene' else '道具'}",
                     mock_text=a.get("visual_prompt") or a.get("description", ""))
             with store.edit(pid) as pp:
@@ -456,7 +462,8 @@ def import_library_anchor(pid: str, lib_id: str) -> dict:
         dst = store.project_dir(pid) / "anchors" / f"{aid}_lib{int(time.time())}{Path(item['image']).suffix}"
         shutil.copy(store.LIBRARY_DIR / item["image"], dst)
         a = same if same else {"id": aid}
-        a.update({k: item.get(k, "") for k in ("type", "name", "description", "visual_prompt", "gender", "age", "voice") if item.get(k)})
+        a.pop("screen_text", None)
+        a.update({k: item.get(k, "") for k in ("type", "name", "description", "visual_prompt", "gender", "age", "voice", "screen_text") if item.get(k)})
         a.update({"image": store.rel(pid, dst), "locked": True, "status": {"image": "done"}, "from_library": lib_id})
         a.setdefault("history", []).append(a["image"])
         if not same:
@@ -477,7 +484,7 @@ def save_to_library(pid: str, aid: str) -> dict:
     src = store.abspath(pid, a["image"])
     dst_name = f"{lib_id}{src.suffix}"
     shutil.copy(src, store.LIBRARY_DIR / dst_name)
-    item = {k: a.get(k, "") for k in ("type", "name", "description", "visual_prompt", "gender", "age", "voice")}
+    item = {k: a.get(k, "") for k in ("type", "name", "description", "visual_prompt", "gender", "age", "voice", "screen_text")}
     item.update({"lib_id": lib_id, "image": dst_name, "saved_at": time.time(), "from_project": pid})
     items.append(item)
     store.library_save(items)

@@ -36,6 +36,8 @@ def _startup():
         if (pdir / "project.json").exists():
             try:
                 migrated += pipeline.migrate_statuses(pdir.name)
+                with store.edit(pdir.name) as project:
+                    native.clear_obsolete_ref_errors(project)
             except Exception:
                 continue
     if settings.media_mode() == "real":

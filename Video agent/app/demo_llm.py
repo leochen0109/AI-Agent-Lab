@@ -48,6 +48,11 @@ class DemoLLM:
             states = [("巷口空无一人，灯笼摇晃", "沈砚跑到巷子中段，衣摆湿透"), ("书卷露在怀外", "书卷被护进怀里"),
                       ("巷口空着", "白璃撑伞站在巷口，与沈砚对视"), ("沈砚盯着伞面", "沈砚的目光落在白璃空着的手上"),
                       ("两人站在伞下", "两人并肩走进雨幕深处")]
+            segs[0]["layout"] = "沈砚从左入画，红伞在右，灯笼从右上照下"
+            segs[1]["layout"] = "沈砚在左，白璃持伞在右，右上方灯光"
+            segs[0]["shots"][0].update(risk=["fast_motion", "liquid"],
+                                      physics=["脚掌落地后膝盖缓冲", "水花从鞋底溅起后落回地面", "双脚不滑移"])
+            segs[0]["shots"][1].update(risk="liquid", physics=["水滴从发梢竖直落下", "水滴不逆流"])
             flat = [sh for g in segs for sh in g["shots"]]
             for sh, (a0, a1) in zip(flat, states):
                 sh.update(start_state=a0, end_state=a1, action_count=1, intent="", tone="")

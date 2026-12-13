@@ -27,7 +27,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import llm, media, qa, runs, settings, store, trace, validate
+from . import prop_guard, llm, media, qa, runs, settings, store, trace, validate
 from .agents import craft, crew
 from .providers.dashscope import VOICES
 
@@ -77,11 +77,14 @@ DIRECTOR_SYS = """你是「万镜」视频创作团队的导演 / 分镜师 Agen
 片段里有多个镜头切换，人物对白、画外旁白、音效和配乐也在同一次生成里出来。你的任务是把剧本拆成片段，再把每个片段拆成镜头。
 
 {storyboard_craft}
+{physics_craft}
+{text_craft}
+{prop_craft}
 
 节奏与信息量：
 1. 镜头要短而满。每个镜头 1-4 秒，最长 6 秒且只用于一句较长的台词；没有台词和旁白的镜头不超过 4 秒。
 2. 每个镜头的 action 写出可见的具体动作，并至少再写一样：表情或眼神、手上的细节、镜头运动、环境变化（光、雨、人流、物件）。
-   不要写「人物站着」「镜头停留」「画面静止」这种只放一张图的镜头。action 写 20-60 字，具体可拍，不用空泛形容词。
+   关键动作完成后允许停一拍，不必追加新动作。不要写「人物站着」「镜头停留」「画面静止」这种只放一张图的镜头。action 写 20-60 字，具体可拍，不用空泛形容词。
 3. 片段：同一场景、同一段连续时间放在一个片段里；换场景或时间跳跃就开新片段。每个片段约 {seg_target} 秒
    （{seg_min}-{seg_max} 秒），含 {shots_min}-{shots_max} 个镜头。片段时长 = 其中镜头时长之和。每个片段用 beat 写一句「这一段发生了什么」。
 
@@ -94,7 +97,7 @@ DIRECTOR_SYS = """你是「万镜」视频创作团队的导演 / 分镜师 Agen
 道具连续性（防穿帮）：
 7. 镜头里出现或被提到的每个道具，都写进 props，并在 prop_states 里写清它此刻的「位置/在谁手里 + 状态」，
    例如 {{"玉佩":"系在女主颈间的红绳上，完好"}}、{{"玉佩":"在男主右手掌心"}}。状态要和前一个镜头衔接；
-   道具不会自己碎裂、复原、变成另一个样子或换到别人手里，除非 action 里写了这个过程。
+   道具不会自己碎裂、复原、变成另一个样子或换到别人手里，除非 action 或 transition_note 明示交接或硬切前后状态。
 
 引用规则：
 8. scene / characters / props 只能逐字使用给定锚点名称（含括号），只列画面中可见的；片段的 scene 填该片段的主场景锚点。
@@ -105,24 +108,26 @@ DIRECTOR_SYS = """你是「万镜」视频创作团队的导演 / 分镜师 Agen
 
 只输出 JSON：
 {{"segments":[{{"keep_id":"","scene":"场景锚点名","beat":"这一段发生的核心事件","music":"配乐描述","ambience":"环境声",
- "transition":"切","transition_note":"",
+ "layout":"一句空间锚点","transition":"切","transition_note":"",
  "shots":[{{"shot_size":"全景","angle":"平视","movement":"缓慢推进","duration":3,"characters":["角色名"],"props":[],
-   "action":"具体画面：谁在做什么、表情、细节、环境变化","start_state":"镜头开始时的可见状态","end_state":"镜头结束时变成的状态",
+   "risk":"","physics":[],"action":"具体画面：谁在做什么、表情、细节、环境变化","start_state":"镜头开始时的可见状态","end_state":"镜头结束时变成的状态",
    "action_count":1,"intent":"观众此刻知道或感受到什么","dialogue":"","speaker":"","tone":"","narration":"","sfx":"音效","prop_states":{{}}}},
-  {{"shot_size":"近景","angle":"过肩","movement":"手持","duration":2,"characters":["角色名"],"props":["道具名"],
-   "action":"…","start_state":"…","end_state":"…","action_count":1,"intent":"…","dialogue":"台词原文","speaker":"角色名",
+  {{"shot_size":"近景","angle":"过肩","movement":"固定","duration":2,"characters":["角色名"],"props":["道具名"],
+   "risk":"liquid","physics":["左手托稳杯底","水流细而连续，落点在杯中央","水不溢出杯沿"],
+   "action":"右手倾壶，水落入杯中，杯身微沉，壶回正后水流停住","start_state":"…","end_state":"…","action_count":1,"intent":"…","dialogue":"台词原文","speaker":"角色名",
    "tone":"语气","narration":"","sfx":"","prop_states":{{"道具名":"在谁手里/在哪里 + 状态"}}}}]}}]}}"""
 
-_SEG_KEYS = ("scene", "beat", "music", "ambience", "transition", "transition_note")
+_SEG_KEYS = ("scene", "beat", "music", "ambience", "transition", "transition_note", "layout")
 _SHOT_KEYS = ("shot_size", "angle", "movement", "duration", "characters", "props", "action", "start_state", "end_state",
-              "action_count", "intent", "dialogue", "speaker", "tone", "narration", "sfx", "prop_states")
+              "action_count", "intent", "dialogue", "speaker", "tone", "narration", "sfx", "prop_states", "risk", "physics", "screen_text")
 
 
 def director_system(p: dict) -> str:
     lo, target, hi = seg_limits(p)
     smin, smax = shots_per_segment(target)
     return DIRECTOR_SYS.format(seg_target=target, seg_min=lo, seg_max=hi, shots_min=smin, shots_max=smax,
-                               storyboard_craft=craft.STORYBOARD_CRAFT)
+                               storyboard_craft=craft.STORYBOARD_CRAFT, physics_craft=craft.PHYSICS_CRAFT,
+                               text_craft=craft.TEXT_CRAFT, prop_craft=prop_guard.DIRECTOR)
 
 
 def current_board(p: dict) -> list[dict]:
@@ -166,14 +171,15 @@ def plan_segments(p: dict, instruction: str = "") -> dict:
         return issues + validate.requirement_issues(p.get("brief"), lines)
 
     system, user = director_system(p), "\n\n".join(x for x in parts if x)
-    data, issues = crew._ask("segments", p, system, user, 0.6, check, attempt=1)
+    data, issues = crew._ask("segments", p, system, user, 0.6, check, physics_v=craft.PHYSICS_VERSION, text_v=craft.TEXT_VERSION, prop_v=prop_guard.VERSION, attempt=1)
     hard = lambda found: sum(1 for i in found if not str(i.get("code", "")).startswith("review_"))
     if hard(issues):
+        blocking = [i for i in issues if not i["code"].startswith("review_")]
         fix = (f"{user}\n\n你上一版输出的片段分镜：\n{crew._compact({'segments': data.get('segments')})}\n\n"
                f"它违反了以下硬性规则。请逐条修正后重新输出完整的片段分镜 JSON（顶层必须是 {{\"segments\": [...]}}，"
-               f"每个片段必须有 shots，不要输出剧本）：\n{validate.render(issues)}")
+               f"每个片段必须有 shots，不要输出剧本）：\n{validate.render(blocking)}")
         try:
-            data2, issues2 = crew._ask("segments", p, system, fix, 0.3, check, attempt=2, repair_of=issues)
+            data2, issues2 = crew._ask("segments", p, system, fix, 0.3, check, physics_v=craft.PHYSICS_VERSION, text_v=craft.TEXT_VERSION, prop_v=prop_guard.VERSION, attempt=2, repair_of=blocking)
             # a repair that lost the board (no shots, or a script instead of segments) is never taken
             if _shot_count(data2) and (hard(issues2), len(issues2)) <= (hard(issues), len(issues)):
                 data, issues = data2, issues2
@@ -182,6 +188,18 @@ def plan_segments(p: dict, instruction: str = "") -> dict:
             print(f"[segments] repair call failed: {e}")
     if not _shot_count(data):
         raise llm.LLMError("导演没有返回任何镜头（两次都没有拿到有效的片段分镜），请重试")
+    # Check once, after repair selection. Text advisories cannot initiate a repair call.
+    source = "\n".join([p.get("brief") or "", instruction or "", crew._compact(p.get("script") or {})])
+    number = 0
+    for segment in data["segments"]:
+        for shot in segment["shots"]:
+            number += 1
+            field = shot.get("screen_text") or {}
+            if shot.pop("_text_invalid", False):
+                issues.append(validate.issue("review_text_length", f"S{number:02d}", "画面文字超长或格式无效，未截断原文，请确认短句"))
+            if field and not segment.get("keep_id") and field["text"] not in source:
+                shot.pop("screen_text")
+                issues.append(validate.issue("review_text_source", f"S{number:02d}", "画面文字无原文依据，已取消可读字要求"))
     data["_issues"] = issues
     return data
 
@@ -210,6 +228,7 @@ def normalize(d: dict) -> list[dict]:
         seg = {k: g.get(k) for k in ("keep_id", *_SEG_KEYS)}
         for k in _SEG_KEYS:
             seg[k] = crew._txt(seg.get(k))
+        seg["layout"] = seg["layout"][:40]
         seg["keep_id"] = crew._txt(seg.get("keep_id"))
         out.append({**seg, "shots": shots})
     return out
@@ -220,10 +239,38 @@ _TEXT_KEYS = ("shot_size", "angle", "movement", "action", "dialogue", "speaker",
               "start_state", "end_state", "intent", "tone")
 
 
+def _risk_tags(value) -> list[str]:
+    values = value if isinstance(value, list) else [value]
+    tags = []
+    for item in values:
+        for word in re.split(r"[,，、;/；\s]+", str(item).lower()):
+            tag = craft.RISK_ALIASES.get(word, word)
+            if tag in craft.RISK_TAGS and tag not in tags:
+                tags.append(tag)
+    return tags[:2]
+
+
+def _physics_lines(value) -> list[str]:
+    values = value if isinstance(value, list) else [value]
+    lines = (part.strip().rstrip("。")[:24] for x in values if isinstance(x, str)
+             for part in re.split(r"[；;\n]", x))
+    return list(dict.fromkeys(filter(None, lines)))[:3]
+
+
+_screen_text = craft.screen_text
+
+
 def _clean_shot(s: dict) -> dict:
     """Every text field a string, whatever shape the director used: {"dialogue": {"speaker", "text"}}, a nested
     {"audio": {"dialogue", "narration", "sfx"}}, lists of actions, ids instead of names (fixed later by fit)."""
     s = dict(s)
+    if "screen_text" in s:
+        value = s["screen_text"]
+        s["screen_text"] = _screen_text(value)
+        if value and not s["screen_text"]:
+            s["_text_invalid"] = True
+    s["risk"] = _risk_tags(s.get("risk"))
+    s["physics"] = _physics_lines(s.get("physics"))
     audio = s.pop("audio", None)
     if isinstance(audio, dict):
         for k in ("dialogue", "narration", "sfx"):
@@ -474,6 +521,8 @@ def check_board(segs: list[dict], anchors: list[dict], script: dict | None, targ
         sc = g.get("scene")
         if sc and kind.get(sc) != "scene":
             out.append(issue("ref_unknown" if sc not in kind else "ref_type", gid, f"片段场景「{sc}」不是场景锚点"))
+        if sum(bool(_risk_tags(sh.get("risk"))) for sh in shots) > 2:
+            out.append(issue("review_risk_dense", gid, "本段高风险镜头过多，建议改写为插入特写、反应镜头或硬切结果"))
         sizes = []
         for s in shots:
             n += 1
@@ -490,6 +539,15 @@ def check_board(segs: list[dict], anchors: list[dict], script: dict | None, targ
                 out.append(issue("shot_schema", sid, "缺少 action"))
             elif len(validate.norm(act)) < 10:
                 out.append(issue("review_thin_action", sid, f"action 太单薄（{act[:20]}），写出动作、表情、细节或环境变化"))
+            if re.search("变成|化为|融化|瞬间|逐渐变|慢慢变|长出|复原", act):
+                out.append(issue("review_morph_in_shot", sid, "镜头内发生变形，建议用同构图硬切给出前后状态"))
+            if _risk_tags(s.get("risk")):
+                if not any(map(_negative, _physics_lines(s.get("physics")))):
+                    out.append(issue("review_risk_unguarded", sid, "高风险镜头缺少物理约束或就地否定"))
+                if dur < 1.5 or _num(s.get("action_count")) > 1:
+                    out.append(issue("review_risk_crowded", sid, "高风险动作应独占一个镜头，时长不少于 1.5 秒"))
+            elif any(word in act for words in craft.RISK_KEYWORDS.values() for word in words):
+                out.append(issue("review_risk_untagged", sid, "疑似高风险动作未标注，建议标注并按绕开方式改写"))
             # A2 invariant: one event per shot, with the state it starts from and the state it ends in
             ac = s.get("action_count")
             if isinstance(ac, int) and ac > 1:
@@ -557,6 +615,7 @@ def apply_board(pid: str, data: dict) -> dict:
     segs = normalize(data)
     with store.edit(pid) as p:
         old = {g["id"]: g for g in p.get("segments") or []}
+        old_shots = {sh["id"]: sh for sh in p.get("shots") or []}
         new_segs, new_shots, n = [], [], 0
         for gi, g in enumerate(segs, 1):
             gid = f"G{gi:02d}"
@@ -564,6 +623,13 @@ def apply_board(pid: str, data: dict) -> dict:
             seg = {"id": gid, "scene": g.get("scene") or "", "beat": g.get("beat") or "", "music": g.get("music") or "",
                    "ambience": g.get("ambience") or "", "transition": g.get("transition") or "切",
                    "transition_note": g.get("transition_note") or "", "shot_ids": []}
+            seg["layout"] = g["layout"]
+            if not keep or keep.get("prop_v"):
+                seg["prop_v"] = prop_guard.VERSION
+            if not keep or keep.get("text_v"):
+                seg["text_v"] = craft.TEXT_VERSION
+            if not keep or keep.get("physics_v"):
+                seg["physics_v"] = craft.PHYSICS_VERSION
             if keep:
                 for k in ("video", "video_fp", "real", "usage", "sent_refs", "qc", "status", "rendered_at", "error"):
                     if k in keep:
@@ -577,6 +643,7 @@ def apply_board(pid: str, data: dict) -> dict:
                         "scene": raw.get("scene") or seg["scene"], "characters": list(raw.get("characters") or []),
                         "props": list(raw.get("props") or []), "shot_size": raw.get("shot_size") or "中景",
                         "angle": raw.get("angle") or "平视", "movement": raw.get("movement") or "固定",
+                        "risk": raw["risk"], "physics": raw["physics"],
                         "action": raw.get("action") or "", "start_state": raw.get("start_state") or "",
                         "end_state": raw.get("end_state") or "", "action_count": raw.get("action_count") or 1,
                         "intent": raw.get("intent") or "", "dialogue": raw.get("dialogue") or "",
@@ -584,6 +651,13 @@ def apply_board(pid: str, data: dict) -> dict:
                         "narration": raw.get("narration") or "",
                         "sfx": raw.get("sfx") or "", "transition": "切", "status": {},
                         "prop_states": dict(raw.get("prop_states") or {}) if isinstance(raw.get("prop_states"), dict) else {}}
+                if seg.get("text_v"):
+                    previous = (keep or {}).get("shot_ids") or []
+                    index = len(seg["shot_ids"])
+                    if index < len(previous):
+                        shot["screen_text"] = old_shots.get(previous[index], {}).get("screen_text") or {}
+                    else:
+                        shot["screen_text"] = raw.get("screen_text") or {}
                 offset += dur
                 seg["shot_ids"].append(sid)
                 new_shots.append(shot)
@@ -591,7 +665,8 @@ def apply_board(pid: str, data: dict) -> dict:
             new_segs.append(seg)
         p["segments"] = new_segs
         p["shots"] = new_shots
-        p["auto_fixes"] = list(fitted or [])
+        fresh = {g["id"] for g, raw in zip(new_segs, segs) if raw.get("keep_id") not in old}
+        p["auto_fixes"] = list(fitted or []) + prop_guard.bind(new_shots, p.get("anchors") or [], fresh)
         rs = set(p.get("repaired_stages") or []) - {"storyboard"}
         if repaired:
             rs.add("storyboard")
@@ -648,6 +723,10 @@ def _has_image(pid: str, a: dict) -> bool:
 
 
 def segment_refs(p: dict, seg: dict) -> list[dict]:
+    return _required_refs(p, seg)[:MAX_REFS]
+
+
+def _required_refs(p: dict, seg: dict) -> list[dict]:
     """Anchors this segment uses, in citation order: characters, then scenes, then props (first appearance)."""
     shots = {s["id"]: s for s in p.get("shots") or []}
     chars, scenes, props = [], [], []
@@ -667,7 +746,7 @@ def segment_refs(p: dict, seg: dict) -> list[dict]:
         if a and a["id"] not in seen:
             seen.add(a["id"])
             out.append(a)
-    return out[:MAX_REFS]
+    return out
 
 
 def _look(a: dict, limit: int = 60, drop: list[str] | None = None) -> str:
@@ -682,6 +761,38 @@ def _look(a: dict, limit: int = 60, drop: list[str] | None = None) -> str:
 
 
 _KIND = {"character": "角色", "scene": "场景", "prop": "道具"}
+
+
+_PHYSICS_RULE = "动作遵守真实重力和惯性，接触先受力再产生结果，状态变化只在写明的硬切处发生"
+_PHYSICS_NEGATIVE = "不用烟雾、光斑、粒子或自动变形代替动作。"
+
+
+def _physics_parts(seg: dict, shots: list[dict]) -> tuple[str, list[str], str]:
+    layout = (seg.get("layout") or "")[:40].rstrip("。")
+    lock = f"空间锁定：{layout}。本段所有镜头保持这一方位和主光方向，人物不换手。" if layout else ""
+    tags = dict.fromkeys(tag for shot in shots for tag in (shot.get("_risks") or _risk_tags(shot.get("risk"))) if tag in craft.RISK_TAIL)
+    tail = "防崩清单：" + "；".join([craft.RISK_GENERAL, *(craft.RISK_TAIL[t] for t in tags)]) + "。"
+    # Reserve fixed lines, separators and newlines. Keep complete constraints, negatives first.
+    budget = 400 - len(lock + tail + _PHYSICS_RULE + _PHYSICS_NEGATIVE) - 2 - bool(lock)
+    chosen = [set() for _ in shots]
+    clauses = [_physics_lines(sh.get("physics")) for sh in shots]
+    order = [sorted(range(len(row)), key=lambda j: not _negative(row[j])) for row in clauses]
+    for rank in range(3):
+        for i, indices in enumerate(order):
+            if rank >= len(indices):
+                continue
+            j = indices[rank]
+            cost = len(clauses[i][j]) + (1 if chosen[i] else 4)
+            if cost <= budget:
+                chosen[i].add(j)
+                budget -= cost
+    inline = ["物理：" + "；".join(row[j] for j in sorted(ids)) + "。" if ids else ""
+              for row, ids in zip(clauses, chosen)]
+    return lock, inline, tail
+
+
+def _negative(line: str) -> bool:
+    return "不" in line or line.startswith(("没有", "无", "未"))
 
 
 def compose_prompt(p: dict, seg: dict, with_images: set[str] | None = None) -> tuple[str, list[dict]]:
@@ -740,6 +851,14 @@ def compose_prompt(p: dict, seg: dict, with_images: set[str] | None = None) -> t
     style = craft.strip_slop(st.get("style_prompt") or st.get("style_name") or "")
     setting = f"全局设定：{'；'.join(cast)}。" if cast else "全局设定："
     lines.append(setting + (f"画风：{style.rstrip('。')}。" if style else "") + f"画幅 {st.get('aspect', '16:9')}，镜头之间硬切。")
+    if seg.get("prop_v"):
+        fields = prop_guard.lettering(p)
+        seg_shots = [prop_guard.protect(sh, fields) for sh in seg_shots]
+    physics = bool(seg.get("physics_v"))
+    if physics:
+        lock, inline, tail = _physics_parts(seg, seg_shots)
+        if lock:
+            lines.append(lock)
     # 4. shot design
     t = 0
     nv = narrator_desc(p)
@@ -754,6 +873,14 @@ def compose_prompt(p: dict, seg: dict, with_images: set[str] | None = None) -> t
         part = head + body.rstrip("。") + "。"
         if s.get("start_state") and s.get("end_state"):
             part += f"（起：{s['start_state'].strip().rstrip('。')}；止：{s['end_state'].strip().rstrip('。')}）"
+        if physics:
+            part += inline[k - 1]
+        if seg.get("prop_v") and s.get("_guard"):
+            part += "操作约束：" + s["_guard"] + "。"
+        if seg.get("text_v") and (field := _screen_text(s.get("screen_text"))):
+            facing = "指定面固定" if seg.get("prop_v") else "正面固定"
+            part += (f"画面文字：{field['position']}仅显示「{field['text']}」，{field['font']}，"
+                     f"单行高对比，{facing}，逐字一致，不增删。")
         if s.get("dialogue"):
             tone_s = (s.get("tone") or "").strip().rstrip("。")
             part += f"{tag(s.get('speaker') or '')}{'（' + tone_s + '）' if tone_s else ''}说：「{s['dialogue'].strip()}」"
@@ -799,9 +926,31 @@ def compose_prompt(p: dict, seg: dict, with_images: set[str] | None = None) -> t
         rules.insert(0, "全片统一画风：每个镜头都保持上面的画风和色调，不要在写实、动画、插画之间切换")
     if english:
         rules[-3] = "台词只由指定人物用英语说出，口型与台词同步，画外音不对口型"
+    if seg.get("text_v"):
+        rules[-1] = craft.TEXT_RULE
+    if physics:
+        rules.append(_PHYSICS_RULE)
     lines.append("要求：" + "；".join(rules) + "。")
-    lines.append("不要：无字幕，无水印，不出现参考以外的人物，不切到片段以外的场景。")
+    if physics:
+        lines.append(tail)
+    lines.append("不要：无字幕，无水印，不出现参考以外的人物，不切到片段以外的场景。" + (_PHYSICS_NEGATIVE if physics else ""))
     return "\n".join(lines), sent
+
+
+def clear_obsolete_ref_errors(p: dict) -> None:
+    """Drop only legacy name matches unrelated to the saved board, without refreshing render inputs."""
+    checks = p.get("checks") or {}
+    if not is_native(p) or not any(i.get("code") == "unbound_anchor" for i in checks.get("prompts") or []):
+        return
+    names = {a["name"] for a in p.get("anchors") or []}
+    obsolete = set()
+    for seg in p.get("segments") or []:
+        if not seg.get("shot_ids"):
+            continue
+        required = {a["name"] for a in _required_refs(p, seg)}
+        obsolete.update((seg["id"], f"{name} 没有对应参考图") for name in names - required)
+    checks["prompts"] = [i for i in checks["prompts"] if i.get("code") != "unbound_anchor"
+                          or (i.get("where"), i.get("message")) not in obsolete]
 
 
 def check_prompt(p: dict, seg: dict, prompt: str, sent: list[dict]) -> list[dict]:
@@ -811,9 +960,10 @@ def check_prompt(p: dict, seg: dict, prompt: str, sent: list[dict]) -> list[dict
         out.append(issue("prompt_too_long", seg["id"], f"提示词 {len(prompt)} 字，超过 {PROMPT_LIMIT}"))
     cited = {int(x) for x in re.findall(r"@?图(\d+)", prompt)}
     bound = {x["id"] for i, x in enumerate(sent, 1) if re.search(rf"@图{i}(?!\d)", prompt)}
-    for a in p.get("anchors") or []:
+    # A name inside another anchor's description does not make it a visible subject.
+    for a in _required_refs(p, seg):
         name = a.get("name")
-        if name and name in prompt and a["id"] not in bound:
+        if name and a["id"] not in bound:
             out.append(issue("unbound_anchor", seg["id"], f"{name} 没有对应参考图"))
     if craft.slop_hits(prompt):
         out.append(issue("prompt_slop", seg["id"], "空泛词：" + "、".join(craft.slop_hits(prompt))))

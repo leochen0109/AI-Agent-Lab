@@ -125,7 +125,7 @@ def test_apply_and_compose_prompt_with_references_and_voices(tmp_path):
     assert "林夏（@图1）说：「老板，这本书里夹着照片。」" in pr
     assert "（起：门外雨幕里，门关着；止：林夏站在门内，伞尖滴水）" in pr and "{门铃声}" in pr
     assert "声音：阳光积极女声，普通话" in pr and "背景音乐：低回的大提琴，始终压在对白之下" in pr
-    assert pr.rstrip().endswith("不要：无字幕，无水印，不出现参考以外的人物，不切到片段以外的场景。")
+    assert pr.rstrip().endswith("不要：无字幕，无水印，不出现参考以外的人物，不切到片段以外的场景。不用烟雾、光斑、粒子或自动变形代替动作。")
     assert "画外音（VO" in p["segments"][1]["prompt"]
     assert [(i["code"],i["where"]) for i in p["checks"]["prompts"]] == [
         ("unbound_anchor","G01"), ("unbound_anchor","G02")]  # 旧照片缺图
@@ -385,3 +385,20 @@ def test_text_stage_eval_runs_offline(tmp_path, monkeypatch):
     assert res["passed"] == 2 and all(r["a2_complete"] == 1.0 and r["prompt_structure_ok"] for r in res["items"])
     md = (tmp_path / "text_stage_t.md").read_text(encoding="utf-8")
     assert "人工抽查" in md and "第1个镜头[" in md
+
+
+def test_background_description_does_not_require_character_image():
+    pid = _native_project()
+    with store.edit(pid) as p:
+        p["anchors"][2]["visual_prompt"] = "左侧老周档口，木桌一张"
+    native.apply_board(pid, _board())
+    p = store.get(pid)
+    g = p["segments"][0]
+    text, sent = native.compose_prompt(p, g, {"char_1", "scene_1"})
+    assert "老周档口" in text
+    errors = native.check_prompt(p, g, text, sent)
+    assert [i["message"] for i in errors if i["code"] == "unbound_anchor"] == ["旧照片 没有对应参考图"]
+    p["checks"]["prompts"] = errors + [dict(code="unbound_anchor", where=g["id"], message="老周 没有对应参考图")]
+    native.clear_obsolete_ref_errors(p)
+    assert p["checks"]["prompts"] == errors
+    assert any(i["message"] == "林夏 没有对应参考图" for i in native.check_prompt(p,g,text,[]))
